@@ -42,11 +42,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _syncWeightField() {
     final value = controller.weightText;
-    if (_weightController.text == value) return;
-    _weightController.value = TextEditingValue(
-      text: value,
-      selection: TextSelection.collapsed(offset: value.length),
-    );
+    if (_weightController.text != value) {
+      _weightController.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+    }
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _pickLocation(
@@ -421,7 +425,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.refresh_rounded, size: 17),
                 label: const Text('Coba lagi'),
               ),
-              if (isKeyError)
+              if (isKeyError && !AppConfig.usesWebProxy)
                 OutlinedButton.icon(
                   onPressed: onOpenApiSetup,
                   icon: const Icon(Icons.settings_outlined, size: 17),

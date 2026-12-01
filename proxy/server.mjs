@@ -82,7 +82,10 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
-  const requestUrl = new URL(request.url, `http://${request.headers.host}`);
+  const requestUrl = new URL(
+    request.url,
+    `http://${request.headers.host || 'localhost:8787'}`,
+  );
   if (requestUrl.pathname === '/geocode/reverse') {
     const latitude = requestUrl.searchParams.get('lat');
     const longitude = requestUrl.searchParams.get('lon');

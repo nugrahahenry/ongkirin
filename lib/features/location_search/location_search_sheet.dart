@@ -28,6 +28,7 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
   final _queryController = TextEditingController();
   List<LocationReference> _results = const [];
   bool _loading = false;
+  bool _hasSearched = false;
   String? _error;
 
   @override
@@ -51,7 +52,12 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
         apiKey: widget.apiKey,
         query: query,
       );
-      if (mounted) setState(() => _results = results);
+      if (mounted) {
+        setState(() {
+          _results = results;
+          _hasSearched = true;
+        });
+      }
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } on Exception {
@@ -77,7 +83,7 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
       if (mounted) {
         setState(() => _error = '$error'.replaceFirst('Bad state: ', ''));
       }
-    } on Exception {
+    } catch (_) {
       if (mounted) {
         setState(() => _error = 'Lokasi otomatis gagal. Cari secara manual.');
       }
@@ -123,6 +129,9 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                   controller: _queryController,
                   autofocus: true,
                   textInputAction: TextInputAction.search,
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
                   onSubmitted: (_) => _search(),
                   decoration: InputDecoration(
                     hintText: 'Cari kota atau kecamatan',
@@ -132,6 +141,7 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                       icon: const Icon(Icons.arrow_forward_rounded),
                     ),
                     errorText: _error,
+                    errorMaxLines: 3,
                   ),
                 ),
               ),
@@ -201,13 +211,15 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _results.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Padding(
-                          padding: EdgeInsets.all(32),
+                          padding: const EdgeInsets.all(32),
                           child: Text(
-                            'Cari lokasi untuk memilih tujuan yang sesuai.',
+                            _hasSearched
+                                ? 'Lokasi tidak ditemukan. Coba kata kunci lain.'
+                                : 'Cari kota atau kecamatan yang sesuai.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: Color(0xFF64748B)),
+                            style: const TextStyle(color: Color(0xFF64748B)),
                           ),
                         ),
                       )

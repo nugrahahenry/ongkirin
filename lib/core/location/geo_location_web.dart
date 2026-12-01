@@ -13,10 +13,12 @@ class GeoLocationProvider {
   Future<GeoAddress> resolveAddress() async {
     late final html.Geoposition position;
     try {
-      position = await html.window.navigator.geolocation.getCurrentPosition();
+      position = await html.window.navigator.geolocation
+          .getCurrentPosition()
+          .timeout(const Duration(seconds: 12));
     } catch (_) {
       throw StateError(
-        'Izin lokasi ditolak atau Chrome membutuhkan HTTPS untuk membaca lokasi. Cari asal secara manual.',
+        'Izin lokasi ditolak, waktu deteksi habis, atau Chrome membutuhkan HTTPS untuk membaca lokasi. Cari asal secara manual.',
       );
     }
     final latitude = position.coords?.latitude;

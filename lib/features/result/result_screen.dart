@@ -37,13 +37,21 @@ class _ResultScreenState extends State<ResultScreen> {
     return ['Semua kurir', ...names.toList()..sort()];
   }
 
-  List<ShippingOption> get _courierOptions => controller.options
-      .where(
-        (option) =>
-            _courierFilter == 'Semua kurir' ||
-            option.courierName == _courierFilter,
-      )
-      .toList();
+  String get _effectiveCourierFilter {
+    final filters = _courierFilters;
+    return filters.contains(_courierFilter) ? _courierFilter : 'Semua kurir';
+  }
+
+  List<ShippingOption> get _courierOptions {
+    final activeFilter = _effectiveCourierFilter;
+    return controller.options
+        .where(
+          (option) =>
+              activeFilter == 'Semua kurir' ||
+              option.courierName == activeFilter,
+        )
+        .toList();
+  }
 
   int? get _cheapestCost {
     final options = _courierOptions;
@@ -303,7 +311,8 @@ class _ResultScreenState extends State<ResultScreen> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-          initialValue: _courierFilter,
+          key: ValueKey(_effectiveCourierFilter),
+          initialValue: _effectiveCourierFilter,
           decoration: const InputDecoration(
             labelText: 'Filter kurir',
             prefixIcon: Icon(Icons.filter_alt_outlined),
@@ -491,9 +500,10 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildResultCount(int count) {
-    final courierText = _courierFilter == 'Semua kurir'
+    final activeFilter = _effectiveCourierFilter;
+    final courierText = activeFilter == 'Semua kurir'
         ? 'semua kurir'
-        : _courierFilter;
+        : activeFilter;
     return Row(
       children: [
         const Icon(
@@ -515,8 +525,15 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   int _etdScore(String etd) {
-    final match = RegExp(r'\d+').firstMatch(etd);
-    return int.tryParse(match?.group(0) ?? '') ?? 999;
+    final matches = RegExp(
+      r'\d+',
+    ).allMatches(etd).map((match) => int.parse(match.group(0)!)).toList();
+    if (matches.isEmpty) return 999999;
+    final lower = matches.first;
+    final upper = matches.last;
+    final normalized = etd.toLowerCase();
+    final isHours = normalized.contains('jam') || normalized.contains('hour');
+    return (isHours ? lower : lower * 24) * 100 + upper;
   }
 }
 

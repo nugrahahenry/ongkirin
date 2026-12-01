@@ -26,10 +26,14 @@ class LocationReference {
       'Lokasi',
     ]);
     final parts = <String>[
-      if (json['subdistrict_name'] != null) '${json['subdistrict_name']}',
-      if (json['district_name'] != null) '${json['district_name']}',
-      if (json['city_name'] != null) '${json['city_name']}',
-      if (json['province_name'] != null) '${json['province_name']}',
+      for (final raw in [
+        json['subdistrict_name'],
+        json['district_name'],
+        json['city_name'],
+        json['province_name'],
+      ])
+        if (raw != null && '$raw'.trim().isNotEmpty && '$raw'.trim() != '-')
+          '$raw'.trim(),
     ];
     return LocationReference(
       id: id,
@@ -40,6 +44,7 @@ class LocationReference {
 
   static String _firstMeaningful(Iterable<Object?> values) {
     for (final value in values) {
+      if (value == null) continue;
       final text = '$value'.trim();
       if (text.isNotEmpty && text != '-') return text;
     }
