@@ -195,14 +195,17 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               items: AppConfig.courierOptions
                   .map(
-                    (item) =>
-                        DropdownMenuItem(value: item, child: Text(item.label)),
+                    (item) => _buildCourierMenuItem(item),
                   )
                   .toList(),
               onChanged: (value) {
                 if (value != null) controller.setCourier(value);
               },
             ),
+            if (controller.hasAvailabilitySnapshot) ...[
+              const SizedBox(height: 6),
+              _buildCourierAvailabilityHint(),
+            ],
             if (controller.origin != null ||
                 controller.destination != null ||
                 controller.weightText.isNotEmpty) ...[
@@ -324,6 +327,64 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           )
           .toList(),
+    );
+  }
+
+  DropdownMenuItem<CourierChoice> _buildCourierMenuItem(
+    CourierChoice courier,
+  ) {
+    final available = controller.isCourierAvailable(courier);
+    return DropdownMenuItem<CourierChoice>(
+      value: courier,
+      enabled: available,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              courier.label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: available
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFF94A3B8),
+              ),
+            ),
+          ),
+          if (courier.code != AppConfig.allCouriers)
+            Text(
+              available ? 'Tersedia' : 'Tidak tersedia',
+              style: TextStyle(
+                color: available
+                    ? const Color(0xFF0F766E)
+                    : const Color(0xFF94A3B8),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCourierAvailabilityHint() {
+    final availableCount = AppConfig.courierOptions
+        .where(
+          (courier) =>
+              courier.code == AppConfig.allCouriers ||
+              controller.isCourierAvailable(courier),
+        )
+        .length;
+    return Row(
+      children: [
+        const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF64748B)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '$availableCount pilihan kurir tersedia untuk rute dan berat ini. Kurir abu-abu tidak dapat dipilih.',
+            style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+          ),
+        ),
+      ],
     );
   }
 

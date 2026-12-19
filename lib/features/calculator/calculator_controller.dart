@@ -45,10 +45,19 @@ class CalculatorController extends ChangeNotifier {
   String? errorMessage;
   List<ShippingOption> options = const [];
   List<LocationReference> recentDestinations = const [];
+  Set<String>? availableCourierCodes;
 
   bool get hasApiKey =>
       AppConfig.usesWebProxy || (apiKey != null && apiKey!.trim().isNotEmpty);
   bool get isLoading => status == CalculationStatus.loading;
+  bool get hasAvailabilitySnapshot => availableCourierCodes != null;
+
+  bool isCourierAvailable(CourierChoice courier) {
+    if (courier.code == AppConfig.allCouriers || !hasAvailabilitySnapshot) {
+      return true;
+    }
+    return availableCourierCodes!.contains(courier.code);
+  }
 
   Future<void> loadSavedApiKey() async {
     apiKey = await apiKeyStorage.read();
@@ -69,12 +78,14 @@ class CalculatorController extends ChangeNotifier {
 
   void setOrigin(LocationReference value) {
     origin = value;
+    availableCourierCodes = null;
     _clearError();
     notifyListeners();
   }
 
   void setDestination(LocationReference value) {
     destination = value;
+    availableCourierCodes = null;
     recentDestinations = [
       value,
       ...recentDestinations.where((item) => item.id != value.id),
@@ -101,17 +112,20 @@ class CalculatorController extends ChangeNotifier {
 
   void setWeight(String value) {
     weightText = value;
+    availableCourierCodes = null;
     _clearError();
     notifyListeners();
   }
 
   void setWeightUnit(String value) {
     weightUnit = value;
+    availableCourierCodes = null;
     notifyListeners();
   }
 
   void setWeightPreset(int grams) {
     _setWeightFromGrams(grams);
+    availableCourierCodes = null;
     _clearError();
     notifyListeners();
   }
@@ -119,6 +133,7 @@ class CalculatorController extends ChangeNotifier {
   void addWeight(int grams) {
     final currentGrams = weightInGrams ?? 0;
     _setWeightFromGrams(currentGrams + grams);
+    availableCourierCodes = null;
     _clearError();
     notifyListeners();
   }
@@ -182,17 +197,55 @@ class CalculatorController extends ChangeNotifier {
         weightGrams: weightInGrams!,
         courier: selectedCourier.code,
       );
+      if (selectedCourier.code == AppConfig.allCouriers) {
+        availableCourierCodes = result
+            .map((option) => option.courierCode.toLowerCase())
+            .where((code) => code.isNotEmpty)
+            .toSet();
+      }
       options = _markCheapest(result);
       status = options.isEmpty
           ? CalculationStatus.empty
           : CalculationStatus.success;
     } on ApiException catch (error) {
+      if (_isUnavailableCourierError(error) &&
+          selectedCourier.code != AppConfig.allCouriers) {
+        try {
+          await _refreshCourierAvailability();
+          errorMessage =
+              '${selectedCourier.label} belum tersedia untuk rute ini. Pilih kurir yang tidak berwarna abu-abu atau gunakan Semua kurir.';
+        } on ApiException catch (availabilityError) {
+          errorMessage = availabilityError.message;
+        }
+      } else {
+        errorMessage = error.message;
+      }
       status = CalculationStatus.failure;
-      errorMessage = error.message;
     } on Exception {
       status = CalculationStatus.failure;
       errorMessage = 'Koneksi gagal. Periksa internet lalu coba lagi.';
     }
+    notifyListeners();
+  }
+
+  bool _isUnavailableCourierError(ApiException error) {
+    return error.statusCode == 400 ||
+        error.statusCode == 404 ||
+        error.statusCode == 422;
+  }
+
+  Future<void> _refreshCourierAvailability() async {
+    final result = await service.calculateCost(
+      apiKey: apiKey ?? '',
+      originId: origin!.id,
+      destinationId: destination!.id,
+      weightGrams: weightInGrams!,
+      courier: AppConfig.allCouriers,
+    );
+    availableCourierCodes = result
+        .map((option) => option.courierCode.toLowerCase())
+        .where((code) => code.isNotEmpty)
+        .toSet();
     notifyListeners();
   }
 
