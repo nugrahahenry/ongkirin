@@ -9,11 +9,15 @@ import 'calculator_controller.dart';
 class HomeScreen extends StatefulWidget {
   final CalculatorController controller;
   final VoidCallback onOpenApiSetup;
+  final VoidCallback? onOpenAccount;
+  final VoidCallback? onOpenCommerce;
 
   const HomeScreen({
     super.key,
     required this.controller,
     required this.onOpenApiSetup,
+    this.onOpenAccount,
+    this.onOpenCommerce,
   });
 
   @override
@@ -113,6 +117,18 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: 'Pengaturan API',
               onPressed: onOpenApiSetup,
               icon: const Icon(Icons.settings_outlined),
+            ),
+          if (widget.onOpenAccount != null)
+            IconButton(
+              tooltip: 'Akun Ongkirin',
+              onPressed: widget.onOpenAccount,
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+          if (widget.onOpenCommerce != null)
+            IconButton(
+              tooltip: 'Toko Ongkirin',
+              onPressed: widget.onOpenCommerce,
+              icon: const Icon(Icons.shopping_bag_outlined),
             ),
           const SizedBox(width: 8),
         ],

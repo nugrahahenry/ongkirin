@@ -43,6 +43,28 @@ flowchart LR
 - Loading, validasi, empty state, timeout, unauthorized, proxy error, dan server error state
 - Proxy Node lokal untuk mengatasi CORS pada Flutter Web
 - API key RajaOngkir hanya dibaca dari server proxy
+- Registrasi dan login Supabase melalui REST API
+- Session user disimpan secara aman di perangkat
+- Fondasi katalog produk dari PostgreSQL Supabase
+- Fondasi alamat, keranjang, dan riwayat order yang memakai RLS user
+- Payload checkout tidak membawa total harga dari client
+- Edge Function checkout untuk validasi stok dan hitung ulang ongkir di server
+- Edge Function pembayaran Midtrans Sandbox dan webhook status transaksi
+- Controller checkout Flutter untuk alur order dan Snap token
+
+## 🔐 Supabase dan e-commerce
+
+Database e-commerce memakai PostgreSQL melalui Supabase. Schema, RLS, dan migration tersimpan di folder `supabase/`. Detail setup ada di [`supabase/SETUP.md`](supabase/SETUP.md).
+
+Flutter memakai publishable key melalui `SupabaseConfig`. Key publishable boleh berada di aplikasi, sedangkan secret key hanya boleh digunakan backend.
+
+Untuk mengganti konfigurasi saat build:
+
+```powershell
+flutter run -d chrome --dart-define=SUPABASE_URL=https://project-ref.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
+```
+
+Fitur akun dapat dibuka dari ikon profil di AppBar. Layer data katalog, alamat, keranjang, dan riwayat order sudah memakai session yang sama. UI katalog dan checkout menunggu keputusan referensi desain.
 
 ## 🏗️ Arsitektur Web
 
@@ -86,6 +108,8 @@ Buat file `proxy/.env` secara lokal. File ini sudah masuk `.gitignore`.
 RAJAONGKIR_API_KEY=isi_api_key_rajaongkir
 PORT=8787
 ```
+
+API key bisa diambil dari Collaborator Dashboard RajaOngkir melalui `Developer → Settings → Api Key`, lalu pilih Shipping Cost APIKEY. Key ini hanya dipakai oleh `proxy/server.mjs` dan Edge Function checkout.
 
 ### 2. Jalankan proxy
 

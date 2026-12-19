@@ -1,0 +1,57 @@
+# Supabase Edge Functions
+
+## `create-checkout`
+
+`create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.
+
+Server memverifikasi user, mengambil ulang alamat dan produk dari PostgreSQL, memeriksa stok, menghitung ongkir RajaOngkir, lalu menyimpan `orders`, `order_items`, dan `shipping_quotes`.
+
+Client tidak mengirim subtotal, shipping cost, atau total sebagai nilai tepercaya. Payment gateway belum dipanggil pada fungsi ini. Tahap berikutnya dapat membuat token Midtrans setelah order pending berhasil dibuat.
+
+Fungsi ini belum mengurangi stok. Stok dikurangi secara atomik saat pembayaran berhasil melalui webhook dan RPC transaksi.
+
+## `create-payment`
+
+`create-payment` menerima `order_id` dari user yang sudah login, memeriksa kepemilikan order, membuat transaksi Midtrans Snap, lalu menyimpan token pending ke tabel `payments`.
+
+Set `MIDTRANS_ENVIRONMENT=sandbox` untuk pengujian. Gunakan `production` setelah akun Midtrans aktif.
+
+## `midtrans-webhook`
+
+Pasang URL berikut pada pengaturan notification Midtrans:
+
+```text
+https://ayqkjvvlsyblpekmencd.supabase.co/functions/v1/midtrans-webhook
+```
+
+Function memverifikasi `signature_key` dan nominal order, memperbarui status pembayaran, lalu memanggil `finalize_paid_order` hanya untuk notifikasi pembayaran valid. Notifikasi paid yang diulang tidak mengurangi stok dua kali. RPC juga menghapus item keranjang yang sudah masuk order.
+
+### Secrets
+
+Set secrets melalui Supabase CLI atau Dashboard. Jangan masukkan nilainya ke repository.
+
+Untuk development lokal, buat salinan `.env.example` menjadi `.env` di folder ini. Untuk project online, gunakan Dashboard Supabase pada pengaturan Edge Functions atau CLI. Secret yang dipakai fungsi checkout saat ini hanya `RAJAONGKIR_API_KEY` dan service-role key yang tersedia di runtime Supabase.
+
+```text
+SUPABASE_SERVICE_ROLE_KEY atau SUPABASE_SECRET_KEY
+RAJAONGKIR_API_KEY
+MIDTRANS_SERVER_KEY
+MIDTRANS_SIGNATURE_SECRET
+```
+
+API key RajaOngkir untuk proxy Flutter Web disimpan terpisah di `proxy/.env`. Jangan menaruh key yang sama di `lib/`, `web/`, atau file Flutter.
+
+`MIDTRANS_SERVER_KEY` dan `MIDTRANS_SIGNATURE_SECRET` disimpan sebagai secret Edge Function. `MIDTRANS_CLIENT_KEY` boleh dipakai pada client payment flow sesuai integrasi yang dipilih, tetapi server key dan signature secret tetap hanya di server.
+
+### Deploy
+
+```powershell
+supabase functions deploy create-checkout --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy create-payment --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy midtrans-webhook --project-ref ayqkjvvlsyblpekmencd
+supabase secrets set RAJAONGKIR_API_KEY=isi_key --project-ref ayqkjvvlsyblpekmencd
+supabase secrets set MIDTRANS_SERVER_KEY=isi_server_key --project-ref ayqkjvvlsyblpekmencd
+supabase secrets set MIDTRANS_SIGNATURE_SECRET=isi_signature_secret --project-ref ayqkjvvlsyblpekmencd
+```
+
+The Supabase runtime provides `SUPABASE_URL` automatically. Configure the service-role secret through the project secret manager.
