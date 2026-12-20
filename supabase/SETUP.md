@@ -30,6 +30,18 @@ favorites, dan snapshot order. Candidate ini sudah diuji pada PostgreSQL disposa
 tetapi belum dianggap terapkan di Supabase linked. Jangan menjalankannya ke remote
 sebelum inventory schema, review migration plan, dan approval deployment selesai.
 
+Migration `20261219001400_e2_role_boundaries.sql` dan
+`20261219001500_e2_transaction_privacy.sql` adalah candidate E2 lokal. Keduanya
+mengetatkan role, profile ownership, transaction reads, dan kolom payment yang
+boleh dibaca client. Candidate ini bergantung pada baseline 001–013 dan belum
+diterapkan ke Supabase linked. Reconciliation 008, preflight grant, approval
+privilege, dan runtime two-account tests wajib selesai sebelum remote use.
+
+Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
+tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK
+dipin ke versi `2.18.5` dengan PKCE. Google OAuth tetap gated sampai callback
+provider dan platform target diverifikasi.
+
 Seed `seed/e1_demo_catalog.sql` bersifat opt-in untuk dev atau staging. Verification
 read-only E0 dan E1 ada di `verification/e0_remote_inventory.sql` dan
 `verification/e1_checks.sql`. Seed tidak boleh dijalankan pada
@@ -79,7 +91,7 @@ The Flutter client currently includes REST models and service methods for produc
 
 ### Google login
 
-Google login memakai Google Cloud untuk OAuth client credentials, lalu Supabase Auth untuk session aplikasi. Role tidak ditentukan dari Flutter. Migration role assignment menetapkan `henrynugraha1210@gmail.com` sebagai `admin` dan `diegoadrian870@gmail.com` sebagai `user`.
+Google login memakai Google Cloud untuk OAuth client credentials, lalu Supabase Auth untuk session aplikasi. Role tidak ditentukan dari Flutter. `profiles.role` adalah sumber kebenaran server. Pembuatan akun baru selalu menghasilkan `user`.
 
 #### Konfigurasi satu kali
 
@@ -96,16 +108,17 @@ Google login memakai Google Cloud untuk OAuth client credentials, lalu Supabase 
 6. Di Supabase Dashboard, buka **Authentication > Providers > Google**, aktifkan provider, lalu masukkan Google Client ID dan Client Secret dari langkah sebelumnya.
 7. Di **Authentication > URL Configuration**, tambahkan redirect URL aplikasi yang digunakan saat uji, misalnya `http://localhost:8080/**` dan `http://192.168.1.5:8080/**`.
 
-Flutter Web memakai URL halaman yang sedang dibuka sebagai `redirect_to`, kemudian membaca session dari callback Supabase. Google Cloud hanya menerbitkan kredensial OAuth. Supabase tetap menangani session, database, dan RLS. Untuk Android/iOS native, siapkan client ID native dan deep link terpisah sebelum login Google di APK diaktifkan.
+Flutter memakai `SUPABASE_AUTH_REDIRECT_URL` yang sudah disetujui sebagai `redirect_to`, kemudian membaca session dari callback Supabase. Aplikasi tidak mengambil host runtime arbitrer. Google Cloud hanya menerbitkan kredensial OAuth. Supabase tetap menangani session, database, dan RLS. Untuk Android/iOS native, siapkan client ID native dan deep link terpisah sebelum login Google di APK diaktifkan.
 
 #### Role dan akses
 
-| Email | Role | Akses awal |
+| Identitas | Role | Akses awal |
 | --- | --- | --- |
-| `henrynugraha1210@gmail.com` | `admin` | katalog dan operasi admin yang nanti dibuat |
-| `diegoadrian870@gmail.com` | `user` | katalog, alamat, cart, checkout, dan riwayat milik sendiri |
+| Pengunjung tanpa sesi | `guest` | katalog aktif yang bersifat publik |
+| Akun terautentikasi | `user` | katalog, alamat, cart, checkout, dan riwayat milik sendiri |
+| UUID operator yang disetujui | `admin` | endpoint admin yang nanti dibuat setelah verifikasi terpisah |
 
-Role diambil dari `profiles.role` dan dijaga oleh RLS. User biasa tidak dapat menaikkan role sendiri. Bila email belum ada di `role_assignments`, user baru otomatis dibuat sebagai `user`.
+Role diambil dari `profiles.role` dan dijaga oleh RLS. User biasa tidak dapat menaikkan role sendiri. `role_assignments` tidak digunakan sebagai jalur otorisasi client. Reprovision admin harus memakai UUID `auth.users` yang diverifikasi dan persetujuan terpisah.
 
 Checkout uses a `CheckoutDraft` payload containing only the address, route, courier, weight, and product quantities. The client does not send subtotal, shipping cost, or total as trusted values. A backend or Edge Function must reload product prices, validate stock, request the shipping quote, and calculate the final order total.
 

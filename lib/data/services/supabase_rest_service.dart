@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart' as supabase;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../models/cart_item.dart';
@@ -33,22 +36,42 @@ class SupabaseRestService {
 
   final http.Client client;
   final FlutterSecureStorage storage;
+  final supabase.SupabaseClient? _authClient;
   SupabaseSession? _session;
+  StreamSubscription<supabase.AuthState>? _authSubscription;
+  final StreamController<SupabaseSession?> _sessionChanges =
+      StreamController<SupabaseSession?>.broadcast();
 
   SupabaseRestService({
     http.Client? client,
     FlutterSecureStorage? storage,
-  })  : client = client ?? http.Client(),
-        storage = storage ?? const FlutterSecureStorage();
+    supabase.SupabaseClient? authClient,
+  }) : client = client ?? http.Client(),
+       storage = storage ?? const FlutterSecureStorage(),
+       _authClient = authClient {
+    if (_authClient != null) {
+      _authSubscription = _authClient.auth.onAuthStateChange.listen((data) {
+        _setSession(_fromSdkSession(data.session));
+      });
+    }
+  }
 
-  SupabaseSession? get session => _session;
-  bool get isSignedIn => _session?.accessToken.isNotEmpty == true;
+  SupabaseSession? get session => _authClient == null
+      ? _session
+      : _fromSdkSession(_authClient.auth.currentSession);
+  bool get isSignedIn => session?.accessToken.isNotEmpty == true;
+  bool get usesSdkAuth => _authClient != null;
+  Stream<SupabaseSession?> get sessionChanges => _sessionChanges.stream;
 
   Uri googleAuthUri({required String redirectTo}) {
     return SupabaseConfig.googleAuthUri(redirectTo: redirectTo);
   }
 
   Future<void> restoreSession() async {
+    if (_authClient != null) {
+      _setSession(_fromSdkSession(_authClient.auth.currentSession));
+      return;
+    }
     final callbackSession = _sessionFromBrowserCallback(Uri.base);
     if (callbackSession != null) {
       await _saveSession(callbackSession);
@@ -77,6 +100,24 @@ class SupabaseRestService {
     required String password,
     required String fullName,
   }) async {
+    if (_authClient != null) {
+      try {
+        final response = await _authClient.auth.signUp(
+          email: email.trim(),
+          password: password,
+          data: {'full_name': fullName.trim()},
+        );
+        final session = response.session;
+        if (session == null) {
+          throw const SupabaseRestException(
+            'Registrasi berhasil. Periksa email untuk verifikasi akun.',
+          );
+        }
+        return _storeSdkSession(session);
+      } on supabase.AuthException catch (error) {
+        throw SupabaseRestException(error.message);
+      }
+    }
     final response = await client.post(
       SupabaseConfig.authUri('signup'),
       headers: _publicHeaders,
@@ -101,6 +142,23 @@ class SupabaseRestService {
     required String email,
     required String password,
   }) async {
+    if (_authClient != null) {
+      try {
+        final response = await _authClient.auth.signInWithPassword(
+          email: email.trim(),
+          password: password,
+        );
+        final session = response.session;
+        if (session == null) {
+          throw const SupabaseRestException(
+            'Login belum menghasilkan sesi. Silakan coba lagi.',
+          );
+        }
+        return _storeSdkSession(session);
+      } on supabase.AuthException catch (error) {
+        throw SupabaseRestException(error.message);
+      }
+    }
     final response = await client.post(
       SupabaseConfig.authUri('token', {'grant_type': 'password'}),
       headers: _publicHeaders,
@@ -113,7 +171,9 @@ class SupabaseRestService {
 
   Future<void> signOut() async {
     try {
-      if (isSignedIn) {
+      if (_authClient != null) {
+        await _authClient.auth.signOut();
+      } else if (isSignedIn) {
         await client.post(
           SupabaseConfig.authUri('logout'),
           headers: _authHeaders,
@@ -125,10 +185,26 @@ class SupabaseRestService {
   }
 
   Future<SupabaseSession> refreshSession() async {
-    final refreshToken = _session?.refreshToken ??
-        await storage.read(key: _refreshTokenKey);
+    if (_authClient != null) {
+      try {
+        final response = await _authClient.auth.refreshSession();
+        final session = response.session;
+        if (session == null) {
+          throw const SupabaseRestException(
+            'Sesi sudah berakhir. Silakan masuk lagi.',
+          );
+        }
+        return _storeSdkSession(session);
+      } on supabase.AuthException catch (error) {
+        throw SupabaseRestException(error.message);
+      }
+    }
+    final refreshToken =
+        _session?.refreshToken ?? await storage.read(key: _refreshTokenKey);
     if (refreshToken == null || refreshToken.isEmpty) {
-      throw const SupabaseRestException('Sesi sudah berakhir. Silakan masuk lagi.');
+      throw const SupabaseRestException(
+        'Sesi sudah berakhir. Silakan masuk lagi.',
+      );
     }
     final response = await client.post(
       SupabaseConfig.authUri('token', {'grant_type': 'refresh_token'}),
@@ -148,6 +224,17 @@ class SupabaseRestService {
     if (trimmedEmail.isEmpty || !trimmedEmail.contains('@')) {
       throw const SupabaseRestException('Masukkan email yang valid.');
     }
+    if (_authClient != null) {
+      try {
+        await _authClient.auth.resetPasswordForEmail(
+          trimmedEmail,
+          redirectTo: redirectTo,
+        );
+        return;
+      } on supabase.AuthException catch (error) {
+        throw SupabaseRestException(error.message);
+      }
+    }
     final payload = <String, dynamic>{'email': trimmedEmail};
     if (redirectTo != null && redirectTo.trim().isNotEmpty) {
       payload['redirect_to'] = redirectTo.trim();
@@ -157,13 +244,26 @@ class SupabaseRestService {
       headers: _publicHeaders,
       body: jsonEncode(payload),
     );
-    _ensureSuccess(response, fallback: 'Email reset password tidak dapat dikirim.');
+    _ensureSuccess(
+      response,
+      fallback: 'Email reset password tidak dapat dikirim.',
+    );
   }
 
   Future<void> updatePassword(String password) async {
     await _ensureSignedIn();
     if (password.length < 6) {
       throw const SupabaseRestException('Password minimal 6 karakter.');
+    }
+    if (_authClient != null) {
+      try {
+        await _authClient.auth.updateUser(
+          supabase.UserAttributes(password: password),
+        );
+        return;
+      } on supabase.AuthException catch (error) {
+        throw SupabaseRestException(error.message);
+      }
     }
     final response = await client.put(
       SupabaseConfig.authUri('user'),
@@ -178,7 +278,7 @@ class SupabaseRestService {
     final response = await client.get(
       SupabaseConfig.restUri('profiles', {
         'select': 'id,full_name,phone,role',
-        'id': 'eq.${_session!.userId}',
+        'id': 'eq.$_currentUserId',
         'limit': '1',
       }),
       headers: _authHeaders,
@@ -200,15 +300,9 @@ class SupabaseRestService {
       throw const SupabaseRestException('Nama lengkap belum diisi.');
     }
     final response = await client.patch(
-      SupabaseConfig.restUri('profiles', {'id': 'eq.${_session!.userId}'}),
-      headers: {
-        ..._authHeaders,
-        'Prefer': 'return=representation',
-      },
-      body: jsonEncode({
-        'full_name': trimmedName,
-        'phone': phone?.trim(),
-      }),
+      SupabaseConfig.restUri('profiles', {'id': 'eq.$_currentUserId'}),
+      headers: {..._authHeaders, 'Prefer': 'return=representation'},
+      body: jsonEncode({'full_name': trimmedName, 'phone': phone?.trim()}),
     );
     final rows = _decodeList(response);
     if (rows.isEmpty || rows.first is! Map<String, dynamic>) {
@@ -245,10 +339,9 @@ class SupabaseRestService {
       }),
       headers: _authHeaders,
     );
-    return _decodeList(response)
-        .whereType<Map<String, dynamic>>()
-        .map(UserAddress.fromJson)
-        .toList();
+    return _decodeList(
+      response,
+    ).whereType<Map<String, dynamic>>().map(UserAddress.fromJson).toList();
   }
 
   Future<UserAddress> createAddress({
@@ -268,12 +361,9 @@ class SupabaseRestService {
     await _ensureSignedIn();
     final response = await client.post(
       SupabaseConfig.restUri('addresses'),
-      headers: {
-        ..._authHeaders,
-        'Prefer': 'return=representation',
-      },
+      headers: {..._authHeaders, 'Prefer': 'return=representation'},
       body: jsonEncode({
-        'user_id': _session!.userId,
+        'user_id': _currentUserId,
         'label': label.trim(),
         'recipient_name': recipientName.trim(),
         'phone': phone.trim(),
@@ -337,10 +427,7 @@ class SupabaseRestService {
     };
     final response = await client.patch(
       SupabaseConfig.restUri('addresses', {'id': 'eq.$trimmedId'}),
-      headers: {
-        ..._authHeaders,
-        'Prefer': 'return=representation',
-      },
+      headers: {..._authHeaders, 'Prefer': 'return=representation'},
       body: jsonEncode(payload),
     );
     final rows = _decodeList(response);
@@ -391,10 +478,9 @@ class SupabaseRestService {
       }),
       headers: _authHeaders,
     );
-    return _decodeList(response)
-        .whereType<Map<String, dynamic>>()
-        .map(CartItem.fromJson)
-        .toList();
+    return _decodeList(
+      response,
+    ).whereType<Map<String, dynamic>>().map(CartItem.fromJson).toList();
   }
 
   Future<List<OrderSummary>> fetchOrders() async {
@@ -406,10 +492,9 @@ class SupabaseRestService {
       }),
       headers: _authHeaders,
     );
-    return _decodeList(response)
-        .whereType<Map<String, dynamic>>()
-        .map(OrderSummary.fromJson)
-        .toList();
+    return _decodeList(
+      response,
+    ).whereType<Map<String, dynamic>>().map(OrderSummary.fromJson).toList();
   }
 
   Future<CheckoutResult> createCheckout(CheckoutDraft draft) async {
@@ -460,12 +545,9 @@ class SupabaseRestService {
     }
     final response = await client.post(
       SupabaseConfig.restUri('cart_items'),
-      headers: {
-        ..._authHeaders,
-        'Prefer': 'return=representation',
-      },
+      headers: {..._authHeaders, 'Prefer': 'return=representation'},
       body: jsonEncode({
-        'user_id': _session!.userId,
+        'user_id': _currentUserId,
         'product_id': productId,
         'quantity': quantity,
       }),
@@ -487,10 +569,7 @@ class SupabaseRestService {
     }
     final response = await client.patch(
       SupabaseConfig.restUri('cart_items', {'id': 'eq.$cartItemId'}),
-      headers: {
-        ..._authHeaders,
-        'Prefer': 'return=representation',
-      },
+      headers: {..._authHeaders, 'Prefer': 'return=representation'},
       body: jsonEncode({'quantity': quantity}),
     );
     _ensureSuccess(
@@ -511,6 +590,19 @@ class SupabaseRestService {
     );
   }
 
+  Future<bool> signInWithGoogle({required String redirectTo}) async {
+    if (_authClient == null) return false;
+    try {
+      return await _authClient.auth.signInWithOAuth(
+        supabase.OAuthProvider.google,
+        redirectTo: redirectTo,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+    } on supabase.AuthException catch (error) {
+      throw SupabaseRestException(error.message);
+    }
+  }
+
   Map<String, String> get _publicHeaders {
     _ensureConfigured();
     return {
@@ -519,10 +611,14 @@ class SupabaseRestService {
     };
   }
 
-  Map<String, String> get _authHeaders => {
-        ..._publicHeaders,
-        if (isSignedIn) 'Authorization': 'Bearer ${_session!.accessToken}',
-      };
+  Map<String, String> get _authHeaders {
+    final currentSession = session;
+    return {
+      ..._publicHeaders,
+      if (currentSession?.accessToken.isNotEmpty == true)
+        'Authorization': 'Bearer ${currentSession!.accessToken}',
+    };
+  }
 
   void _ensureConfigured() {
     if (!SupabaseConfig.isConfigured) {
@@ -534,15 +630,27 @@ class SupabaseRestService {
   }
 
   void _requireSignedIn() {
-    if (!isSignedIn || _session!.userId == null) {
+    final currentSession = session;
+    if (currentSession?.accessToken.isNotEmpty != true ||
+        currentSession?.userId == null) {
       throw const SupabaseRestException(
         'Silakan masuk sebelum mengakses data akun.',
       );
     }
   }
 
+  String get _currentUserId {
+    final userId = session?.userId;
+    if (userId == null || userId.isEmpty) {
+      throw const SupabaseRestException(
+        'Silakan masuk sebelum mengakses data akun.',
+      );
+    }
+    return userId;
+  }
+
   Future<void> _ensureSignedIn() async {
-    final currentSession = _session;
+    final currentSession = session;
     if (currentSession?.isExpired == true) {
       if (currentSession?.refreshToken == null) {
         await _clearSession();
@@ -569,15 +677,11 @@ class SupabaseRestService {
 
   Future<void> _saveSession(SupabaseSession session) async {
     _session = session;
-    await storage.write(
-      key: _accessTokenKey,
-      value: session.accessToken,
-    );
+    _sessionChanges.add(session);
+    if (_authClient != null) return;
+    await storage.write(key: _accessTokenKey, value: session.accessToken);
     if (session.refreshToken != null) {
-      await storage.write(
-        key: _refreshTokenKey,
-        value: session.refreshToken,
-      );
+      await storage.write(key: _refreshTokenKey, value: session.refreshToken);
     }
     if (session.userId != null) {
       await storage.write(key: _userIdKey, value: session.userId);
@@ -594,7 +698,19 @@ class SupabaseRestService {
   }
 
   Future<void> _clearSession() async {
+    if (_authClient != null) {
+      if (_authClient.auth.currentSession != null) {
+        try {
+          await _authClient.auth.signOut(scope: supabase.SignOutScope.local);
+        } on supabase.AuthException {
+          // Local state is still cleared when server revocation is unavailable.
+        }
+      }
+      _setSession(null);
+      return;
+    }
     _session = null;
+    _sessionChanges.add(null);
     await storage.delete(key: _accessTokenKey);
     await storage.delete(key: _refreshTokenKey);
     await storage.delete(key: _userIdKey);
@@ -642,10 +758,7 @@ class SupabaseRestService {
       final message = payload is Map<String, dynamic>
           ? payload['message'] ?? payload['hint']
           : null;
-      throw SupabaseRestException(
-        '$message',
-        statusCode: response.statusCode,
-      );
+      throw SupabaseRestException('$message', statusCode: response.statusCode);
     }
     if (payload is! List<dynamic>) {
       throw const SupabaseRestException('Response daftar produk tidak valid.');
@@ -664,5 +777,30 @@ class SupabaseRestService {
     }
   }
 
-  void close() => client.close();
+  SupabaseSession? _fromSdkSession(supabase.Session? session) {
+    if (session == null) return null;
+    return SupabaseSession.fromStored(
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+      userId: session.user.id,
+      email: session.user.email,
+    );
+  }
+
+  SupabaseSession _storeSdkSession(supabase.Session session) {
+    final value = _fromSdkSession(session)!;
+    _setSession(value);
+    return value;
+  }
+
+  void _setSession(SupabaseSession? value) {
+    _session = value;
+    _sessionChanges.add(value);
+  }
+
+  void close() {
+    _authSubscription?.cancel();
+    _sessionChanges.close();
+    client.close();
+  }
 }

@@ -9,12 +9,39 @@ class SupabaseConfig {
     defaultValue: '',
   );
 
+  static const authRedirectUrl = String.fromEnvironment(
+    'SUPABASE_AUTH_REDIRECT_URL',
+    defaultValue: '',
+  );
+
   static bool get isConfigured => publishableKey.trim().isNotEmpty;
 
-  static Uri authUri(String path, [Map<String, String>? queryParameters]) {
-    return Uri.parse('$projectUrl/auth/v1/$path').replace(
-      queryParameters: queryParameters,
+  static Uri? parseAuthRedirect(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.host.isEmpty) return null;
+    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+    if (uri.userInfo.isNotEmpty) return null;
+    return Uri(
+      scheme: uri.scheme,
+      userInfo: uri.userInfo,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: uri.path,
     );
+  }
+
+  static Uri? get configuredAuthRedirect {
+    final value = authRedirectUrl.trim();
+    if (value.isEmpty) return null;
+    return parseAuthRedirect(value);
+  }
+
+  static Uri authUri(String path, [Map<String, String>? queryParameters]) {
+    return Uri.parse(
+      '$projectUrl/auth/v1/$path',
+    ).replace(queryParameters: queryParameters);
   }
 
   static Uri googleAuthUri({required String redirectTo}) {
@@ -25,9 +52,9 @@ class SupabaseConfig {
   }
 
   static Uri restUri(String table, [Map<String, String>? queryParameters]) {
-    return Uri.parse('$projectUrl/rest/v1/$table').replace(
-      queryParameters: queryParameters,
-    );
+    return Uri.parse(
+      '$projectUrl/rest/v1/$table',
+    ).replace(queryParameters: queryParameters);
   }
 
   static Uri functionsUri(String functionName) {

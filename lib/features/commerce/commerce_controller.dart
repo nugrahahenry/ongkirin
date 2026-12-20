@@ -76,6 +76,14 @@ class CommerceController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearAccountData() {
+    addresses = const [];
+    cartItems = const [];
+    orders = const [];
+    errorMessage = null;
+    notifyListeners();
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     isLoading = true;
     errorMessage = null;
@@ -85,7 +93,8 @@ class CommerceController extends ChangeNotifier {
     } on SupabaseRestException catch (error) {
       errorMessage = error.message;
     } catch (_) {
-      errorMessage = 'Data akun tidak dapat dimuat. Periksa koneksi lalu coba lagi.';
+      errorMessage =
+          'Data akun tidak dapat dimuat. Periksa koneksi lalu coba lagi.';
     } finally {
       isLoading = false;
       notifyListeners();

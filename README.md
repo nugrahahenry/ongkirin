@@ -63,12 +63,12 @@ Flutter memakai publishable key melalui `SupabaseConfig`. Key publishable boleh 
 Untuk mengganti konfigurasi saat build:
 
 ```powershell
-flutter run -d chrome --dart-define=SUPABASE_URL=https://project-ref.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
+flutter run -d chrome --dart-define=SUPABASE_URL=https://project-ref.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx --dart-define=SUPABASE_AUTH_REDIRECT_URL=http://localhost:8080
 ```
 
 Fitur akun dapat dibuka dari ikon profil di AppBar. Layer data katalog, alamat, keranjang, dan riwayat order sudah memakai session yang sama. UI katalog dan checkout menunggu keputusan referensi desain.
 
-Login Google dan pemetaan role dijelaskan di [`supabase/SETUP.md`](supabase/SETUP.md). Henry menggunakan `admin`, Diego menggunakan `user`, sementara email baru otomatis mendapat `user`. Secret Google OAuth dan secret Supabase hanya disimpan di dashboard atau backend, bukan di Flutter.
+Login Google dan pemetaan role dijelaskan di [`supabase/SETUP.md`](supabase/SETUP.md). Login Google tetap dikunci sampai redirect URL yang disetujui diberikan melalui `SUPABASE_AUTH_REDIRECT_URL`. Role berasal dari profil server, sedangkan email baru otomatis mendapat `user`. Secret Google OAuth dan secret Supabase hanya disimpan di dashboard atau backend, bukan di Flutter.
 
 ## 🏗️ Arsitektur Web
 
