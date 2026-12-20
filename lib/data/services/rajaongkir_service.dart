@@ -122,7 +122,7 @@ class RajaOngkirService {
       () => client.post(
         uri,
         headers: {
-          'key': apiKey,
+          if (apiKey.trim().isNotEmpty) 'key': apiKey,
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: {
@@ -144,6 +144,7 @@ class RajaOngkirService {
             (item) =>
                 ShippingOption.fromCurrentJson(Map<String, dynamic>.from(item)),
           )
+          .where((option) => option.isValid)
           .toList();
     }
 
@@ -155,12 +156,15 @@ class RajaOngkirService {
           final courierMap = Map<String, dynamic>.from(courierData);
           final costs = courierMap['costs'];
           if (costs is! List) return <ShippingOption>[];
-          return costs.whereType<Map>().map((service) {
-            return ShippingOption.fromLegacyJson(
-              courierMap,
-              Map<String, dynamic>.from(service),
-            );
-          });
+          return costs
+              .whereType<Map>()
+              .map((service) {
+                return ShippingOption.fromLegacyJson(
+                  courierMap,
+                  Map<String, dynamic>.from(service),
+                );
+              })
+              .where((option) => option.isValid);
         }).toList();
       }
     }
@@ -169,7 +173,10 @@ class RajaOngkirService {
 
   Future<http.Response> _get(Uri uri, String apiKey) {
     return _runRequest(
-      () => client.get(uri, headers: {'key': apiKey}),
+      () => client.get(
+        uri,
+        headers: {if (apiKey.trim().isNotEmpty) 'key': apiKey},
+      ),
       timeout: const Duration(seconds: 15),
     );
   }

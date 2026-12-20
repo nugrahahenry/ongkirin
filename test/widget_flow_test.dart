@@ -28,26 +28,27 @@ void main() {
         client: client,
         baseUrl: 'https://example.test/api/v1',
       );
-      final controller = CalculatorController(
-        service: service,
-        locationHistoryStorage: _MemoryHistoryStorage(),
-      )
-        ..apiKey = 'test-key'
-        ..setOrigin(
-          const LocationReference(
-            id: 101,
-            name: 'Gambir',
-            hierarchyLabel: 'Gambir, Jakarta Pusat, DKI Jakarta',
-          ),
-        )
-        ..setDestination(
-          const LocationReference(
-            id: 202,
-            name: 'Coblong',
-            hierarchyLabel: 'Coblong, Bandung, Jawa Barat',
-          ),
-        )
-        ..setCourier(AppConfig.courierOptions[1]); // JNE
+      final controller =
+          CalculatorController(
+              service: service,
+              locationHistoryStorage: _MemoryHistoryStorage(),
+            )
+            ..apiKey = 'test-key'
+            ..setOrigin(
+              const LocationReference(
+                id: 101,
+                name: 'Gambir',
+                hierarchyLabel: 'Gambir, Jakarta Pusat, DKI Jakarta',
+              ),
+            )
+            ..setDestination(
+              const LocationReference(
+                id: 202,
+                name: 'Coblong',
+                hierarchyLabel: 'Coblong, Bandung, Jawa Barat',
+              ),
+            )
+            ..setCourier(AppConfig.courierOptions[1]); // JNE
 
       await tester.pumpWidget(
         MaterialApp(
@@ -59,27 +60,27 @@ void main() {
 
       await tester.tap(find.text('250 g'));
       await tester.pump();
-      expect(tester.widget<TextField>(weightField).controller!.text, '250');
-      expect(controller.weightUnit, 'gram');
-      expect(find.textContaining('Berat 250 gram'), findsOneWidget);
+      expect(tester.widget<TextField>(weightField).controller!.text, '1.25');
+      expect(controller.weightUnit, 'kg');
+      expect(find.textContaining('Berat 1250 gram'), findsOneWidget);
 
       await tester.tap(find.text('250 g'));
-      await tester.pump();
-      expect(tester.widget<TextField>(weightField).controller!.text, '500');
-      expect(controller.weightUnit, 'gram');
-      expect(find.textContaining('Berat 500 gram'), findsOneWidget);
-
-      await tester.tap(find.text('1 kg'));
       await tester.pump();
       expect(tester.widget<TextField>(weightField).controller!.text, '1.5');
       expect(controller.weightUnit, 'kg');
       expect(find.textContaining('Berat 1500 gram'), findsOneWidget);
 
+      await tester.tap(find.text('1 kg'));
+      await tester.pump();
+      expect(tester.widget<TextField>(weightField).controller!.text, '2.5');
+      expect(controller.weightUnit, 'kg');
+      expect(find.textContaining('Berat 2500 gram'), findsOneWidget);
+
       await tester.tap(find.text('2 kg'));
       await tester.pump();
-      expect(tester.widget<TextField>(weightField).controller!.text, '3.5');
+      expect(tester.widget<TextField>(weightField).controller!.text, '4.5');
       expect(controller.weightUnit, 'kg');
-      expect(find.textContaining('Berat 3500 gram'), findsOneWidget);
+      expect(find.textContaining('Berat 4500 gram'), findsOneWidget);
 
       final submitButton = find.widgetWithText(
         FilledButton,
@@ -89,9 +90,9 @@ void main() {
       await tester.tap(submitButton);
       await tester.pumpAndSettle();
 
-      expect(client.capturedWeights, ['3500']);
+      expect(client.capturedWeights, ['4500']);
       expect(find.text('Hasil Ongkos Kirim'), findsOneWidget);
-      expect(find.text('3500 g'), findsOneWidget);
+      expect(find.text('4500 g'), findsOneWidget);
 
       controller.dispose();
     },
@@ -105,48 +106,47 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final controller = CalculatorController(
-      locationHistoryStorage: _MemoryHistoryStorage(),
-    )
-      ..origin = const LocationReference(
-        id: 1,
-        name: 'Jakarta',
-        hierarchyLabel: 'Jakarta',
-      )
-      ..destination = const LocationReference(
-        id: 2,
-        name: 'Bandung',
-        hierarchyLabel: 'Bandung',
-      )
-      ..weightText = '1'
-      ..weightUnit = 'kg'
-      ..status = CalculationStatus.success
-      ..options = const [
-        ShippingOption(
-          courierName: 'JNE',
-          courierCode: 'jne',
-          service: 'OKE',
-          description: 'Ekonomis',
-          cost: 10000,
-          etd: '3-5',
-        ),
-        ShippingOption(
-          courierName: 'JNE',
-          courierCode: 'jne',
-          service: 'YES',
-          description: 'Yakin Esok Sampai',
-          cost: 28000,
-          etd: '1-1',
-        ),
-        ShippingOption(
-          courierName: 'SiCepat',
-          courierCode: 'sicepat',
-          service: 'BEST',
-          description: 'Besok Sampai Tujuan',
-          cost: 19000,
-          etd: '1-2',
-        ),
-      ];
+    final controller =
+        CalculatorController(locationHistoryStorage: _MemoryHistoryStorage())
+          ..origin = const LocationReference(
+            id: 1,
+            name: 'Jakarta',
+            hierarchyLabel: 'Jakarta',
+          )
+          ..destination = const LocationReference(
+            id: 2,
+            name: 'Bandung',
+            hierarchyLabel: 'Bandung',
+          )
+          ..weightText = '1'
+          ..weightUnit = 'kg'
+          ..status = CalculationStatus.success
+          ..options = const [
+            ShippingOption(
+              courierName: 'JNE',
+              courierCode: 'jne',
+              service: 'OKE',
+              description: 'Ekonomis',
+              cost: 10000,
+              etd: '3-5 hari',
+            ),
+            ShippingOption(
+              courierName: 'JNE',
+              courierCode: 'jne',
+              service: 'YES',
+              description: 'Yakin Esok Sampai',
+              cost: 28000,
+              etd: '1-1 hari',
+            ),
+            ShippingOption(
+              courierName: 'SiCepat',
+              courierCode: 'sicepat',
+              service: 'BEST',
+              description: 'Besok Sampai Tujuan',
+              cost: 19000,
+              etd: '1-2 hari',
+            ),
+          ];
 
     await tester.pumpWidget(
       MaterialApp(home: ResultScreen(controller: controller)),
@@ -158,25 +158,27 @@ void main() {
     expect(find.text('SiCepat · BEST'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('JNE · OKE')).dy,
-      lessThan(tester.getTopLeft(find.text('SiCepat · BEST')).dy),
+      lessThan(tester.getTopLeft(find.text('JNE · YES')).dy),
     );
     expect(
-      tester.getTopLeft(find.text('SiCepat · BEST')).dy,
-      lessThan(tester.getTopLeft(find.text('JNE · YES')).dy),
+      tester.getTopLeft(find.text('JNE · YES')).dy,
+      lessThan(tester.getTopLeft(find.text('SiCepat · BEST')).dy),
     );
 
     await tester.tap(find.text('Termurah').first);
     await tester.pump();
-    expect(find.text('1 layanan · semua kurir'), findsOneWidget);
+    expect(find.text('3 layanan · semua kurir'), findsOneWidget);
     expect(find.text('JNE · OKE'), findsOneWidget);
-    expect(find.text('JNE · YES'), findsNothing);
+    expect(find.text('JNE · YES'), findsOneWidget);
+    expect(find.text('SiCepat · BEST'), findsOneWidget);
     expect(find.text('Pilihan termurah'), findsOneWidget);
 
     await tester.tap(find.text('Tercepat').first);
     await tester.pump();
-    expect(find.text('1 layanan · semua kurir'), findsOneWidget);
+    expect(find.text('3 layanan · semua kurir'), findsOneWidget);
     expect(find.text('JNE · YES'), findsOneWidget);
-    expect(find.text('SiCepat · BEST'), findsNothing);
+    expect(find.text('SiCepat · BEST'), findsOneWidget);
+    expect(find.text('JNE · OKE'), findsOneWidget);
     expect(find.text('Pilihan tercepat'), findsOneWidget);
 
     await tester.tap(find.text('Semua hasil').first);

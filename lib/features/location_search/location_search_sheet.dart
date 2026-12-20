@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_exception.dart';
@@ -30,17 +32,29 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
   bool _loading = false;
   bool _hasSearched = false;
   String? _error;
+  Timer? _debounce;
+  int _searchEpoch = 0;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _queryController.dispose();
     super.dispose();
   }
 
   Future<void> _search() async {
+    _debounce?.cancel();
+    final requestEpoch = ++_searchEpoch;
     final query = _queryController.text.trim();
     if (query.length < 2) {
-      setState(() => _error = 'Masukkan minimal 2 karakter.');
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _results = const [];
+          _hasSearched = false;
+          _error = 'Masukkan minimal 2 karakter.';
+        });
+      }
       return;
     }
     setState(() {
@@ -52,18 +66,24 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
         apiKey: widget.apiKey,
         query: query,
       );
-      if (mounted) {
+      if (mounted && requestEpoch == _searchEpoch) {
         setState(() {
           _results = results;
           _hasSearched = true;
         });
       }
     } on ApiException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted && requestEpoch == _searchEpoch) {
+        setState(() => _error = error.message);
+      }
     } on Exception {
-      if (mounted) setState(() => _error = 'Pencarian gagal. Coba lagi.');
+      if (mounted && requestEpoch == _searchEpoch) {
+        setState(() => _error = 'Pencarian gagal. Coba lagi.');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && requestEpoch == _searchEpoch) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -129,8 +149,27 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                   controller: _queryController,
                   autofocus: true,
                   textInputAction: TextInputAction.search,
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
+                  onChanged: (value) {
+                    _searchEpoch++;
+                    _debounce?.cancel();
+                    if (_error != null || value.trim().length < 2) {
+                      setState(() {
+                        _error = null;
+                        _results = value.trim().length < 2
+                            ? const []
+                            : _results;
+                        _hasSearched = value.trim().length >= 2 && _hasSearched;
+                      });
+                    }
+                    if (value.trim().length >= 2) {
+                      _debounce = Timer(
+                        const Duration(milliseconds: 350),
+                        _search,
+                      );
+                    } else {
+                      _searchEpoch++;
+                      _loading = false;
+                    }
                   },
                   onSubmitted: (_) => _search(),
                   decoration: InputDecoration(

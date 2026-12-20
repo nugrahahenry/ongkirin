@@ -14,24 +14,24 @@ void main() {
     final controller = CalculatorController();
 
     controller.addWeight(250);
-    expect(controller.weightText, '250');
-    expect(controller.weightUnit, 'gram');
-    expect(controller.weightInGrams, 250);
+    expect(controller.weightText, '1.25');
+    expect(controller.weightUnit, 'kg');
+    expect(controller.weightInGrams, 1250);
 
     controller.addWeight(250);
-    expect(controller.weightText, '500');
-    expect(controller.weightUnit, 'gram');
-    expect(controller.weightInGrams, 500);
-
-    controller.addWeight(1000);
     expect(controller.weightText, '1.5');
     expect(controller.weightUnit, 'kg');
     expect(controller.weightInGrams, 1500);
 
-    controller.addWeight(2000);
-    expect(controller.weightText, '3.5');
+    controller.addWeight(1000);
+    expect(controller.weightText, '2.5');
     expect(controller.weightUnit, 'kg');
-    expect(controller.weightInGrams, 3500);
+    expect(controller.weightInGrams, 2500);
+
+    controller.addWeight(2000);
+    expect(controller.weightText, '4.5');
+    expect(controller.weightUnit, 'kg');
+    expect(controller.weightInGrams, 4500);
 
     controller.dispose();
   });
@@ -42,25 +42,26 @@ void main() {
       client: client,
       baseUrl: 'https://example.test/api/v1',
     );
-    final controller = CalculatorController(
-      service: service,
-      locationHistoryStorage: _MemoryHistoryStorage(),
-    )
-      ..apiKey = 'test-key'
-      ..setOrigin(
-        const LocationReference(
-          id: 10,
-          name: 'Jakarta Selatan',
-          hierarchyLabel: 'Jakarta Selatan, DKI Jakarta',
-        ),
-      )
-      ..setDestination(
-        const LocationReference(
-          id: 20,
-          name: 'Bandung',
-          hierarchyLabel: 'Bandung, Jawa Barat',
-        ),
-      );
+    final controller =
+        CalculatorController(
+            service: service,
+            locationHistoryStorage: _MemoryHistoryStorage(),
+          )
+          ..apiKey = 'test-key'
+          ..setOrigin(
+            const LocationReference(
+              id: 10,
+              name: 'Jakarta Selatan',
+              hierarchyLabel: 'Jakarta Selatan, DKI Jakarta',
+            ),
+          )
+          ..setDestination(
+            const LocationReference(
+              id: 20,
+              name: 'Bandung',
+              hierarchyLabel: 'Bandung, Jawa Barat',
+            ),
+          );
 
     controller.addWeight(250);
     controller.addWeight(250);
@@ -70,8 +71,8 @@ void main() {
     await controller.calculate();
 
     expect(controller.status, CalculationStatus.success);
-    expect(client.lastWeight, '3500');
-    expect(controller.weightInGrams, 3500);
+    expect(client.lastWeight, '4500');
+    expect(controller.weightInGrams, 4500);
 
     controller.dispose();
   });

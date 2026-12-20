@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../core/maps/route_map_preview.dart';
 import '../../core/navigation/route_launcher.dart';
 import '../../data/models/shipping_option.dart';
+import '../../data/models/shipping_result_tools.dart';
 import '../calculator/calculator_controller.dart';
 
 enum _ResultFocus { all, cheapest, fastest }
@@ -25,10 +27,10 @@ class _ResultScreenState extends State<ResultScreen> {
 
   String get _focusDescription => switch (_focus) {
     _ResultFocus.all =>
-      'Semua layanan ditampilkan. Badge menandai pilihan terbaik.',
-    _ResultFocus.cheapest => 'Menampilkan layanan dengan biaya paling rendah.',
+      'Semua layanan ditampilkan sesuai urutan provider. Badge menandai pilihan terbaik.',
+    _ResultFocus.cheapest => 'Semua layanan diurutkan dari biaya terendah.',
     _ResultFocus.fastest =>
-      'Menampilkan layanan dengan estimasi waktu paling singkat.',
+      'Semua layanan dengan ETA valid diurutkan paling cepat. ETA yang tidak dikenali berada di bawah.',
   };
 
   List<String> get _courierFilters {
@@ -54,48 +56,22 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   int? get _cheapestCost {
-    final options = _courierOptions;
-    if (options.isEmpty) return null;
-    return options
-        .map((option) => option.cost)
-        .reduce((first, second) => first < second ? first : second);
+    return ShippingResultTools.cheapestCost(_courierOptions);
   }
 
-  int? get _fastestScore {
-    final options = _courierOptions;
-    if (options.isEmpty) return null;
-    return options
-        .map((option) => _etdScore(option.etd))
-        .reduce((first, second) => first < second ? first : second);
+  ShippingEtaRange? get _fastestEta {
+    return ShippingResultTools.fastestEta(_courierOptions);
   }
 
   List<ShippingOption> get _visibleOptions {
     final filteredByCourier = _courierOptions;
     if (filteredByCourier.isEmpty) return filteredByCourier;
-
-    final cheapest = _cheapestCost!;
-    final fastest = _fastestScore!;
-    final options = switch (_focus) {
-      _ResultFocus.all => filteredByCourier,
-      _ResultFocus.cheapest =>
-        filteredByCourier.where((option) => option.cost == cheapest).toList(),
-      _ResultFocus.fastest =>
-        filteredByCourier
-            .where((option) => _etdScore(option.etd) == fastest)
-            .toList(),
+    final mode = switch (_focus) {
+      _ResultFocus.all => ShippingSortMode.all,
+      _ResultFocus.cheapest => ShippingSortMode.cheapest,
+      _ResultFocus.fastest => ShippingSortMode.fastest,
     };
-    options.sort((first, second) {
-      final costOrder = first.cost.compareTo(second.cost);
-      final speedOrder = _etdScore(first.etd).compareTo(_etdScore(second.etd));
-      return _focus == _ResultFocus.fastest
-          ? speedOrder != 0
-                ? speedOrder
-                : costOrder
-          : costOrder != 0
-          ? costOrder
-          : speedOrder;
-    });
-    return options;
+    return ShippingResultTools.sort(filteredByCourier, mode);
   }
 
   @override
@@ -207,7 +183,7 @@ class _ResultScreenState extends State<ResultScreen> {
             'Lihat gambaran rute kendaraan dan estimasi perjalanan. Estimasi paket tetap mengikuti RajaOngkir.',
             style: TextStyle(color: Color(0xFF334155), height: 1.4),
           ),
-          if (canOpenRoute) ...[
+          if (canOpenRoute && SupabaseConfig.e8RouteMapEnabled) ...[
             const SizedBox(height: 12),
             RouteMapPreview(origin: origin, destination: destination),
             const SizedBox(height: 8),
@@ -252,7 +228,7 @@ class _ResultScreenState extends State<ResultScreen> {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Peta akan muncul setelah asal dan tujuan dipilih. Tombol di bawah tetap membuka rute Google Maps.',
+              'Peta interaktif masih dikunci untuk review E8. Tombol rute eksternal hanya berjalan setelah Anda menekannya.',
               style: TextStyle(
                 color: Color(0xFF334155),
                 fontSize: 12,
@@ -333,17 +309,22 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _buildOptionCard(ShippingOption option, NumberFormat formatter) {
     final isCheapest = option.cost == _cheapestCost;
-    final isFastest = _etdScore(option.etd) == _fastestScore;
+    final eta = option.eta;
+    final fastestEta = _fastestEta;
+    final isFastest =
+        eta != null &&
+        fastestEta != null &&
+        eta.lowerMinutes == fastestEta.lowerMinutes &&
+        eta.upperMinutes == fastestEta.upperMinutes;
     final labels = _labelsFor(isCheapest: isCheapest, isFastest: isFastest);
-    final fastestFocus = _focus == _ResultFocus.fastest;
-    final highlighted = fastestFocus || isCheapest;
-    final highlightColor = fastestFocus
+    final highlighted = isFastest || isCheapest;
+    final highlightColor = isFastest
         ? const Color(0xFF0F766E)
         : const Color(0xFFF59E0B);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: fastestFocus
+        color: isFastest
             ? const Color(0xFFF0FDFA)
             : highlighted
             ? const Color(0xFFFFFBEB)
@@ -358,14 +339,14 @@ class _ResultScreenState extends State<ResultScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
-            backgroundColor: fastestFocus
+            backgroundColor: isFastest
                 ? const Color(0xFFCCFBF1)
                 : highlighted
                 ? const Color(0xFFFFEDD5)
                 : const Color(0xFFE6FFFB),
             child: Icon(
               Icons.local_shipping_rounded,
-              color: fastestFocus
+              color: isFastest
                   ? const Color(0xFF0F766E)
                   : highlighted
                   ? const Color(0xFFB45309)
@@ -434,9 +415,9 @@ class _ResultScreenState extends State<ResultScreen> {
   List<String> _labelsFor({required bool isCheapest, required bool isFastest}) {
     switch (_focus) {
       case _ResultFocus.cheapest:
-        return const ['Pilihan termurah'];
+        return isCheapest ? const ['Pilihan termurah'] : const [];
       case _ResultFocus.fastest:
-        return const ['Pilihan tercepat'];
+        return isFastest ? const ['Pilihan tercepat'] : const [];
       case _ResultFocus.all:
         if (isCheapest && isFastest) return const ['Termurah & tercepat'];
         return [if (isCheapest) 'Termurah', if (isFastest) 'Tercepat'];
@@ -522,18 +503,6 @@ class _ResultScreenState extends State<ResultScreen> {
         ),
       ],
     );
-  }
-
-  int _etdScore(String etd) {
-    final matches = RegExp(
-      r'\d+',
-    ).allMatches(etd).map((match) => int.parse(match.group(0)!)).toList();
-    if (matches.isEmpty) return 999999;
-    final lower = matches.first;
-    final upper = matches.last;
-    final normalized = etd.toLowerCase();
-    final isHours = normalized.contains('jam') || normalized.contains('hour');
-    return (isHours ? lower : lower * 24) * 100 + upper;
   }
 }
 

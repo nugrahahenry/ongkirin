@@ -16,26 +16,95 @@ if (fs.existsSync(envPath)) {
 }
 
 const port = Number(process.env.PORT || 8787);
+const host = process.env.PROXY_HOST || '127.0.0.1';
 const upstreamOrigin = 'https://rajaongkir.komerce.id';
+const maxBodyBytes = 16 * 1024;
+const maxQueryLength = 160;
+const requestTimeoutMs = 20_000;
+const mapThrottleMs = 1_100;
 const geocodeCache = new Map();
+const rateBuckets = new Map();
+let lastMapRequestAt = 0;
 
-function addCorsHeaders(response) {
-  response.setHeader('Access-Control-Allow-Origin', '*');
-  response.setHeader('Access-Control-Allow-Headers', 'Content-Type, key');
-  response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+const apiRoutes = new Map([
+  ['/api/v1/destination/domestic-destination', new Set(['GET'])],
+  ['/api/v1/calculate/domestic-cost', new Set(['POST'])],
+]);
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function allowedOrigin(origin) {
+  if (!origin) return null;
+  const configured = (process.env.APP_ORIGIN || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (configured.includes(origin)) return origin;
+  if (process.env.ALLOW_LOCAL_ORIGINS === 'false') return null;
+  try {
+    const parsed = new URL(origin);
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return origin;
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}
+
+function addCorsHeaders(request, response) {
+  const origin = allowedOrigin(request.headers.origin);
+  if (origin) {
+    response.setHeader('Access-Control-Allow-Origin', origin);
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    response.setHeader('Vary', 'Origin');
+  }
+}
+
+function writeJson(response, status, payload) {
+  response.writeHead(status, { 'Content-Type': 'application/json' });
+  response.end(JSON.stringify(payload));
 }
 
 function readBody(request) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    request.on('data', (chunk) => chunks.push(chunk));
+    let size = 0;
+    request.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBodyBytes) {
+        reject(new HttpError(413, 'Request body terlalu besar.'));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
     request.on('end', () => resolve(Buffer.concat(chunks)));
     request.on('error', reject);
   });
 }
 
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchJson(url, options = {}) {
-  const upstreamResponse = await fetch(url, options);
+  const upstreamResponse = await fetchWithTimeout(url, options);
   const body = await upstreamResponse.text();
   let payload;
   try {
@@ -49,84 +118,134 @@ async function fetchJson(url, options = {}) {
   return payload;
 }
 
+async function waitForMapThrottle() {
+  const elapsed = Date.now() - lastMapRequestAt;
+  if (elapsed < mapThrottleMs) {
+    await new Promise((resolve) => setTimeout(resolve, mapThrottleMs - elapsed));
+  }
+  lastMapRequestAt = Date.now();
+}
+
 async function geocodePlace(query) {
-  const cached = geocodeCache.get(query);
+  const normalized = query.trim().slice(0, maxQueryLength);
+  const cached = geocodeCache.get(normalized);
   if (cached) return cached;
+  await waitForMapThrottle();
   const geocodeUrl = new URL('https://nominatim.openstreetmap.org/search');
   geocodeUrl.searchParams.set('format', 'jsonv2');
   geocodeUrl.searchParams.set('limit', '1');
   geocodeUrl.searchParams.set('countrycodes', 'id');
-  geocodeUrl.searchParams.set('q', `${query}, Indonesia`);
+  geocodeUrl.searchParams.set('q', `${normalized}, Indonesia`);
   const results = await fetchJson(geocodeUrl, {
     headers: { 'User-Agent': 'Ongkirin/1.0 local development' },
   });
   const place = Array.isArray(results) ? results[0] : null;
-  if (!place?.lat || !place?.lon) {
-    throw new Error(`Lokasi tidak ditemukan: ${query}`);
-  }
+  if (!place?.lat || !place?.lon) throw new Error('Lokasi tidak ditemukan.');
   const placeResult = {
-    label: place.display_name || query,
+    label: place.display_name || normalized,
     latitude: Number(place.lat),
     longitude: Number(place.lon),
   };
-  geocodeCache.set(query, placeResult);
+  if (geocodeCache.size >= 100) geocodeCache.delete(geocodeCache.keys().next().value);
+  geocodeCache.set(normalized, placeResult);
   return placeResult;
 }
 
-const server = http.createServer(async (request, response) => {
-  addCorsHeaders(response);
-
-  if (request.method === 'OPTIONS') {
-    response.writeHead(204);
-    response.end();
+function checkRateLimit(request) {
+  const address = request.socket.remoteAddress || 'local';
+  const now = Date.now();
+  const bucket = rateBuckets.get(address);
+  if (!bucket || now - bucket.startedAt >= 60_000) {
+    rateBuckets.set(address, { startedAt: now, count: 1 });
     return;
   }
+  bucket.count += 1;
+  if (bucket.count > 60) throw new HttpError(429, 'Terlalu banyak request.');
+}
 
-  const requestUrl = new URL(
-    request.url,
-    `http://${request.headers.host || 'localhost:8787'}`,
-  );
-  if (requestUrl.pathname === '/geocode/reverse') {
-    const latitude = requestUrl.searchParams.get('lat');
-    const longitude = requestUrl.searchParams.get('lon');
-    if (!latitude || !longitude) {
-      response.writeHead(400, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ message: 'Koordinat lokasi belum lengkap.' }));
+function validateApiRoute(requestUrl, request) {
+  const methods = apiRoutes.get(requestUrl.pathname);
+  if (!methods || !methods.has(request.method)) {
+    throw new HttpError(404, 'Proxy endpoint tidak ditemukan.');
+  }
+  for (const key of requestUrl.searchParams.keys()) {
+    if (!['search', 'limit', 'offset'].includes(key)) {
+      throw new HttpError(400, 'Parameter query tidak diizinkan.');
+    }
+  }
+  if (requestUrl.pathname.endsWith('/domestic-destination')) {
+    const search = requestUrl.searchParams.get('search') || '';
+    if (search.trim().length < 2 || search.length > maxQueryLength) {
+      throw new HttpError(400, 'Parameter pencarian tidak valid.');
+    }
+  }
+  if (request.method === 'POST' && request.headers['content-type'] !== 'application/x-www-form-urlencoded') {
+    throw new HttpError(415, 'Content-Type request tidak didukung.');
+  }
+}
+
+function validateGetQuery(requestUrl, allowedKeys) {
+  for (const key of requestUrl.searchParams.keys()) {
+    if (!allowedKeys.includes(key)) {
+      throw new HttpError(400, 'Parameter query tidak diizinkan.');
+    }
+  }
+  if (requestUrl.search.length > maxQueryLength * 2) {
+    throw new HttpError(400, 'Query terlalu panjang.');
+  }
+}
+
+const server = http.createServer(async (request, response) => {
+  addCorsHeaders(request, response);
+  try {
+    checkRateLimit(request);
+    if (request.method === 'OPTIONS') {
+      response.writeHead(204);
+      response.end();
       return;
     }
-    try {
+
+    const requestUrl = new URL(
+      request.url,
+      `http://${request.headers.host || `${host}:${port}`}`,
+    );
+
+    if (requestUrl.pathname === '/geocode/reverse') {
+      if (request.method !== 'GET') throw new HttpError(405, 'Method tidak diizinkan.');
+      validateGetQuery(requestUrl, ['lat', 'lon']);
+      const latitude = Number(requestUrl.searchParams.get('lat'));
+      const longitude = Number(requestUrl.searchParams.get('lon'));
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        throw new HttpError(400, 'Koordinat lokasi tidak valid.');
+      }
+      await waitForMapThrottle();
       const geocodeUrl = new URL('https://nominatim.openstreetmap.org/reverse');
       geocodeUrl.searchParams.set('format', 'jsonv2');
       geocodeUrl.searchParams.set('addressdetails', '1');
       geocodeUrl.searchParams.set('zoom', '18');
-      geocodeUrl.searchParams.set('lat', latitude);
-      geocodeUrl.searchParams.set('lon', longitude);
-      const geocodeResponse = await fetch(geocodeUrl, {
+      geocodeUrl.searchParams.set('lat', `${latitude}`);
+      geocodeUrl.searchParams.set('lon', `${longitude}`);
+      const geocodeResponse = await fetchWithTimeout(geocodeUrl, {
         headers: { 'User-Agent': 'Ongkirin/1.0 local development' },
       });
-      const geocodeBody = await geocodeResponse.arrayBuffer();
       response.writeHead(geocodeResponse.status, {
         'Content-Type': geocodeResponse.headers.get('content-type') || 'application/json',
       });
-      response.end(Buffer.from(geocodeBody));
-    } catch (error) {
-      response.writeHead(502, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ message: `Reverse geocoding gagal: ${error.message}` }));
-    }
-    return;
-  }
-
-  if (requestUrl.pathname === '/maps/route') {
-    const originQuery = requestUrl.searchParams.get('origin')?.trim();
-    const destinationQuery = requestUrl.searchParams.get('destination')?.trim();
-    if (!originQuery || !destinationQuery) {
-      response.writeHead(400, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ message: 'Asal dan tujuan rute belum lengkap.' }));
+      response.end(Buffer.from(await geocodeResponse.arrayBuffer()));
       return;
     }
-    try {
+
+    if (requestUrl.pathname === '/maps/route') {
+      if (request.method !== 'GET') throw new HttpError(405, 'Method tidak diizinkan.');
+      validateGetQuery(requestUrl, ['origin', 'destination']);
+      const originQuery = requestUrl.searchParams.get('origin')?.trim();
+      const destinationQuery = requestUrl.searchParams.get('destination')?.trim();
+      if (!originQuery || !destinationQuery || originQuery.length > maxQueryLength || destinationQuery.length > maxQueryLength) {
+        throw new HttpError(400, 'Asal dan tujuan rute belum lengkap.');
+      }
       const origin = await geocodePlace(originQuery);
       const destination = await geocodePlace(destinationQuery);
+      await waitForMapThrottle();
       const routeUrl = new URL(
         `https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`,
       );
@@ -138,64 +257,47 @@ const server = http.createServer(async (request, response) => {
       });
       const route = routePayload.routes?.[0];
       if (!route?.geometry) throw new Error('Rute jalan tidak ditemukan.');
-      response.writeHead(200, { 'Content-Type': 'application/json' });
-      response.end(
-        JSON.stringify({
-          origin,
-          destination,
-          route: {
-            distanceMeters: route.distance,
-            durationSeconds: route.duration,
-            geometry: route.geometry,
-          },
-        }),
-      );
-    } catch (error) {
-      response.writeHead(502, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ message: `Rute peta gagal: ${error.message}` }));
-    }
-    return;
-  }
-
-  if (!requestUrl.pathname.startsWith('/api/v1/')) {
-    response.writeHead(404, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ message: 'Proxy endpoint tidak ditemukan.' }));
-    return;
-  }
-
-  try {
-    if (!process.env.RAJAONGKIR_API_KEY) {
-      response.writeHead(500, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ message: 'RAJAONGKIR_API_KEY belum diatur di proxy/.env.' }));
+      writeJson(response, 200, {
+        origin,
+        destination,
+        route: {
+          distanceMeters: route.distance,
+          durationSeconds: route.duration,
+          geometry: route.geometry,
+        },
+      });
       return;
     }
-    const body = await readBody(request);
-    const upstreamUrl = `${upstreamOrigin}${requestUrl.pathname}${requestUrl.search}`;
-    const headers = {
-      key: process.env.RAJAONGKIR_API_KEY,
-    };
-    if (request.headers['content-type']) {
-      headers['Content-Type'] = request.headers['content-type'];
-    }
 
-    const upstreamResponse = await fetch(upstreamUrl, {
+    validateApiRoute(requestUrl, request);
+    if (!process.env.RAJAONGKIR_API_KEY) {
+      throw new HttpError(500, 'Proxy belum memiliki konfigurasi upstream.');
+    }
+    const body = request.method === 'GET' ? undefined : await readBody(request);
+    const upstreamUrl = `${upstreamOrigin}${requestUrl.pathname}${requestUrl.search}`;
+    const upstreamResponse = await fetchWithTimeout(upstreamUrl, {
       method: request.method,
-      headers,
-      body: request.method === 'GET' ? undefined : body,
+      headers: {
+        key: process.env.RAJAONGKIR_API_KEY,
+        ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      },
+      body,
     });
-    const upstreamBody = await upstreamResponse.arrayBuffer();
     response.writeHead(upstreamResponse.status, {
       'Content-Type': upstreamResponse.headers.get('content-type') || 'application/json',
     });
-    response.end(Buffer.from(upstreamBody));
+    response.end(Buffer.from(await upstreamResponse.arrayBuffer()));
   } catch (error) {
-    response.writeHead(502, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ message: `Proxy gagal menghubungi RajaOngkir: ${error.message}` }));
+    const status = error instanceof HttpError ? error.status : 502;
+    const message = error?.name === 'AbortError'
+      ? 'Upstream timeout.'
+      : error?.message || 'Proxy gagal memproses request.';
+    writeJson(response, status, { message });
   }
 });
 
-server.listen(port, '0.0.0.0', () => {
-  console.log(`RajaOngkir proxy aktif di http://0.0.0.0:${port}`);
+server.listen(port, host, () => {
+  console.log(`RajaOngkir proxy aktif di http://${host}:${port}`);
   if (!process.env.RAJAONGKIR_API_KEY) {
     console.log('RAJAONGKIR_API_KEY belum ada di proxy/.env. Request API akan ditolak.');
   }

@@ -34,6 +34,26 @@ class SupabaseConfig {
     defaultValue: false,
   );
 
+  static const e8RouteMapEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E8_ROUTE_MAP_ENABLED',
+    defaultValue: false,
+  );
+
+  static const e8StoresEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E8_STORES_ENABLED',
+    defaultValue: false,
+  );
+
+  static const e8TrackingEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E8_TRACKING_ENABLED',
+    defaultValue: false,
+  );
+
+  static const e8PackingAssistantEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E8_PACKING_ASSISTANT_ENABLED',
+    defaultValue: false,
+  );
+
   static bool get isConfigured => publishableKey.trim().isNotEmpty;
 
   static Uri? parseAuthRedirect(String value) {

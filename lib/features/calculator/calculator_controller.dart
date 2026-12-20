@@ -9,8 +9,11 @@ import '../../core/location/current_location_service.dart';
 import '../../core/storage/api_key_storage.dart';
 import '../../core/storage/location_history_storage.dart';
 import '../../data/models/location_reference.dart';
+import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
+import '../../data/models/shipping_result_tools.dart';
 import '../../data/services/rajaongkir_service.dart';
+import '../../core/validation/weight_parser.dart';
 
 enum CalculationStatus { idle, loading, success, empty, failure }
 
@@ -38,14 +41,16 @@ class CalculatorController extends ChangeNotifier {
   String? apiKey;
   LocationReference? origin;
   LocationReference? destination;
-  String weightText = '';
+  String weightText = '1';
   String weightUnit = 'kg';
   CourierChoice selectedCourier = AppConfig.courierOptions.first;
   CalculationStatus status = CalculationStatus.idle;
   String? errorMessage;
   List<ShippingOption> options = const [];
+  CalculationSnapshot? snapshot;
   List<LocationReference> recentDestinations = const [];
   Set<String>? availableCourierCodes;
+  int _calculationEpoch = 0;
 
   bool get hasApiKey =>
       AppConfig.usesWebProxy || (apiKey != null && apiKey!.trim().isNotEmpty);
@@ -78,14 +83,14 @@ class CalculatorController extends ChangeNotifier {
 
   void setOrigin(LocationReference value) {
     origin = value;
-    availableCourierCodes = null;
+    _invalidateCalculation();
     _clearError();
     notifyListeners();
   }
 
   void setDestination(LocationReference value) {
     destination = value;
-    availableCourierCodes = null;
+    _invalidateCalculation();
     recentDestinations = [
       value,
       ...recentDestinations.where((item) => item.id != value.id),
@@ -106,34 +111,40 @@ class CalculatorController extends ChangeNotifier {
     final currentOrigin = origin;
     origin = destination;
     destination = currentOrigin;
+    _invalidateCalculation();
     _clearError();
     notifyListeners();
   }
 
   void setWeight(String value) {
     weightText = value;
-    availableCourierCodes = null;
+    _invalidateCalculation();
     _clearError();
     notifyListeners();
   }
 
   void setWeightUnit(String value) {
+    final grams = weightInGrams;
     weightUnit = value;
-    availableCourierCodes = null;
+    if (grams != null) {
+      weightText = WeightParser.formatGrams(grams, unit: value);
+    }
+    _invalidateCalculation();
     notifyListeners();
   }
 
   void setWeightPreset(int grams) {
     _setWeightFromGrams(grams);
-    availableCourierCodes = null;
+    _invalidateCalculation();
     _clearError();
     notifyListeners();
   }
 
   void addWeight(int grams) {
     final currentGrams = weightInGrams ?? 0;
-    _setWeightFromGrams(currentGrams + grams);
-    availableCourierCodes = null;
+    final nextGrams = currentGrams + grams;
+    if (nextGrams > 0) _setWeightFromGrams(nextGrams);
+    _invalidateCalculation();
     _clearError();
     notifyListeners();
   }
@@ -141,10 +152,7 @@ class CalculatorController extends ChangeNotifier {
   void _setWeightFromGrams(int grams) {
     if (grams >= 1000) {
       weightUnit = 'kg';
-      final kilograms = grams / 1000;
-      weightText = kilograms == kilograms.roundToDouble()
-          ? kilograms.toInt().toString()
-          : kilograms.toString();
+      weightText = WeightParser.formatGrams(grams, unit: 'kg');
     } else {
       weightUnit = 'gram';
       weightText = '$grams';
@@ -153,14 +161,13 @@ class CalculatorController extends ChangeNotifier {
 
   void setCourier(CourierChoice value) {
     selectedCourier = value;
+    _invalidateCalculation();
+    _clearError();
     notifyListeners();
   }
 
   int? get weightInGrams {
-    final parsed = double.tryParse(weightText.replaceAll(',', '.'));
-    if (parsed == null || parsed <= 0) return null;
-    final grams = weightUnit == 'kg' ? parsed * 1000 : parsed;
-    return grams.round() > 0 ? grams.round() : null;
+    return WeightParser.parse(weightText, weightUnit).grams;
   }
 
   String? get validationMessage {
@@ -184,86 +191,70 @@ class CalculatorController extends ChangeNotifier {
       return;
     }
 
+    final requestEpoch = ++_calculationEpoch;
+    final requestOrigin = origin!;
+    final requestDestination = destination!;
+    final requestWeight = weightInGrams!;
+    final requestCourier = selectedCourier.code;
     status = CalculationStatus.loading;
     errorMessage = null;
     options = const [];
+    snapshot = null;
     notifyListeners();
 
     try {
       final result = await service.calculateCost(
         apiKey: apiKey ?? '',
-        originId: origin!.id,
-        destinationId: destination!.id,
-        weightGrams: weightInGrams!,
-        courier: selectedCourier.code,
+        originId: requestOrigin.id,
+        destinationId: requestDestination.id,
+        weightGrams: requestWeight,
+        courier: requestCourier,
       );
-      if (selectedCourier.code == AppConfig.allCouriers) {
-        availableCourierCodes = result
-            .map((option) => option.courierCode.toLowerCase())
-            .where((code) => code.isNotEmpty)
-            .toSet();
+      if (requestEpoch != _calculationEpoch) return;
+      final marked = ShippingResultTools.markCheapest(result);
+      if (requestCourier == AppConfig.allCouriers) {
+        availableCourierCodes = null;
       }
-      options = _markCheapest(result);
+      options = marked;
+      snapshot = CalculationSnapshot(
+        origin: requestOrigin,
+        destination: requestDestination,
+        weightGrams: requestWeight,
+        courierCode: requestCourier,
+        options: marked,
+      );
       status = options.isEmpty
           ? CalculationStatus.empty
           : CalculationStatus.success;
     } on ApiException catch (error) {
-      if (_isUnavailableCourierError(error) &&
-          selectedCourier.code != AppConfig.allCouriers) {
-        try {
-          await _refreshCourierAvailability();
-          errorMessage =
-              '${selectedCourier.label} belum tersedia untuk rute ini. Pilih kurir yang tidak berwarna abu-abu atau gunakan Semua kurir.';
-        } on ApiException catch (availabilityError) {
-          errorMessage = availabilityError.message;
-        }
-      } else {
-        errorMessage = error.message;
-      }
+      if (requestEpoch != _calculationEpoch) return;
+      errorMessage = error.message;
       status = CalculationStatus.failure;
     } on Exception {
+      if (requestEpoch != _calculationEpoch) return;
       status = CalculationStatus.failure;
       errorMessage = 'Koneksi gagal. Periksa internet lalu coba lagi.';
     }
     notifyListeners();
   }
 
-  bool _isUnavailableCourierError(ApiException error) {
-    return error.statusCode == 400 ||
-        error.statusCode == 404 ||
-        error.statusCode == 422;
-  }
-
-  Future<void> _refreshCourierAvailability() async {
-    final result = await service.calculateCost(
-      apiKey: apiKey ?? '',
-      originId: origin!.id,
-      destinationId: destination!.id,
-      weightGrams: weightInGrams!,
-      courier: AppConfig.allCouriers,
-    );
-    availableCourierCodes = result
-        .map((option) => option.courierCode.toLowerCase())
-        .where((code) => code.isNotEmpty)
-        .toSet();
-    notifyListeners();
-  }
-
   void resetResult() {
+    _calculationEpoch++;
     status = CalculationStatus.idle;
     errorMessage = null;
     options = const [];
+    snapshot = null;
+    availableCourierCodes = null;
     notifyListeners();
   }
 
-  List<ShippingOption> _markCheapest(List<ShippingOption> input) {
-    if (input.isEmpty) return input;
-    final cheapest = input
-        .map((item) => item.cost)
-        .reduce((value, item) => value < item ? value : item);
-    return input
-        .map((item) => item.copyWith(isCheapest: item.cost == cheapest))
-        .toList();
+  void _invalidateCalculation() {
+    _calculationEpoch++;
+    availableCourierCodes = null;
+    options = const [];
+    snapshot = null;
+    errorMessage = null;
+    if (status != CalculationStatus.idle) status = CalculationStatus.idle;
   }
 
   void _clearError() {
