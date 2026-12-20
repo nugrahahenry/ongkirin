@@ -44,7 +44,9 @@ flowchart LR
 - Proxy Node lokal untuk mengatasi CORS pada Flutter Web
 - API key RajaOngkir hanya dibaca dari server proxy
 - Registrasi dan login Supabase melalui REST API
+- Login Google melalui Supabase Auth dengan OAuth client dari Google Cloud
 - Session user disimpan secara aman di perangkat
+- Role server-managed untuk `admin` dan `user`
 - Fondasi katalog produk dari PostgreSQL Supabase
 - Fondasi alamat, keranjang, dan riwayat order yang memakai RLS user
 - Payload checkout tidak membawa total harga dari client
@@ -65,6 +67,8 @@ flutter run -d chrome --dart-define=SUPABASE_URL=https://project-ref.supabase.co
 ```
 
 Fitur akun dapat dibuka dari ikon profil di AppBar. Layer data katalog, alamat, keranjang, dan riwayat order sudah memakai session yang sama. UI katalog dan checkout menunggu keputusan referensi desain.
+
+Login Google dan pemetaan role dijelaskan di [`supabase/SETUP.md`](supabase/SETUP.md). Henry menggunakan `admin`, Diego menggunakan `user`, sementara email baru otomatis mendapat `user`. Secret Google OAuth dan secret Supabase hanya disimpan di dashboard atau backend, bukan di Flutter.
 
 ## 🏗️ Arsitektur Web
 

@@ -185,6 +185,7 @@ void main() {
 
     expect(session.expiresAt, isNotNull);
     expect(session.isExpired, isFalse);
+    expect(session.userId, 'user-1');
   });
 
   test('OrderSummary parses totals and shipping metadata', () {

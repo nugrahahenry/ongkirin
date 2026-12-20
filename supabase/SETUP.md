@@ -22,6 +22,7 @@ Jalankan migration satu kali dan simpan file SQL-nya sebagai histori schema.
 5. `migrations/20261219000500_finalize_paid_order_cleanup.sql` menjaga RPC tetap idempoten dan menghapus hanya item keranjang yang sudah dibayar.
 6. `migrations/20261219000600_default_address_rpc.sql` menambahkan pergantian alamat utama secara atomik.
 7. `migrations/20261219000700_auth_authorization_hardening.sql` memperjelas execute privilege function dan memastikan RLS tetap aktif.
+8. `migrations/20261219000800_role_assignments.sql` menetapkan Henry sebagai admin dan Diego sebagai user melalui tabel server-managed.
 
 Migration kedua dan ketiga sudah digunakan untuk memperbaiki hak akses Data API. Jangan menjalankannya berulang kali kecuali membuat project Supabase baru.
 
@@ -36,6 +37,7 @@ Migration kedua dan ketiga sudah digunakan untuk memperbaiki hak akses Data API.
 - `shipping_quotes`
 - `payments`
 - `invoices`
+- `role_assignments` (server-managed, tidak dibaca oleh client)
 
 ## Access policy
 
@@ -63,6 +65,36 @@ Project lama yang belum memakai key baru dapat menggunakan `SUPABASE_SERVICE_ROL
 ## Current Flutter data layer
 
 The Flutter client currently includes REST models and service methods for products, profiles, addresses, cart items, and order history. It supports password recovery, password updates, profile reads, and profile updates. Address create, edit, delete, and default-address switching are included in the data layer. Cart and account data require an authenticated session and follow the RLS policies above.
+
+### Google login
+
+Google login memakai Google Cloud untuk OAuth client credentials, lalu Supabase Auth untuk session aplikasi. Role tidak ditentukan dari Flutter. Migration role assignment menetapkan `henrynugraha1210@gmail.com` sebagai `admin` dan `diegoadrian870@gmail.com` sebagai `user`.
+
+#### Konfigurasi satu kali
+
+1. Di Google Cloud Console, pilih atau buat project OAuth untuk Ongkirin.
+2. Buka **APIs & Services > OAuth consent screen**. Untuk pengujian, gunakan mode **External** dan tambahkan email Henry serta Diego sebagai test users bila aplikasi masih berstatus testing.
+3. Buat **OAuth Client ID** dengan application type **Web application**.
+4. Pada **Authorized JavaScript origins**, tambahkan URL yang dipakai untuk membuka Flutter Web, misalnya `http://localhost:8080` dan `http://192.168.1.5:8080`.
+5. Pada **Authorized redirect URIs**, tambahkan callback Supabase berikut.
+
+   ```text
+   https://ayqkjvvlsyblpekmencd.supabase.co/auth/v1/callback
+   ```
+
+6. Di Supabase Dashboard, buka **Authentication > Providers > Google**, aktifkan provider, lalu masukkan Google Client ID dan Client Secret dari langkah sebelumnya.
+7. Di **Authentication > URL Configuration**, tambahkan redirect URL aplikasi yang digunakan saat uji, misalnya `http://localhost:8080/**` dan `http://192.168.1.5:8080/**`.
+
+Flutter Web memakai URL halaman yang sedang dibuka sebagai `redirect_to`, kemudian membaca session dari callback Supabase. Google Cloud hanya menerbitkan kredensial OAuth. Supabase tetap menangani session, database, dan RLS. Untuk Android/iOS native, siapkan client ID native dan deep link terpisah sebelum login Google di APK diaktifkan.
+
+#### Role dan akses
+
+| Email | Role | Akses awal |
+| --- | --- | --- |
+| `henrynugraha1210@gmail.com` | `admin` | katalog dan operasi admin yang nanti dibuat |
+| `diegoadrian870@gmail.com` | `user` | katalog, alamat, cart, checkout, dan riwayat milik sendiri |
+
+Role diambil dari `profiles.role` dan dijaga oleh RLS. User biasa tidak dapat menaikkan role sendiri. Bila email belum ada di `role_assignments`, user baru otomatis dibuat sebagai `user`.
 
 Checkout uses a `CheckoutDraft` payload containing only the address, route, courier, weight, and product quantities. The client does not send subtotal, shipping cost, or total as trusted values. A backend or Edge Function must reload product prices, validate stock, request the shipping quote, and calculate the final order total.
 

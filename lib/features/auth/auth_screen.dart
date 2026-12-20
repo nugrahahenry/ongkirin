@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/services/supabase_rest_service.dart';
 
@@ -73,6 +74,24 @@ class _AuthScreenState extends State<AuthScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _signInWithGoogle() async {
+    final current = Uri.base;
+    if (current.scheme.isEmpty || current.host.isEmpty) {
+      setState(() {
+        _message = 'Google login untuk Web membutuhkan alamat aplikasi yang valid.';
+      });
+      return;
+    }
+    final redirectTo = current.replace(fragment: '', query: '').toString();
+    final launched = await launchUrl(
+      service.googleAuthUri(redirectTo: redirectTo),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!launched && mounted) {
+      setState(() => _message = 'Halaman Google tidak dapat dibuka.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = service.session;
@@ -105,6 +124,27 @@ class _AuthScreenState extends State<AuthScreen> {
                 label: const Text('Keluar'),
               )
             else ...[
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: OutlinedButton.icon(
+                  onPressed: _loading ? null : _signInWithGoogle,
+                  icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                  label: const Text('Lanjutkan dengan Google'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('atau'),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
+              const SizedBox(height: 18),
               Form(
                 key: _formKey,
                 child: Column(

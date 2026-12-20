@@ -17,6 +17,13 @@ class SupabaseConfig {
     );
   }
 
+  static Uri googleAuthUri({required String redirectTo}) {
+    return authUri('authorize', {
+      'provider': 'google',
+      'redirect_to': redirectTo,
+    });
+  }
+
   static Uri restUri(String table, [Map<String, String>? queryParameters]) {
     return Uri.parse('$projectUrl/rest/v1/$table').replace(
       queryParameters: queryParameters,

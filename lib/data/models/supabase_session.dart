@@ -25,8 +25,8 @@ class SupabaseSession {
     return SupabaseSession(
       accessToken: accessToken,
       refreshToken: refreshToken,
-      userId: userId,
-      email: email,
+      userId: userId ?? _subjectFromJwt(accessToken),
+      email: email ?? _emailFromJwt(accessToken),
       expiresAt: expiresAt ?? _expiryFromJwt(accessToken),
     );
   }
@@ -74,6 +74,23 @@ class SupabaseSession {
       final normalized = base64Url.normalize(parts[1]);
       final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
       if (payload is Map<String, dynamic>) return _parseExpiry(payload['exp']);
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  static String? _subjectFromJwt(String token) => _claimFromJwt(token, 'sub');
+
+  static String? _emailFromJwt(String token) => _claimFromJwt(token, 'email');
+
+  static String? _claimFromJwt(String token, String claim) {
+    final parts = token.split('.');
+    if (parts.length < 2) return null;
+    try {
+      final normalized = base64Url.normalize(parts[1]);
+      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (payload is Map<String, dynamic>) return _asString(payload[claim]);
     } catch (_) {
       return null;
     }

@@ -34,12 +34,17 @@ sequenceDiagram
 - Client memakai `SUPABASE_URL` dan publishable key.
 - Access token disimpan melalui secure storage.
 - Request protected otomatis melakukan refresh ketika token kedaluwarsa.
+- Google OAuth melewati Google Cloud lalu kembali ke Supabase Auth. Google Cloud tidak menjadi database user aplikasi.
+- Redirect Google Web kembali ke callback Supabase, lalu aplikasi menyimpan access token dan refresh token secara lokal. Redirect URL aplikasi harus masuk allowlist Supabase.
 - Secret key Supabase tidak pernah masuk Flutter, web bundle, atau APK.
+
+Role awal dikelola oleh migration `20261219000800_role_assignments.sql`. Henry (`henrynugraha1210@gmail.com`) menjadi `admin`, Diego (`diegoadrian870@gmail.com`) menjadi `user`, dan email lain menjadi `user`. Client hanya membaca profilnya sendiri. Pemeriksaan admin tetap dilakukan oleh RLS dengan `is_admin()`, bukan oleh kondisi UI Flutter.
 
 ### Catalog and cart
 
 - `products` dapat dibaca publik untuk produk aktif.
 - `addresses`, `cart_items`, dan `orders` hanya dapat diakses oleh user pemiliknya.
+- `profiles.role` tidak dapat dinaikkan oleh user biasa. Role awal dikelola oleh server.
 - Harga dan stok yang dipercaya selalu dibaca ulang oleh backend.
 - Cart boleh diubah sebelum checkout.
 

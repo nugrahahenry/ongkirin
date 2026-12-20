@@ -44,7 +44,16 @@ class SupabaseRestService {
   SupabaseSession? get session => _session;
   bool get isSignedIn => _session?.accessToken.isNotEmpty == true;
 
+  Uri googleAuthUri({required String redirectTo}) {
+    return SupabaseConfig.googleAuthUri(redirectTo: redirectTo);
+  }
+
   Future<void> restoreSession() async {
+    final callbackSession = _sessionFromBrowserCallback(Uri.base);
+    if (callbackSession != null) {
+      await _saveSession(callbackSession);
+      return;
+    }
     final accessToken = await storage.read(key: _accessTokenKey);
     if (accessToken == null || accessToken.isEmpty) return;
     _session = SupabaseSession.fromStored(
@@ -584,6 +593,18 @@ class SupabaseRestService {
   DateTime? _parseStoredExpiry(String? value) {
     if (value == null || value.isEmpty) return null;
     return DateTime.tryParse(value);
+  }
+
+  SupabaseSession? _sessionFromBrowserCallback(Uri uri) {
+    if (uri.fragment.isEmpty) return null;
+    final values = Uri.splitQueryString(uri.fragment);
+    final accessToken = values['access_token'];
+    if (accessToken == null || accessToken.isEmpty) return null;
+    return SupabaseSession.fromStored(
+      accessToken: accessToken,
+      refreshToken: values['refresh_token'],
+      expiresAt: _parseStoredExpiry(values['expires_at']),
+    );
   }
 
   Map<String, dynamic> _decode(http.Response response) {
