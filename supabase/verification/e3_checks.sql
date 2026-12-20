@@ -35,5 +35,12 @@ select column_name,grantee,privilege_type from information_schema.column_privile
 select routine_name,grantee,privilege_type
 from information_schema.routine_privileges
 where routine_schema='public'
-  and routine_name in ('increment_cart_item','set_cart_item_quantity')
+  and routine_name in ('increment_cart_item','set_cart_item_quantity','commit_checkout_v2')
 order by routine_name,grantee,privilege_type;
+
+select has_function_privilege('authenticated','public.commit_checkout_v2(uuid,uuid,uuid)','EXECUTE') = false
+       as commit_auth_denied,
+       has_function_privilege('anon','public.commit_checkout_v2(uuid,uuid,uuid)','EXECUTE') = false
+       as commit_anon_denied,
+       has_function_privilege('service_role','public.commit_checkout_v2(uuid,uuid,uuid)','EXECUTE')
+       as commit_service_allowed;

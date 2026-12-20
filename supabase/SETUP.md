@@ -45,6 +45,13 @@ RPC. Candidate ini belum menerapkan checkout v2 atau payment lifecycle. Flag
 diaktifkan setelah RPC, Edge Function, provider Sandbox, concurrency, dan
 reconciliation evidence selesai.
 
+Migration `20261219001800_e3_commit_checkout_v2.sql` menambahkan commit RPC
+service-only untuk quote yang sudah dibuat oleh trusted backend. RPC ini
+memvalidasi snapshot, mengunci produk, alamat, store, dan cart, lalu membuat
+order v2, invoice, shipping snapshot, reservation, cart claim, dan payment
+session secara atomik. Quote discovery, network call RajaOngkir, payment claim,
+webhook, dan reconciliation belum diaktifkan.
+
 Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
 tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK
 dipin ke versi `2.18.5` dengan PKCE. Google OAuth tetap gated sampai callback

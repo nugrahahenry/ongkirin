@@ -1,8 +1,8 @@
 # E3 foundation ledger
 
-This is the first E3 checkpoint. It covers the additive transaction foundation
-and atomic cart operations only. Checkout v2, payment sessions, provider
-reconciliation, and scheduler work remain gated.
+This is the first E3 checkpoint. It covers the additive transaction foundation,
+atomic cart operations, and the database commit half of checkout v2. Payment
+sessions, provider reconciliation, and scheduler work remain gated.
 
 ## Evidence
 
@@ -15,6 +15,12 @@ reconciliation, and scheduler work remain gated.
   above 100000 raised SQLSTATE `22003`.
 - Anonymous and service-role execute checks were false. Authenticated execute
   checks were true.
+- `commit_checkout_v2` created one pending v2 order, invoice, selected shipping
+  quote, reservation, cart claim, and `not_started` payment session.
+- Replaying the same idempotency key returned the same order with one request and
+  one order total.
+- Checkout execute checks were denied for `anon` and `authenticated`, and allowed
+  for `service_role`.
 
 ## Gate status
 
@@ -22,8 +28,9 @@ reconciliation, and scheduler work remain gated.
 |---|---|---|
 | Migration 016 schema foundation | PASS disposable | Quotes, requests, reservations, claims, payment sessions, and events are additive and RLS protected. |
 | Migration 017 atomic cart RPC | PASS disposable | Insert, increment, set, ownership claim, overflow rejection, and execute grants were verified. |
+| Migration 018 commit checkout v2 | PASS disposable | One atomic cart checkout and idempotent replay were verified. |
 | v2 quote discovery and immutable snapshot | NOT RUN | RPC and trusted RajaOngkir adapter are not implemented or enabled. |
-| v2 checkout idempotency and reservation | NOT RUN | Requires transaction RPC implementation and concurrency tests. |
+| v2 checkout concurrency and conflict matrix | PARTIAL | Ownership, snapshot, reservation, invoice, cart claim, payment session, and replay were verified. Parallel race and all typed conflicts remain. |
 | payment session claim and fencing | NOT RUN | Requires sandbox provider adapter and durable state transitions. |
 | webhook verification and reconciliation | NOT RUN | Existing legacy webhook is not an E3 acceptance implementation. |
 | cart consumption after paid settlement | NOT RUN | Requires verified payment finalization path. |
