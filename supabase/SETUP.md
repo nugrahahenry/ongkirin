@@ -57,6 +57,19 @@ complete, dan unknown transition yang service-only untuk payment session v2.
 Lease yang habis menjadi `unknown` dan tidak membuka automatic retry provider.
 `create-payment-v2` tetap candidate Sandbox dan belum dideploy.
 
+Migration `20261219002000_e3_verified_payment_reconciliation.sql` menambahkan
+RPC `apply_verified_payment_v2` yang service-only. RPC ini menerima field minimal
+dari response Midtrans yang sudah diverifikasi, menyimpan event hash secara
+idempotent, mengunci order dan reservation, mengonsumsi inventory secara atomik
+untuk settlement atau capture dengan fraud `accept`, dan merilis reservation
+hanya bila status terminal nonpayable dikirim dengan flag eksplisit. Mismatch
+nominal, currency, environment, transaction ID, atau fraud masuk ke
+`fulfillment_review` tanpa membuat pembayaran sukses palsu.
+`refresh-payment-status-v2` adalah candidate Sandbox yang mengambil status
+Midtrans melalui host status resmi, tidak menyimpan raw payload, lalu memanggil
+RPC tersebut. Function ini belum dideploy dan belum melakukan request provider
+di environment nyata.
+
 Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
 tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK
 dipin ke versi `2.18.5` dengan PKCE. Google OAuth tetap gated sampai callback

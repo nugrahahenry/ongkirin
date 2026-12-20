@@ -42,6 +42,18 @@ response provider yang tidak valid, atau kegagalan persist membuat state
 `unknown` untuk reconciliation. Function tidak mengubah order menjadi paid dan
 tidak melakukan finalisasi inventory.
 
+## `refresh-payment-status-v2`
+
+Ini adalah candidate E3 Sandbox untuk status reconciliation yang diminta oleh
+user login. Function mengambil `merchant_order_id` dari payment session v2,
+menghubungi `https://api.sandbox.midtrans.com`, memvalidasi status, nominal,
+currency IDR, dan transaction ID, lalu membuat event hash canonical untuk RPC
+`apply_verified_payment_v2`. Status `settlement` atau `capture` hanya dapat
+menjadi paid bila fraud status `accept`. Status `deny`, `cancel`, `expire`, atau
+`failure` meminta release dengan flag terminal eksplisit. Raw response provider
+tidak ditulis ke database. Function belum dideploy dan belum dipanggil ke
+Midtrans.
+
 ## `midtrans-webhook`
 
 Pasang URL berikut pada pengaturan notification Midtrans:

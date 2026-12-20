@@ -36,7 +36,8 @@ select routine_name,grantee,privilege_type
 from information_schema.routine_privileges
 where routine_schema='public'
   and routine_name in ('increment_cart_item','set_cart_item_quantity','commit_checkout_v2',
-                       'claim_payment_session','complete_payment_session','mark_payment_session_unknown')
+                       'claim_payment_session','complete_payment_session','mark_payment_session_unknown',
+                       'apply_verified_payment_v2')
 order by routine_name,grantee,privilege_type;
 
 select has_function_privilege('authenticated','public.commit_checkout_v2(uuid,uuid,uuid)','EXECUTE') = false
@@ -58,3 +59,8 @@ select has_function_privilege('authenticated','public.claim_payment_session(uuid
        and has_function_privilege('anon','public.mark_payment_session_unknown(uuid,uuid,bigint,text)','EXECUTE') = false
        and has_function_privilege('service_role','public.mark_payment_session_unknown(uuid,uuid,bigint,text)','EXECUTE')
        as payment_unknown_service_only;
+
+select has_function_privilege('authenticated','public.apply_verified_payment_v2(uuid,text,text,text,bigint,text,text,text,boolean)','EXECUTE') = false
+       and has_function_privilege('anon','public.apply_verified_payment_v2(uuid,text,text,text,bigint,text,text,text,boolean)','EXECUTE') = false
+       and has_function_privilege('service_role','public.apply_verified_payment_v2(uuid,text,text,text,bigint,text,text,text,boolean)','EXECUTE')
+       as payment_reconciliation_service_only;

@@ -1,12 +1,13 @@
 # E3 foundation ledger
 
-This is the first E3 checkpoint. It covers the additive transaction foundation,
-atomic cart operations, and the database commit half of checkout v2. Payment
-sessions, provider reconciliation, and scheduler work remain gated.
+This E3 checkpoint covers the additive transaction foundation, atomic cart
+operations, checkout commit, payment session fencing, and the verified payment
+reconciliation candidate. Provider calls, concurrency stress, scheduler work,
+and remote deployment remain gated.
 
 ## Evidence
 
-- Disposable PostgreSQL migrations 001–017 applied with `ON_ERROR_STOP=1`.
+- Disposable PostgreSQL migrations 001–020 applied with `ON_ERROR_STOP=1`.
 - `supabase/verification/e3_checks.sql` exited 0.
 - Six E3 private tables had RLS enabled and no direct `anon` or `authenticated`
   table grants.
@@ -24,6 +25,17 @@ sessions, provider reconciliation, and scheduler work remain gated.
 - Payment fencing runtime verified the first lease, concurrent `creating` response,
   ready resume, exact Sandbox URL allowlist, generation completion, and expired
   lease transition to `unknown`.
+- Verified payment runtime applied one settlement with fraud `accept`, consumed
+  reserved inventory atomically, and consumed the unchanged cart claim.
+- Replaying the same event hash returned `duplicate` without changing stock or
+  cart quantity.
+- Pending status did not release inventory. Explicit `expire` released the held
+  reservation and cancelled the order.
+- Gross amount mismatch returned `review_required` and preserved the hold.
+- A changed cart generation left the cart line `preserved` while payment and
+  reservation fulfillment completed.
+- Reconciliation RPC execute checks were denied for `anon` and `authenticated`
+  and allowed for `service_role`.
 
 ## Gate status
 
@@ -36,8 +48,10 @@ sessions, provider reconciliation, and scheduler work remain gated.
 | v2 checkout concurrency and conflict matrix | PARTIAL | Ownership, snapshot, reservation, invoice, cart claim, payment session, and replay were verified. Parallel race and all typed conflicts remain. |
 | payment session claim and fencing | IMPLEMENTED, PASS disposable | Claim, active lease, ready resume, generation compare-and-set, expired lease to `unknown`, and service-only grants were verified. Provider request remains unrun. |
 | `create-payment-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate uses the claim lease, validates Sandbox-only response URLs, and persists through generation fencing. No Midtrans request was made. |
-| webhook verification and reconciliation | NOT RUN | Existing legacy webhook is not an E3 acceptance implementation. |
-| cart consumption after paid settlement | NOT RUN | Requires verified payment finalization path. |
+| verified payment reconciliation RPC | PASS disposable | Idempotent event hash, amount and context fencing, paid inventory consumption, explicit terminal release, review hold, cart consume or preserve, and service-only grant were verified. |
+| `refresh-payment-status-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate validates the status response and calls the reconciliation RPC. No Midtrans request was made. |
+| webhook verification and reconciliation | NOT RUN | Existing legacy webhook is not an E3 acceptance implementation and remains gated. |
+| cart consumption after paid settlement | PASS disposable | Unchanged generation consumed, changed generation preserved, and active cart claim cleared. |
 | Flutter E3 checkout and payment UI | GATED | No new UI is enabled. `ONGKIRIN_E3_TRANSACTIONS_ENABLED` defaults to `false`. |
 
 This evidence is local and disposable. It does not authorize remote migration,
