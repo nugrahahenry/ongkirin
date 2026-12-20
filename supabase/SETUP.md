@@ -24,6 +24,17 @@ Jalankan migration satu kali dan simpan file SQL-nya sebagai histori schema.
 7. `migrations/20261219000700_auth_authorization_hardening.sql` memperjelas execute privilege function dan memastikan RLS tetap aktif.
 8. `migrations/20261219000800_role_assignments.sql` menetapkan Henry sebagai admin dan Diego sebagai user melalui tabel server-managed.
 
+Migration `20261219000900_e1_catalog.sql` sampai `20261219001300_e1_order_context.sql`
+adalah candidate E1 lokal yang menambah metadata katalog, gallery, bundle, store,
+favorites, dan snapshot order. Candidate ini sudah diuji pada PostgreSQL disposable,
+tetapi belum dianggap terapkan di Supabase linked. Jangan menjalankannya ke remote
+sebelum inventory schema, review migration plan, dan approval deployment selesai.
+
+Seed `seed/e1_demo_catalog.sql` bersifat opt-in untuk dev atau staging. Verification
+read-only E0 dan E1 ada di `verification/e0_remote_inventory.sql` dan
+`verification/e1_checks.sql`. Seed tidak boleh dijalankan pada
+production atau dipasang sebagai migration otomatis.
+
 Migration kedua dan ketiga sudah digunakan untuk memperbaiki hak akses Data API. Jangan menjalankannya berulang kali kecuali membuat project Supabase baru.
 
 ## Tables

@@ -511,15 +511,27 @@ class SupabaseRestService {
     );
   }
 
-  Map<String, String> get _publicHeaders => {
-        'apikey': SupabaseConfig.publishableKey,
-        'Content-Type': 'application/json',
-      };
+  Map<String, String> get _publicHeaders {
+    _ensureConfigured();
+    return {
+      'apikey': SupabaseConfig.publishableKey,
+      'Content-Type': 'application/json',
+    };
+  }
 
   Map<String, String> get _authHeaders => {
         ..._publicHeaders,
         if (isSignedIn) 'Authorization': 'Bearer ${_session!.accessToken}',
       };
+
+  void _ensureConfigured() {
+    if (!SupabaseConfig.isConfigured) {
+      throw const SupabaseRestException(
+        'Supabase belum dikonfigurasi. Jalankan aplikasi dengan '
+        'SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY.',
+      );
+    }
+  }
 
   void _requireSignedIn() {
     if (!isSignedIn || _session!.userId == null) {

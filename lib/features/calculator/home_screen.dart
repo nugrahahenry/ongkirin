@@ -204,6 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildWeightPresets(),
             const SizedBox(height: 12),
             DropdownButtonFormField<CourierChoice>(
+              isExpanded: true,
               initialValue: controller.selectedCourier,
               decoration: const InputDecoration(
                 labelText: 'Kurir',
@@ -353,31 +354,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return DropdownMenuItem<CourierChoice>(
       value: courier,
       enabled: available,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              courier.label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: available
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFF94A3B8),
-              ),
-            ),
-          ),
-          if (courier.code != AppConfig.allCouriers)
-            Text(
-              available ? 'Tersedia' : 'Tidak tersedia',
-              style: TextStyle(
-                color: available
-                    ? const Color(0xFF0F766E)
-                    : const Color(0xFF94A3B8),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-        ],
+      child: Text(
+        courier.label,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: available
+              ? const Color(0xFF0F172A)
+              : const Color(0xFF94A3B8),
+        ),
       ),
     );
   }

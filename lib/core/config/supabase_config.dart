@@ -6,7 +6,7 @@ class SupabaseConfig {
 
   static const publishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
-    defaultValue: 'sb_publishable_U3H5hE3aHsS6PqxffMsi6Q_n8s7IOm3',
+    defaultValue: '',
   );
 
   static bool get isConfigured => publishableKey.trim().isNotEmpty;
