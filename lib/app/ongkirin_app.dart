@@ -27,6 +27,10 @@ class _OngkirinAppState extends State<OngkirinApp> {
     _dependencies = AppDependencies.compose(authClient: widget.authClient);
     _sessionSubscription = _dependencies.supabase.sessionChanges.listen((_) {
       _dependencies.commerce.clearAccountData();
+      _dependencies.orders.clearForAccountChange();
+      _dependencies.addresses.clearForAccountChange();
+      _dependencies.account.clearForAccountChange();
+      _dependencies.payment.clearForAccountChange();
     });
     unawaited(_dependencies.supabase.restoreSession());
     _dependencies.calculator.loadSavedApiKey();
@@ -50,11 +54,14 @@ class _OngkirinAppState extends State<OngkirinApp> {
         catalogController: _dependencies.catalog,
         commerceController: _dependencies.commerce,
         service: _dependencies.supabase,
+        ordersController: _dependencies.orders,
+        addressController: _dependencies.addresses,
+        accountController: _dependencies.account,
+        paymentController: _dependencies.payment,
         onOpenApiSetup: () => Navigator.of(context).push(
           MaterialPageRoute(
-            builder: (_) => ApiSetupScreen(
-              controller: _dependencies.calculator,
-            ),
+            builder: (_) =>
+                ApiSetupScreen(controller: _dependencies.calculator),
           ),
         ),
       ),

@@ -1,0 +1,312 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/config/supabase_config.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/ongkirin_components.dart';
+import '../../data/services/supabase_rest_service.dart';
+import '../addresses/address_screen.dart';
+import '../addresses/address_controller.dart';
+import '../auth/auth_screen.dart';
+import '../calculator/calculator_controller.dart';
+import 'account_controller.dart';
+
+class AccountScreen extends StatefulWidget {
+  final SupabaseRestService service;
+  final AccountController controller;
+  final AddressController addressController;
+  final CalculatorController calculatorController;
+  final VoidCallback onOpenOrders;
+
+  const AccountScreen({
+    super.key,
+    required this.service,
+    required this.controller,
+    required this.addressController,
+    required this.calculatorController,
+    required this.onOpenOrders,
+  });
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  StreamSubscription? _sessionSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _sessionSubscription = widget.service.sessionChanges.listen((_) {
+      if (!mounted) return;
+      widget.controller.clearForAccountChange();
+      widget.addressController.clearForAccountChange();
+      if (widget.service.isSignedIn) widget.controller.load();
+      setState(() {});
+    });
+    if (widget.service.isSignedIn) widget.controller.load();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_sessionSubscription?.cancel());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.service.isSignedIn) {
+      return AuthScreen(service: widget.service);
+    }
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: const OngkirinHeader(title: 'Akun Ongkirin', light: true),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              children: [
+                _buildProfileCard(),
+                const SizedBox(height: AppSpacing.lg),
+                _buildMenu(),
+                const SizedBox(height: AppSpacing.lg),
+                OutlinedButton.icon(
+                  onPressed: widget.service.signOut,
+                  icon: const Icon(Icons.logout_rounded),
+                  label: const Text('Keluar'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProfileCard() {
+    final profile = widget.controller.profile;
+    final session = widget.service.session;
+    final name = profile?.fullName.trim().isNotEmpty == true
+        ? profile!.fullName
+        : 'Akun Ongkirin';
+    final email = session?.email?.trim().isNotEmpty == true
+        ? session!.email!
+        : 'Email sesi aktif';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 30,
+              backgroundColor: AppColors.mint,
+              child: Text(
+                _initials(name),
+                style: const TextStyle(
+                  color: AppColors.teal700,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    email,
+                    style: const TextStyle(color: AppColors.slate500),
+                  ),
+                  if (widget.controller.errorMessage != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.controller.errorMessage!,
+                      style: const TextStyle(
+                        color: AppColors.warning,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Edit profil',
+              onPressed: _editProfile,
+              icon: const Icon(Icons.edit_outlined),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMenu() {
+    return Card(
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.location_on_outlined),
+            title: const Text('Alamat Saya'),
+            subtitle: Text(
+              SupabaseConfig.e7AddressesEnabled
+                  ? 'Kelola alamat milik akun aktif'
+                  : 'Belum tersedia pada gate E7',
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openAddresses,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.favorite_border_rounded),
+            title: const Text('Favorit'),
+            subtitle: const Text('Menunggu verifikasi favorites RLS'),
+            trailing: const Icon(Icons.lock_outline_rounded),
+            onTap: () => _showUnavailable(
+              'Favorit belum diaktifkan sampai verifikasi ownership selesai.',
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.receipt_long_outlined),
+            title: const Text('Pesanan Saya'),
+            subtitle: const Text('Lihat riwayat owner-scoped'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: widget.onOpenOrders,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.notifications_none_rounded),
+            title: const Text('Notifikasi'),
+            subtitle: const Text('Belum tersedia'),
+            trailing: const Icon(Icons.lock_outline_rounded),
+            onTap: () => _showUnavailable(
+              'Notifikasi belum memiliki backend owner-bound.',
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.info_outline_rounded),
+            title: const Text('Info Ongkirin'),
+            subtitle: const Text('Kalkulator RajaOngkir dan commerce demo'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => _showInfo(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAddresses() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AddressScreen(
+          controller: widget.addressController,
+          calculatorController: widget.calculatorController,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editProfile() async {
+    final profile = widget.controller.profile;
+    final name = TextEditingController(text: profile?.fullName ?? '');
+    final phone = TextEditingController(text: profile?.phone ?? '');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit profil'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Nama lengkap'),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Nomor telepon'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await widget.controller.updateProfile(
+        fullName: name.text,
+        phone: phone.text,
+      );
+    }
+    name.dispose();
+    phone.dispose();
+  }
+
+  void _showUnavailable(String message) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Belum tersedia'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showInfo() {
+    showAboutDialog(
+      context: context,
+      applicationName: 'Ongkirin',
+      applicationVersion: 'Demo R2',
+      children: const [
+        Text(
+          'Kalkulator ongkir RajaOngkir dan commerce demo terisolasi. Pembayaran hanya Midtrans Sandbox saat gate dinyalakan.',
+        ),
+      ],
+    );
+  }
+
+  String _initials(String value) {
+    final parts = value
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'O';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'
+        .toUpperCase();
+  }
+}

@@ -2,21 +2,32 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/config/supabase_config.dart';
 import '../../core/formatting/formatters.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../data/models/order_detail.dart';
 import '../../data/models/order_summary.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
+import '../payment/payment_controller.dart';
+import 'order_detail_screen.dart';
+import 'orders_controller.dart';
 
 class OrdersScreen extends StatefulWidget {
-  final CommerceController controller;
+  final OrdersController controller;
   final SupabaseRestService service;
+  final PaymentController paymentController;
+  final CommerceController commerceController;
   final VoidCallback onOpenAccount;
 
   const OrdersScreen({
     super.key,
     required this.controller,
     required this.service,
+    required this.paymentController,
+    required this.commerceController,
     required this.onOpenAccount,
   });
 
@@ -25,29 +36,22 @@ class OrdersScreen extends StatefulWidget {
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  bool _requested = false;
   StreamSubscription? _sessionSubscription;
+  OrderStatusGroup? _filter;
 
   @override
   void initState() {
     super.initState();
     _sessionSubscription = widget.service.sessionChanges.listen((_) {
       if (!mounted) return;
-      _requested = false;
-      if (widget.service.isSignedIn) {
-        _requested = true;
-        widget.controller.loadAccountData();
+      widget.controller.clearForAccountChange();
+      if (widget.service.isSignedIn && SupabaseConfig.e7OrdersEnabled) {
+        widget.controller.load();
       }
       setState(() {});
     });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_requested && widget.service.isSignedIn) {
-      _requested = true;
-      widget.controller.loadAccountData();
+    if (widget.service.isSignedIn && SupabaseConfig.e7OrdersEnabled) {
+      widget.controller.load();
     }
   }
 
@@ -65,115 +69,214 @@ class _OrdersScreenState extends State<OrdersScreen> {
       builder: (context, _) {
         return Scaffold(
           appBar: const OngkirinHeader(title: 'Pesanan', light: true),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-              children: [
-                if (!widget.service.isSignedIn)
-                  AuthRequiredPanel(
-                    title: 'Masuk untuk melihat pesanan',
-                    message:
-                        'Riwayat pesanan hanya dibaca dari akun yang sedang aktif.',
-                    onSignIn: widget.onOpenAccount,
-                  )
-                else if (widget.controller.isLoading &&
-                    widget.controller.orders.isEmpty)
-                  const Center(child: CircularProgressIndicator())
-                else if (widget.controller.errorMessage != null &&
-                    widget.controller.orders.isEmpty)
-                  _buildError(widget.controller.errorMessage!)
-                else if (widget.controller.orders.isEmpty)
-                  const EmptyState(
-                    title: 'Belum ada pesanan',
-                    message: 'Pesanan yang berhasil dibuat akan tampil di sini.',
-                    icon: Icons.receipt_long_outlined,
-                  )
-                else
-                  ...widget.controller.orders.map(_buildOrderCard),
-              ],
-            ),
-          ),
+          body: SafeArea(child: _buildBody()),
         );
       },
     );
   }
 
-  Widget _buildOrderCard(OrderSummary order) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    order.invoiceNumber,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-                OrderStatusChip(
-                  status: order.status,
-                  paymentStatus: order.paymentStatus,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              order.shippingAddress,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Total',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                Text(
-                  OngkirinFormatters.idr(order.total),
-                  style: const TextStyle(
-                    color: Color(0xFF0F766E),
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ],
+  Widget _buildBody() {
+    if (!widget.service.isSignedIn) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          AuthRequiredPanel(
+            title: 'Masuk untuk melihat pesanan',
+            message:
+                'Riwayat pesanan hanya dibaca dari akun yang sedang aktif.',
+            onSignIn: widget.onOpenAccount,
+          ),
+        ],
+      );
+    }
+    if (!SupabaseConfig.e7OrdersEnabled) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: const [
+          FeatureUnavailablePanel(
+            title: 'Riwayat pesanan belum diaktifkan',
+            message:
+                'Fitur ini menunggu verifikasi owner-scoped history dan status pembayaran E7.',
+          ),
+        ],
+      );
+    }
+    if (widget.controller.isLoading && widget.controller.orders.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (widget.controller.errorMessage != null &&
+        widget.controller.orders.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          EmptyState(
+            title: 'Pesanan belum dapat dimuat',
+            message: widget.controller.errorMessage!,
+            icon: Icons.error_outline_rounded,
+            onAction: () => widget.controller.load(refresh: true),
+            actionLabel: 'Coba lagi',
+          ),
+        ],
+      );
+    }
+    final filtered = widget.controller.orders
+        .where((order) {
+          return _filter == null || order.statusGroup == _filter;
+        })
+        .toList(growable: false);
+    return RefreshIndicator(
+      onRefresh: () => widget.controller.load(refresh: true),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xxl,
         ),
+        children: [
+          _buildFilters(),
+          const SizedBox(height: AppSpacing.md),
+          if (filtered.isEmpty)
+            const EmptyState(
+              title: 'Tidak ada pesanan pada filter ini',
+              message: 'Pilih filter lain untuk melihat riwayat yang tersedia.',
+              icon: Icons.receipt_long_outlined,
+            )
+          else
+            ...filtered.map(_buildOrderCard),
+        ],
       ),
     );
   }
 
-  Widget _buildError(String message) {
-    return ErrorState(
-      message: message,
-      onRetry: () => widget.controller.loadAccountData(),
+  Widget _buildFilters() {
+    final filters = <(String, OrderStatusGroup?)>[
+      ('Semua', null),
+      ('Menunggu pembayaran', OrderStatusGroup.pending),
+      ('Diproses', OrderStatusGroup.processing),
+      ('Selesai', OrderStatusGroup.completed),
+      ('Dibatalkan', OrderStatusGroup.cancelled),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: filters.map((entry) {
+          return Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: FilterChip(
+              label: Text(entry.$1),
+              selected: _filter == entry.$2,
+              onSelected: (_) => setState(() => _filter = entry.$2),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildOrderCard(OrderSummary order) {
+    final label = orderStatusLabel(order.statusKind);
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => OrderDetailScreen(
+              orderId: order.id,
+              controller: widget.controller,
+              paymentController: widget.paymentController,
+              commerceController: widget.commerceController,
+            ),
+          ),
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      order.invoiceNumber,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  _StatusLabel(label: label, kind: order.statusKind),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                order.recipientName,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                order.shippingAddress,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AppColors.slate500),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Total',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Text(
+                    OngkirinFormatters.idr(order.total),
+                    style: const TextStyle(
+                      color: AppColors.teal700,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Lihat detail',
+                  style: TextStyle(color: AppColors.teal700, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class ErrorState extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
+class _StatusLabel extends StatelessWidget {
+  final String label;
+  final OrderStatusKind kind;
 
-  const ErrorState({super.key, required this.message, required this.onRetry});
+  const _StatusLabel({required this.label, required this.kind});
 
   @override
   Widget build(BuildContext context) {
-    return EmptyState(
-      title: 'Pesanan belum dapat dimuat',
-      message: message,
-      icon: Icons.error_outline_rounded,
-      onAction: onRetry,
-      actionLabel: 'Coba lagi',
+    final isReview = kind == OrderStatusKind.review;
+    final color = isReview ? AppColors.warning : AppColors.teal700;
+    return Semantics(
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: color.withAlpha(24),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(color: color, fontWeight: FontWeight.w700),
+        ),
+      ),
     );
   }
 }

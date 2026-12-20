@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/models/catalog_page.dart';
 import '../data/models/product.dart';
 import '../data/services/supabase_rest_service.dart';
-import '../features/auth/auth_screen.dart';
+import '../features/account/account_screen.dart';
+import '../features/account/account_controller.dart';
+import '../features/addresses/address_controller.dart';
 import '../features/calculator/calculator_controller.dart';
 import '../features/calculator/home_screen.dart';
 import '../features/catalog/catalog_controller.dart';
@@ -12,12 +14,18 @@ import '../features/commerce/commerce_controller.dart';
 import '../features/commerce/commerce_screen.dart';
 import '../features/home/home_landing_screen.dart';
 import '../features/orders/orders_screen.dart';
+import '../features/orders/orders_controller.dart';
+import '../features/payment/payment_controller.dart';
 
 class AppShell extends StatefulWidget {
   final CalculatorController calculatorController;
   final CatalogController catalogController;
   final CommerceController commerceController;
   final SupabaseRestService service;
+  final OrdersController ordersController;
+  final AddressController addressController;
+  final AccountController accountController;
+  final PaymentController paymentController;
   final VoidCallback onOpenApiSetup;
 
   const AppShell({
@@ -26,6 +34,10 @@ class AppShell extends StatefulWidget {
     required this.catalogController,
     required this.commerceController,
     required this.service,
+    required this.ordersController,
+    required this.addressController,
+    required this.accountController,
+    required this.paymentController,
     required this.onOpenApiSetup,
   });
 
@@ -51,11 +63,19 @@ class _AppShellState extends State<AppShell> {
       onOpenProduct: _openProduct,
     ),
     OrdersScreen(
-      controller: widget.commerceController,
+      controller: widget.ordersController,
       service: widget.service,
+      paymentController: widget.paymentController,
+      commerceController: widget.commerceController,
       onOpenAccount: () => _selectRoot(3),
     ),
-    AuthScreen(service: widget.service),
+    AccountScreen(
+      service: widget.service,
+      controller: widget.accountController,
+      addressController: widget.addressController,
+      calculatorController: widget.calculatorController,
+      onOpenOrders: () => _selectRoot(2),
+    ),
   ];
 
   void _selectRoot(int index) {

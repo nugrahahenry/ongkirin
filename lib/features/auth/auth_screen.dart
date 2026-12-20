@@ -19,8 +19,11 @@ class _AuthScreenState extends State<AuthScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
   bool _registerMode = false;
   bool _loading = false;
+  bool _passwordVisible = false;
+  bool _confirmPasswordVisible = false;
   String? _message;
   StreamSubscription? _sessionSubscription;
 
@@ -39,6 +42,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _confirmPasswordController.dispose();
     _sessionSubscription?.cancel();
     super.dispose();
   }
@@ -117,7 +121,10 @@ class _AuthScreenState extends State<AuthScreen> {
       _message = null;
     });
     try {
-      await service.requestPasswordReset(email: email);
+      await service.requestPasswordReset(
+        email: email,
+        redirectTo: SupabaseConfig.configuredAuthRedirect?.toString(),
+      );
       _message = 'Jika akun tersedia, instruksi reset password akan dikirim.';
     } on SupabaseRestException catch (error) {
       _message = error.message;
@@ -197,10 +204,14 @@ class _AuthScreenState extends State<AuthScreen> {
                           labelText: 'Nama lengkap',
                           prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
-                        validator: (value) =>
-                            value == null || value.trim().isEmpty
-                            ? 'Nama belum diisi.'
-                            : null,
+                        validator: (value) {
+                          final name = value?.trim() ?? '';
+                          if (name.isEmpty) return 'Nama belum diisi.';
+                          if (name.length > 100) {
+                            return 'Nama maksimal 100 karakter.';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -211,23 +222,68 @@ class _AuthScreenState extends State<AuthScreen> {
                         labelText: 'Email',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
-                      validator: (value) =>
-                          value == null || !value.contains('@')
-                          ? 'Masukkan email yang valid.'
-                          : null,
+                      validator: (value) {
+                        final email = value?.trim() ?? '';
+                        return email.contains('@')
+                            ? null
+                            : 'Masukkan email yang valid.';
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _passwordController,
-                      obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Password',
-                        prefixIcon: Icon(Icons.lock_outline_rounded),
-                      ),
+                      obscureText: !_passwordVisible,
+                      decoration:
+                          const InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: Icon(Icons.lock_outline_rounded),
+                          ).copyWith(
+                            suffixIcon: IconButton(
+                              tooltip: _passwordVisible
+                                  ? 'Sembunyikan password'
+                                  : 'Tampilkan password',
+                              onPressed: () => setState(
+                                () => _passwordVisible = !_passwordVisible,
+                              ),
+                              icon: Icon(
+                                _passwordVisible
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                            ),
+                          ),
                       validator: (value) => value == null || value.length < 6
                           ? 'Password minimal 6 karakter.'
                           : null,
                     ),
+                    if (_registerMode) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _confirmPasswordController,
+                        obscureText: !_confirmPasswordVisible,
+                        decoration: InputDecoration(
+                          labelText: 'Konfirmasi password',
+                          prefixIcon: const Icon(Icons.lock_reset_outlined),
+                          suffixIcon: IconButton(
+                            tooltip: _confirmPasswordVisible
+                                ? 'Sembunyikan password'
+                                : 'Tampilkan password',
+                            onPressed: () => setState(
+                              () => _confirmPasswordVisible =
+                                  !_confirmPasswordVisible,
+                            ),
+                            icon: Icon(
+                              _confirmPasswordVisible
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                          ),
+                        ),
+                        validator: (value) => value != _passwordController.text
+                            ? 'Konfirmasi password tidak sama.'
+                            : null,
+                      ),
+                    ],
                     if (!_registerMode)
                       Align(
                         alignment: Alignment.centerRight,

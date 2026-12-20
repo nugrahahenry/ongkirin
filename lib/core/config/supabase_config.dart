@@ -19,6 +19,21 @@ class SupabaseConfig {
     defaultValue: false,
   );
 
+  static const e7OrdersEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E7_ORDERS_ENABLED',
+    defaultValue: false,
+  );
+
+  static const e7AddressesEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E7_ADDRESSES_ENABLED',
+    defaultValue: false,
+  );
+
+  static const e7PaymentSandboxEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E7_PAYMENT_SANDBOX_ENABLED',
+    defaultValue: false,
+  );
+
   static bool get isConfigured => publishableKey.trim().isNotEmpty;
 
   static Uri? parseAuthRedirect(String value) {

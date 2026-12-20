@@ -15,7 +15,10 @@ import '../models/checkout_draft.dart';
 import '../models/checkout_result.dart';
 import '../models/favorite_item.dart';
 import '../models/order_summary.dart';
+import '../models/order_detail.dart';
 import '../models/payment_result.dart';
+import '../models/payment_session.dart';
+import '../models/payment_snapshot.dart';
 import '../models/product.dart';
 import '../models/product_image.dart';
 import '../models/supabase_session.dart';
@@ -550,8 +553,9 @@ class SupabaseRestService {
     await _ensureSignedIn();
     final response = await client.get(
       SupabaseConfig.restUri('addresses', {
-        'select': '*',
-        'order': 'is_default.desc,created_at.desc',
+        'select':
+            'id,label,recipient_name,phone,address_line,district,city,province,postal_code,rajaongkir_location_id,latitude,longitude,is_default,created_at,updated_at',
+        'order': 'is_default.desc,created_at.desc,id.asc',
       }),
       headers: _authHeaders,
     );
@@ -701,16 +705,103 @@ class SupabaseRestService {
 
   Future<List<OrderSummary>> fetchOrders() async {
     await _ensureSignedIn();
-    final response = await client.get(
+    const extendedSelect =
+        'id,invoice_number,status,payment_status,subtotal,shipping_cost,total,'
+        'courier_name,courier_service,courier_etd,recipient_name,shipping_address,'
+        'created_at,checkout_version,fulfillment_review,payment_expires_at';
+    try {
+      final response = await client.get(
+        SupabaseConfig.restUri('orders', {
+          'select': extendedSelect,
+          'order': 'created_at.desc,id.desc',
+          'limit': '100',
+        }),
+        headers: _authHeaders,
+      );
+      return _decodeList(response)
+          .whereType<Map<String, dynamic>>()
+          .map(OrderSummary.fromJson)
+          .toList(growable: false);
+    } on SupabaseRestException catch (error) {
+      if (error.statusCode != 400 &&
+          error.statusCode != 404 &&
+          error.statusCode != 406) {
+        rethrow;
+      }
+      final response = await client.get(
+        SupabaseConfig.restUri('orders', {
+          'select':
+              'id,invoice_number,status,payment_status,subtotal,shipping_cost,total,courier_name,courier_service,courier_etd,recipient_name,shipping_address,created_at',
+          'order': 'created_at.desc,id.desc',
+          'limit': '100',
+        }),
+        headers: _authHeaders,
+      );
+      return _decodeList(response)
+          .whereType<Map<String, dynamic>>()
+          .map(OrderSummary.fromJson)
+          .toList(growable: false);
+    }
+  }
+
+  Future<OrderDetail> fetchOrderDetail(String orderId) async {
+    await _ensureSignedIn();
+    final id = _validatedUuid(orderId, fallback: 'Pesanan tidak ditemukan.');
+    const orderSelect =
+        'id,invoice_number,status,payment_status,subtotal,shipping_cost,total,'
+        'weight_grams,courier_name,courier_service,courier_etd,recipient_name,'
+        'recipient_phone,shipping_address,created_at,checkout_version,'
+        'fulfillment_review,payment_expires_at,store_name_snapshot,'
+        'product_weight_grams,packing_weight_grams';
+    final orderResponse = await client.get(
       SupabaseConfig.restUri('orders', {
-        'select': '*',
-        'order': 'created_at.desc',
+        'select': orderSelect,
+        'id': 'eq.$id',
+        'limit': '1',
       }),
       headers: _authHeaders,
     );
-    return _decodeList(
-      response,
-    ).whereType<Map<String, dynamic>>().map(OrderSummary.fromJson).toList();
+    final orderRows = _decodeList(orderResponse);
+    if (orderRows.isEmpty || orderRows.first is! Map<String, dynamic>) {
+      throw const SupabaseRestException(
+        'Pesanan tidak ditemukan atau tidak dapat diakses.',
+        statusCode: 404,
+      );
+    }
+    final lineResponse = await client.get(
+      SupabaseConfig.restUri('order_items', {
+        'select':
+            'id,product_id,product_name,sku_snapshot,unit_price,quantity,subtotal,unit_weight_grams,unit_label_snapshot',
+        'order_id': 'eq.$id',
+        'order': 'id.asc',
+        'limit': '200',
+      }),
+      headers: _authHeaders,
+    );
+    final lines = _decodeList(lineResponse)
+        .whereType<Map<String, dynamic>>()
+        .map(OrderLineSnapshot.fromJson)
+        .toList(growable: false);
+    final paymentResponse = await client.get(
+      SupabaseConfig.restUri('payments', {
+        'select':
+            'id,order_id,provider,payment_type,status,paid_at,created_at,updated_at',
+        'order_id': 'eq.$id',
+        'order': 'updated_at.desc,id.desc',
+        'limit': '1',
+      }),
+      headers: _authHeaders,
+    );
+    final paymentRows = _decodeList(paymentResponse);
+    final payment =
+        paymentRows.isNotEmpty && paymentRows.first is Map<String, dynamic>
+        ? PaymentSnapshot.fromJson(paymentRows.first as Map<String, dynamic>)
+        : null;
+    return OrderDetail.fromJson(
+      orderRows.first as Map<String, dynamic>,
+      lines: lines,
+      payment: payment,
+    );
   }
 
   Future<CheckoutResult> createCheckout(CheckoutDraft draft) async {
@@ -738,6 +829,39 @@ class SupabaseRestService {
       body: jsonEncode({'order_id': trimmedOrderId}),
     );
     return PaymentResult.fromJson(_decode(response));
+  }
+
+  Future<PaymentSessionResult> createPaymentV2(String orderId) async {
+    await _ensureSignedIn();
+    if (!SupabaseConfig.e7PaymentSandboxEnabled) {
+      throw const SupabaseRestException(
+        'Pembayaran Midtrans Sandbox belum diaktifkan.',
+      );
+    }
+    final id = _validatedUuid(orderId, fallback: 'Pesanan belum dipilih.');
+    final response = await client.post(
+      SupabaseConfig.functionsUri('create-payment-v2'),
+      headers: _authHeaders,
+      body: jsonEncode({'order_id': id}),
+    );
+    final payload = _decode(response);
+    return PaymentSessionResult.fromJson(payload);
+  }
+
+  Future<PaymentRefreshResult> refreshPaymentStatusV2(String orderId) async {
+    await _ensureSignedIn();
+    if (!SupabaseConfig.e7PaymentSandboxEnabled) {
+      throw const SupabaseRestException(
+        'Reconciliation pembayaran Sandbox belum diaktifkan.',
+      );
+    }
+    final id = _validatedUuid(orderId, fallback: 'Pesanan belum dipilih.');
+    final response = await client.post(
+      SupabaseConfig.functionsUri('refresh-payment-status-v2'),
+      headers: _authHeaders,
+      body: jsonEncode({'order_id': id}),
+    );
+    return PaymentRefreshResult.fromJson(_decode(response));
   }
 
   Future<void> addToCart({

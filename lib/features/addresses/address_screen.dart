@@ -1,0 +1,437 @@
+import 'package:flutter/material.dart';
+
+import '../../core/config/supabase_config.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/ongkirin_components.dart';
+import '../../data/models/address_draft.dart';
+import '../../data/models/location_reference.dart';
+import '../../data/models/user_address.dart';
+import '../calculator/calculator_controller.dart';
+import '../location_search/location_search_sheet.dart';
+import 'address_controller.dart';
+
+class AddressScreen extends StatefulWidget {
+  final AddressController controller;
+  final CalculatorController calculatorController;
+
+  const AddressScreen({
+    super.key,
+    required this.controller,
+    required this.calculatorController,
+  });
+
+  @override
+  State<AddressScreen> createState() => _AddressScreenState();
+}
+
+class _AddressScreenState extends State<AddressScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (SupabaseConfig.e7AddressesEnabled) widget.controller.load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: OngkirinHeader(
+            title: 'Alamat Saya',
+            light: true,
+            onBack: () => Navigator.of(context).pop(),
+            actions: [
+              if (SupabaseConfig.e7AddressesEnabled)
+                IconButton(
+                  tooltip: 'Tambah alamat',
+                  onPressed: () => _openForm(),
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                ),
+              const SizedBox(width: AppSpacing.sm),
+            ],
+          ),
+          body: SafeArea(child: _buildBody()),
+        );
+      },
+    );
+  }
+
+  Widget _buildBody() {
+    if (!SupabaseConfig.e7AddressesEnabled) {
+      return ListView(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        children: [
+          FeatureUnavailablePanel(
+            title: 'Alamat belum diaktifkan',
+            message:
+                'Address management menunggu verifikasi owner RLS dan default-address concurrency.',
+          ),
+        ],
+      );
+    }
+    if (widget.controller.isLoading && widget.controller.addresses.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (widget.controller.errorMessage != null &&
+        widget.controller.addresses.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          EmptyState(
+            title: 'Alamat belum dapat dimuat',
+            message: widget.controller.errorMessage!,
+            icon: Icons.location_off_outlined,
+            onAction: widget.controller.load,
+            actionLabel: 'Coba lagi',
+          ),
+        ],
+      );
+    }
+    if (widget.controller.addresses.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          EmptyState(
+            title: 'Belum ada alamat',
+            message:
+                'Tambahkan alamat milikmu untuk melanjutkan checkout saat gate dibuka.',
+            icon: Icons.location_on_outlined,
+            onAction: _openForm,
+            actionLabel: 'Tambah alamat',
+          ),
+        ],
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: widget.controller.load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xxl,
+        ),
+        children: widget.controller.addresses.map(_buildAddressCard).toList(),
+      ),
+    );
+  }
+
+  Widget _buildAddressCard(UserAddress address) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    address.label,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                if (address.isDefault)
+                  const Chip(
+                    label: Text('Default'),
+                    avatar: Icon(Icons.check_circle_outline, size: 16),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              address.recipientName,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              address.phone,
+              style: const TextStyle(color: AppColors.slate500),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              [
+                    address.addressLine,
+                    address.district,
+                    address.city,
+                    address.province,
+                  ]
+                  .whereType<String>()
+                  .where((value) => value.trim().isNotEmpty)
+                  .join(', '),
+              style: const TextStyle(color: AppColors.slate500, height: 1.4),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => _openForm(address),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit'),
+                ),
+                TextButton.icon(
+                  onPressed: address.isDefault
+                      ? null
+                      : () => widget.controller.setDefault(address.id),
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: const Text('Jadikan default'),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Hapus alamat',
+                  onPressed: () => _delete(address),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openForm([UserAddress? address]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AddressFormScreen(
+          controller: widget.controller,
+          calculatorController: widget.calculatorController,
+          initial: address,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _delete(UserAddress address) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus alamat?'),
+        content: const Text(
+          'Alamat akan dihapus dari akun aktif setelah konfirmasi server.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await widget.controller.delete(address.id);
+  }
+}
+
+class AddressFormScreen extends StatefulWidget {
+  final AddressController controller;
+  final CalculatorController calculatorController;
+  final UserAddress? initial;
+
+  const AddressFormScreen({
+    super.key,
+    required this.controller,
+    required this.calculatorController,
+    this.initial,
+  });
+
+  @override
+  State<AddressFormScreen> createState() => _AddressFormScreenState();
+}
+
+class _AddressFormScreenState extends State<AddressFormScreen> {
+  late final TextEditingController _label;
+  late final TextEditingController _recipient;
+  late final TextEditingController _phone;
+  late final TextEditingController _address;
+  late final TextEditingController _district;
+  late final TextEditingController _city;
+  late final TextEditingController _province;
+  late final TextEditingController _postal;
+  int? _regionId;
+  double? _latitude;
+  double? _longitude;
+  bool _isDefault = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initial;
+    _label = TextEditingController(text: initial?.label ?? 'Rumah');
+    _recipient = TextEditingController(text: initial?.recipientName ?? '');
+    _phone = TextEditingController(text: initial?.phone ?? '');
+    _address = TextEditingController(text: initial?.addressLine ?? '');
+    _district = TextEditingController(text: initial?.district ?? '');
+    _city = TextEditingController(text: initial?.city ?? '');
+    _province = TextEditingController(text: initial?.province ?? '');
+    _postal = TextEditingController(text: initial?.postalCode ?? '');
+    _regionId = initial?.rajaOngkirLocationId;
+    _latitude = initial?.latitude;
+    _longitude = initial?.longitude;
+    _isDefault = initial?.isDefault ?? false;
+  }
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _recipient.dispose();
+    _phone.dispose();
+    _address.dispose();
+    _district.dispose();
+    _city.dispose();
+    _province.dispose();
+    _postal.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: OngkirinHeader(
+        title: widget.initial == null ? 'Tambah Alamat' : 'Edit Alamat',
+        light: true,
+        onBack: () => Navigator.of(context).pop(),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xxl,
+          ),
+          children: [
+            _field(_label, 'Label alamat'),
+            _field(_recipient, 'Nama penerima'),
+            _field(_phone, 'Nomor telepon', keyboardType: TextInputType.phone),
+            _field(_address, 'Alamat jalan', maxLines: 3),
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: _pickRegion,
+              icon: const Icon(Icons.map_outlined),
+              label: Text(
+                _regionId == null
+                    ? 'Pilih region RajaOngkir'
+                    : 'Region terpilih #$_regionId',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _field(_district, 'Kecamatan'),
+            _field(_city, 'Kota atau kabupaten'),
+            _field(_province, 'Provinsi'),
+            _field(
+              _postal,
+              'Kode pos (opsional)',
+              keyboardType: TextInputType.number,
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Jadikan alamat default'),
+              value: _isDefault,
+              onChanged: (value) => setState(() => _isDefault = value),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(_error!, style: const TextStyle(color: AppColors.error)),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            PrimaryAction(
+              label: 'Simpan alamat',
+              icon: Icons.save_outlined,
+              onPressed: widget.controller.isSaving ? null : _save,
+              busy: widget.controller.isSaving,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    TextInputType? keyboardType,
+    int maxLines = 1,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: TextField(
+        controller: controller,
+        keyboardType: keyboardType,
+        maxLines: maxLines,
+        decoration: InputDecoration(labelText: label),
+      ),
+    );
+  }
+
+  Future<void> _pickRegion() async {
+    final apiKey = widget.calculatorController.apiKey?.trim() ?? '';
+    if (apiKey.isEmpty && !widget.calculatorController.hasApiKey) {
+      setState(() => _error = 'Konfigurasi lookup RajaOngkir belum tersedia.');
+      return;
+    }
+    final result = await showModalBottomSheet<LocationReference>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => LocationSearchSheet(
+        apiKey: apiKey,
+        service: widget.calculatorController.service,
+        title: 'Pilih region alamat',
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _regionId = result.id;
+      _city.text = result.name;
+      _province.text = result.hierarchyLabel;
+      _latitude = null;
+      _longitude = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _save() async {
+    if (widget.initial == null && _regionId == null) {
+      setState(() => _error = 'Pilih region RajaOngkir untuk alamat baru.');
+      return;
+    }
+    final draft = AddressDraft(
+      label: _label.text,
+      recipientName: _recipient.text,
+      phone: _phone.text,
+      addressLine: _address.text,
+      district: _district.text,
+      city: _city.text,
+      province: _province.text,
+      postalCode: _postal.text,
+      rajaOngkirLocationId: _regionId,
+      latitude: _latitude,
+      longitude: _longitude,
+      isDefault: _isDefault,
+    );
+    if (!draft.isValid) {
+      setState(() => _error = draft.validationErrors.first);
+      return;
+    }
+    final saved = widget.initial == null
+        ? await widget.controller.create(draft)
+        : await widget.controller.update(widget.initial!.id, draft);
+    if (!mounted) return;
+    if (saved) {
+      Navigator.of(context).pop();
+    } else {
+      setState(
+        () => _error =
+            widget.controller.errorMessage ?? 'Alamat belum dapat disimpan.',
+      );
+    }
+  }
+}

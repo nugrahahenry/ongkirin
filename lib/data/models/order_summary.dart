@@ -1,3 +1,5 @@
+import 'order_detail.dart';
+
 class OrderSummary {
   final String id;
   final String invoiceNumber;
@@ -12,6 +14,9 @@ class OrderSummary {
   final String recipientName;
   final String shippingAddress;
   final DateTime? createdAt;
+  final int checkoutVersion;
+  final bool fulfillmentReview;
+  final DateTime? paymentExpiresAt;
 
   const OrderSummary({
     required this.id,
@@ -27,6 +32,9 @@ class OrderSummary {
     required this.recipientName,
     required this.shippingAddress,
     required this.createdAt,
+    this.checkoutVersion = 1,
+    this.fulfillmentReview = false,
+    this.paymentExpiresAt,
   });
 
   factory OrderSummary.fromJson(Map<String, dynamic> json) {
@@ -44,17 +52,56 @@ class OrderSummary {
       recipientName: '${json['recipient_name'] ?? ''}',
       shippingAddress: '${json['shipping_address'] ?? ''}',
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+      checkoutVersion: _int(json['checkout_version'], fallback: 1),
+      fulfillmentReview: json['fulfillment_review'] as bool? ?? false,
+      paymentExpiresAt: _parseUtc(json['payment_expires_at']),
     );
   }
 
-  static int _int(dynamic value) {
+  OrderStatusKind get statusKind => classifyOrderStatus(
+    orderStatus: status,
+    paymentStatus: paymentStatus,
+    fulfillmentReview: fulfillmentReview,
+    cancellationConfirmed:
+        status.trim().toLowerCase() == 'cancelled' &&
+        paymentStatus.trim().toLowerCase() != 'pending',
+  );
+
+  OrderStatusGroup get statusGroup {
+    switch (statusKind) {
+      case OrderStatusKind.pending:
+      case OrderStatusKind.attemptFailed:
+        return OrderStatusGroup.pending;
+      case OrderStatusKind.paid:
+      case OrderStatusKind.shipped:
+        return OrderStatusGroup.processing;
+      case OrderStatusKind.completed:
+        return OrderStatusGroup.completed;
+      case OrderStatusKind.cancelled:
+      case OrderStatusKind.expired:
+        return OrderStatusGroup.cancelled;
+      case OrderStatusKind.review:
+        return OrderStatusGroup.review;
+    }
+  }
+
+  static int _int(dynamic value, {int fallback = 0}) {
     if (value is num) return value.toInt();
-    return int.tryParse('$value') ?? 0;
+    return int.tryParse('$value') ?? fallback;
   }
 
   static String? _stringOrNull(dynamic value) {
     if (value == null) return null;
     final text = '$value'.trim();
     return text.isEmpty ? null : text;
+  }
+
+  static DateTime? _parseUtc(dynamic value) {
+    final text = '$value'.trim();
+    if (value == null ||
+        !RegExp(r'(Z|[+-][0-9]{2}:[0-9]{2})$').hasMatch(text)) {
+      return null;
+    }
+    return DateTime.tryParse(text)?.toUtc();
   }
 }
