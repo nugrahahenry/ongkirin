@@ -30,6 +30,18 @@ runtime evidence.
 
 Set `MIDTRANS_ENVIRONMENT=sandbox` untuk pengujian. Gunakan `production` setelah akun Midtrans aktif.
 
+## `create-payment-v2`
+
+Ini adalah candidate E3 yang belum dideploy. Function hanya menerima order v2
+milik session aktif dan hanya menghubungi Midtrans Sandbox. Claim RPC membuat
+lease generation sebelum request provider. Request lain menerima state
+`creating`, `ready`, atau `unknown` tanpa membuat provider session kedua.
+
+Token dan redirect URL disimpan melalui compare-and-set generation. Timeout,
+response provider yang tidak valid, atau kegagalan persist membuat state
+`unknown` untuk reconciliation. Function tidak mengubah order menjadi paid dan
+tidak melakukan finalisasi inventory.
+
 ## `midtrans-webhook`
 
 Pasang URL berikut pada pengaturan notification Midtrans:

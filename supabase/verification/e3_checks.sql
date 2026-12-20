@@ -35,7 +35,8 @@ select column_name,grantee,privilege_type from information_schema.column_privile
 select routine_name,grantee,privilege_type
 from information_schema.routine_privileges
 where routine_schema='public'
-  and routine_name in ('increment_cart_item','set_cart_item_quantity','commit_checkout_v2')
+  and routine_name in ('increment_cart_item','set_cart_item_quantity','commit_checkout_v2',
+                       'claim_payment_session','complete_payment_session','mark_payment_session_unknown')
 order by routine_name,grantee,privilege_type;
 
 select has_function_privilege('authenticated','public.commit_checkout_v2(uuid,uuid,uuid)','EXECUTE') = false
@@ -44,3 +45,16 @@ select has_function_privilege('authenticated','public.commit_checkout_v2(uuid,uu
        as commit_anon_denied,
        has_function_privilege('service_role','public.commit_checkout_v2(uuid,uuid,uuid)','EXECUTE')
        as commit_service_allowed;
+
+select has_function_privilege('authenticated','public.claim_payment_session(uuid,uuid)','EXECUTE') = false
+       and has_function_privilege('anon','public.claim_payment_session(uuid,uuid)','EXECUTE') = false
+       and has_function_privilege('service_role','public.claim_payment_session(uuid,uuid)','EXECUTE')
+       as payment_claim_service_only,
+       has_function_privilege('authenticated','public.complete_payment_session(uuid,uuid,bigint,text,text,text,timestamptz)','EXECUTE') = false
+       and has_function_privilege('anon','public.complete_payment_session(uuid,uuid,bigint,text,text,text,timestamptz)','EXECUTE') = false
+       and has_function_privilege('service_role','public.complete_payment_session(uuid,uuid,bigint,text,text,text,timestamptz)','EXECUTE')
+       as payment_complete_service_only,
+       has_function_privilege('authenticated','public.mark_payment_session_unknown(uuid,uuid,bigint,text)','EXECUTE') = false
+       and has_function_privilege('anon','public.mark_payment_session_unknown(uuid,uuid,bigint,text)','EXECUTE') = false
+       and has_function_privilege('service_role','public.mark_payment_session_unknown(uuid,uuid,bigint,text)','EXECUTE')
+       as payment_unknown_service_only;

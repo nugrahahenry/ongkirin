@@ -21,6 +21,9 @@ sessions, provider reconciliation, and scheduler work remain gated.
   one order total.
 - Checkout execute checks were denied for `anon` and `authenticated`, and allowed
   for `service_role`.
+- Payment fencing runtime verified the first lease, concurrent `creating` response,
+  ready resume, exact Sandbox URL allowlist, generation completion, and expired
+  lease transition to `unknown`.
 
 ## Gate status
 
@@ -31,7 +34,8 @@ sessions, provider reconciliation, and scheduler work remain gated.
 | Migration 018 commit checkout v2 | PASS disposable | One atomic cart checkout and idempotent replay were verified. |
 | v2 quote discovery and immutable snapshot | IMPLEMENTED, UNVERIFIED | `create-checkout-quote-v2` validates ownership, presence of RajaOngkir region IDs, active store, sellable stock, cart generation, and provider response, then persists a server-owned quote. Trusted region lookup and Edge runtime are not run. |
 | v2 checkout concurrency and conflict matrix | PARTIAL | Ownership, snapshot, reservation, invoice, cart claim, payment session, and replay were verified. Parallel race and all typed conflicts remain. |
-| payment session claim and fencing | NOT RUN | Requires sandbox provider adapter and durable state transitions. |
+| payment session claim and fencing | IMPLEMENTED, PASS disposable | Claim, active lease, ready resume, generation compare-and-set, expired lease to `unknown`, and service-only grants were verified. Provider request remains unrun. |
+| `create-payment-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate uses the claim lease, validates Sandbox-only response URLs, and persists through generation fencing. No Midtrans request was made. |
 | webhook verification and reconciliation | NOT RUN | Existing legacy webhook is not an E3 acceptance implementation. |
 | cart consumption after paid settlement | NOT RUN | Requires verified payment finalization path. |
 | Flutter E3 checkout and payment UI | GATED | No new UI is enabled. `ONGKIRIN_E3_TRANSACTIONS_ENABLED` defaults to `false`. |

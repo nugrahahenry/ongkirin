@@ -52,6 +52,11 @@ order v2, invoice, shipping snapshot, reservation, cart claim, dan payment
 session secara atomik. Quote discovery, network call RajaOngkir, payment claim,
 webhook, dan reconciliation belum diaktifkan.
 
+Migration `20261219001900_e3_payment_session_fencing.sql` menambahkan claim,
+complete, dan unknown transition yang service-only untuk payment session v2.
+Lease yang habis menjadi `unknown` dan tidak membuka automatic retry provider.
+`create-payment-v2` tetap candidate Sandbox dan belum dideploy.
+
 Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
 tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK
 dipin ke versi `2.18.5` dengan PKCE. Google OAuth tetap gated sampai callback
