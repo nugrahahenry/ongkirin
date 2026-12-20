@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../models/cart_item.dart';
+import '../models/catalog_category.dart';
+import '../models/catalog_page.dart';
 import '../models/checkout_draft.dart';
 import '../models/checkout_result.dart';
 import '../models/order_summary.dart';
@@ -328,6 +330,83 @@ class SupabaseRestService {
         .whereType<Map<String, dynamic>>()
         .map(Product.fromJson)
         .toList();
+  }
+
+  Future<CatalogRemotePage> fetchCatalogProducts({int limit = 1000}) async {
+    final extendedSelect =
+        'id,name,slug,description,price,stock,reserved_stock,image_url,'
+        'is_active,created_at,sku,category_id,weight_grams,unit_label,'
+        'is_bundle,is_demo';
+    try {
+      return await _fetchCatalogProducts(
+        select: extendedSelect,
+        limit: limit,
+        extendedSchema: true,
+      );
+    } on SupabaseRestException catch (error) {
+      if (error.statusCode != 400 && error.statusCode != 404 && error.statusCode != 406) {
+        rethrow;
+      }
+      return _fetchCatalogProducts(
+        select: 'id,name,slug,description,price,stock,image_url,is_active,created_at',
+        limit: limit,
+        extendedSchema: false,
+      );
+    }
+  }
+
+  Future<List<CatalogCategory>> fetchCatalogCategories() async {
+    final response = await client.get(
+      SupabaseConfig.restUri('product_categories', {
+        'select': 'id,slug,name,sort_order,is_active',
+        'is_active': 'eq.true',
+        'order': 'sort_order.asc,name.asc',
+        'limit': '100',
+      }),
+      headers: _authHeaders,
+    );
+    return _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map(CatalogCategory.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<CatalogRemotePage> _fetchCatalogProducts({
+    required String select,
+    required int limit,
+    required bool extendedSchema,
+  }) async {
+    final response = await client.get(
+      SupabaseConfig.restUri('products', {
+        'select': select,
+        'is_active': 'eq.true',
+        'order': 'created_at.desc,id.asc',
+        'limit': '${limit.clamp(1, 1000)}',
+      }),
+      headers: {..._authHeaders, 'Prefer': 'count=exact'},
+    );
+    final products = _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map(Product.fromJson)
+        .toList(growable: false);
+    final total = _parseContentRangeTotal(response.headers['content-range']);
+    final requestedLimit = limit.clamp(1, 1000);
+    return CatalogRemotePage(
+      products: products,
+      total: total,
+      isComplete: total != null
+          ? products.length >= total
+          : products.length < requestedLimit,
+      extendedSchema: extendedSchema,
+      fetchedAt: DateTime.now().toUtc(),
+    );
+  }
+
+  int? _parseContentRangeTotal(String? contentRange) {
+    if (contentRange == null) return null;
+    final separator = contentRange.lastIndexOf('/');
+    if (separator == -1 || separator == contentRange.length - 1) return null;
+    return int.tryParse(contentRange.substring(separator + 1));
   }
 
   Future<List<UserAddress>> fetchAddresses() async {

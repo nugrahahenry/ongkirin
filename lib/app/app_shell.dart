@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../data/models/catalog_page.dart';
 import '../data/services/supabase_rest_service.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/calculator/calculator_controller.dart';
 import '../features/calculator/home_screen.dart';
+import '../features/catalog/catalog_controller.dart';
 import '../features/commerce/commerce_controller.dart';
 import '../features/commerce/commerce_screen.dart';
+import '../features/home/home_landing_screen.dart';
 import '../features/orders/orders_screen.dart';
 
 class AppShell extends StatefulWidget {
   final CalculatorController calculatorController;
+  final CatalogController catalogController;
   final CommerceController commerceController;
   final SupabaseRestService service;
   final VoidCallback onOpenApiSetup;
@@ -17,6 +21,7 @@ class AppShell extends StatefulWidget {
   const AppShell({
     super.key,
     required this.calculatorController,
+    required this.catalogController,
     required this.commerceController,
     required this.service,
     required this.onOpenApiSetup,
@@ -30,13 +35,17 @@ class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
 
   List<Widget> get _roots => [
-    HomeScreen(
-      controller: widget.calculatorController,
-      onOpenApiSetup: widget.onOpenApiSetup,
+    HomeLandingScreen(
+      catalogController: widget.catalogController,
+      commerceController: widget.commerceController,
+      onOpenCommerce: _openCommerce,
       onOpenAccount: () => _selectRoot(3),
-      onOpenCommerce: () => _selectRoot(1),
     ),
-    CommerceScreen(controller: widget.commerceController),
+    CommerceScreen(
+      catalogController: widget.catalogController,
+      controller: widget.commerceController,
+      onOpenAccount: () => _selectRoot(3),
+    ),
     OrdersScreen(
       controller: widget.commerceController,
       service: widget.service,
@@ -61,6 +70,18 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+  }
+
+  void _openCommerce(String? contextId) {
+    final isCollection = EditorialCollections.byId(contextId) != null;
+    widget.catalogController.load(
+      nextQuery: widget.catalogController.query.copyWith(
+        categorySlug: isCollection ? null : contextId,
+        categorySlugs: const {},
+        collectionId: isCollection ? contextId : null,
+      ),
+    );
+    _selectRoot(1);
   }
 
   @override

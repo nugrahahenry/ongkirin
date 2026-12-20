@@ -1,3 +1,5 @@
+import 'catalog_category.dart';
+
 class Product {
   final String id;
   final String name;
@@ -7,6 +9,18 @@ class Product {
   final int stock;
   final String? imageUrl;
   final bool isActive;
+  final String? sku;
+  final String? categoryId;
+  final CatalogCategory? category;
+  final int? weightGrams;
+  final String? unitLabel;
+  final int? reservedStock;
+  final bool hasReservedStockField;
+  final bool hasValidPrice;
+  final bool hasValidStock;
+  final bool isBundle;
+  final bool isDemo;
+  final DateTime? createdAt;
 
   const Product({
     required this.id,
@@ -17,22 +31,111 @@ class Product {
     required this.stock,
     required this.imageUrl,
     required this.isActive,
+    this.sku,
+    this.categoryId,
+    this.category,
+    this.weightGrams,
+    this.unitLabel,
+    this.reservedStock,
+    this.hasReservedStockField = false,
+    this.hasValidPrice = true,
+    this.hasValidStock = true,
+    this.isBundle = false,
+    this.isDemo = false,
+    this.createdAt,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
+    final parsedPrice = _nonNegativeInt(json['price']);
+    final parsedStock = _nonNegativeInt(json['stock']);
+    final reservationFieldPresent = json.containsKey('reserved_stock');
+    final parsedReservedStock = reservationFieldPresent
+        ? _nonNegativeInt(json['reserved_stock'])
+        : null;
+    final rawCategory = json['category'];
     return Product(
       id: '${json['id'] ?? ''}',
       name: '${json['name'] ?? ''}',
       slug: '${json['slug'] ?? ''}',
       description: '${json['description'] ?? ''}',
-      price: (json['price'] as num?)?.toInt() ?? 0,
-      stock: (json['stock'] as num?)?.toInt() ?? 0,
-      imageUrl: json['image_url'] as String?,
+      price: parsedPrice ?? 0,
+      stock: parsedStock ?? 0,
+      imageUrl: _stringOrNull(json['image_url']),
       isActive: json['is_active'] as bool? ?? true,
+      sku: _stringOrNull(json['sku']),
+      categoryId: _stringOrNull(json['category_id']),
+      category: rawCategory is Map<String, dynamic>
+          ? CatalogCategory.fromJson(rawCategory)
+          : null,
+      weightGrams: _positiveInt(json['weight_grams']),
+      unitLabel: _stringOrNull(json['unit_label']),
+      reservedStock: parsedReservedStock,
+      hasReservedStockField: reservationFieldPresent,
+      hasValidPrice: parsedPrice != null,
+      hasValidStock: parsedStock != null,
+      isBundle: json['is_bundle'] as bool? ?? false,
+      isDemo: json['is_demo'] as bool? ?? false,
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
     );
   }
 
+  Product copyWith({CatalogCategory? category}) {
+    return Product(
+      id: id,
+      name: name,
+      slug: slug,
+      description: description,
+      price: price,
+      stock: stock,
+      imageUrl: imageUrl,
+      isActive: isActive,
+      sku: sku,
+      categoryId: categoryId,
+      category: category ?? this.category,
+      weightGrams: weightGrams,
+      unitLabel: unitLabel,
+      reservedStock: reservedStock,
+      hasReservedStockField: hasReservedStockField,
+      hasValidPrice: hasValidPrice,
+      hasValidStock: hasValidStock,
+      isBundle: isBundle,
+      isDemo: isDemo,
+      createdAt: createdAt,
+    );
+  }
+
+  int? get availableQuantity {
+    if (!hasValidStock) return null;
+    if (!hasReservedStockField) return stock;
+    if (reservedStock == null || reservedStock! > stock) return null;
+    return stock - reservedStock!;
+  }
+
+  bool get hasValidAvailability => availableQuantity != null;
+
   bool isAvailableFor(int quantity) {
-    return isActive && quantity > 0 && stock >= quantity;
+    final available = availableQuantity;
+    return isActive && hasValidPrice && quantity > 0 && available != null && available >= quantity;
+  }
+
+  static int? _nonNegativeInt(dynamic value) {
+    if (value is num &&
+        value.isFinite &&
+        value >= 0 &&
+        value == value.toInt()) {
+      return value.toInt();
+    }
+    return null;
+  }
+
+  static int? _positiveInt(dynamic value) {
+    final parsed = _nonNegativeInt(value);
+    return parsed != null && parsed > 0 ? parsed : null;
+  }
+
+  static String? _stringOrNull(dynamic value) {
+    if (value == null) return null;
+    final text = '$value'.trim();
+    return text.isEmpty ? null : text;
   }
 }

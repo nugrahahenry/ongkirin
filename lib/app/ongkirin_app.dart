@@ -47,6 +47,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
       theme: AppTheme.light,
       home: AppShell(
         calculatorController: _dependencies.calculator,
+        catalogController: _dependencies.catalog,
         commerceController: _dependencies.commerce,
         service: _dependencies.supabase,
         onOpenApiSetup: () => Navigator.of(context).push(
