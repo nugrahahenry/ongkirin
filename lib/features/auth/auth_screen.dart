@@ -21,7 +21,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final _passwordController = TextEditingController();
   bool _registerMode = false;
   bool _loading = false;
-  bool _restoringSession = true;
   String? _message;
   StreamSubscription? _sessionSubscription;
 
@@ -33,7 +32,6 @@ class _AuthScreenState extends State<AuthScreen> {
     _sessionSubscription = service.sessionChanges.listen((_) {
       if (mounted) setState(() {});
     });
-    unawaited(_restoreSession());
   }
 
   @override
@@ -74,14 +72,6 @@ class _AuthScreenState extends State<AuthScreen> {
           'Koneksi ke Supabase gagal. Periksa internet dan konfigurasi aplikasi.';
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _restoreSession() async {
-    try {
-      await service.restoreSession();
-    } finally {
-      if (mounted) setState(() => _restoringSession = false);
     }
   }
 
@@ -139,9 +129,6 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final session = service.session;
-    if (_restoringSession) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    }
     return Scaffold(
       appBar: AppBar(title: const Text('Akun Ongkirin')),
       body: SafeArea(

@@ -1,0 +1,189 @@
+import 'package:flutter/material.dart';
+
+import '../data/services/supabase_rest_service.dart';
+import '../features/auth/auth_screen.dart';
+import '../features/calculator/calculator_controller.dart';
+import '../features/calculator/home_screen.dart';
+import '../features/commerce/commerce_controller.dart';
+import '../features/commerce/commerce_screen.dart';
+import '../features/orders/orders_screen.dart';
+
+class AppShell extends StatefulWidget {
+  final CalculatorController calculatorController;
+  final CommerceController commerceController;
+  final SupabaseRestService service;
+  final VoidCallback onOpenApiSetup;
+
+  const AppShell({
+    super.key,
+    required this.calculatorController,
+    required this.commerceController,
+    required this.service,
+    required this.onOpenApiSetup,
+  });
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _selectedIndex = 0;
+
+  List<Widget> get _roots => [
+    HomeScreen(
+      controller: widget.calculatorController,
+      onOpenApiSetup: widget.onOpenApiSetup,
+      onOpenAccount: () => _selectRoot(3),
+      onOpenCommerce: () => _selectRoot(1),
+    ),
+    CommerceScreen(controller: widget.commerceController),
+    OrdersScreen(
+      controller: widget.commerceController,
+      service: widget.service,
+      onOpenAccount: () => _selectRoot(3),
+    ),
+    AuthScreen(service: widget.service),
+  ];
+
+  void _selectRoot(int index) {
+    if (!mounted) return;
+    setState(() => _selectedIndex = index);
+  }
+
+  void _openCalculator() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HomeScreen(
+          controller: widget.calculatorController,
+          onOpenApiSetup: widget.onOpenApiSetup,
+          onOpenAccount: () => _selectRoot(3),
+          onOpenCommerce: () => _selectRoot(1),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 600;
+        final content = IndexedStack(index: _selectedIndex, children: _roots);
+        return Scaffold(
+          body: wide
+              ? Row(
+                  children: [
+                    _buildRail(),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: content),
+                  ],
+                )
+              : content,
+          bottomNavigationBar: wide ? null : _buildNavigationBar(),
+          floatingActionButton: wide
+              ? null
+              : Semantics(
+                  button: true,
+                  label: 'Cek Ongkir',
+                  child: FloatingActionButton(
+                    onPressed: _openCalculator,
+                    tooltip: 'Cek ongkir',
+                    child: const Icon(Icons.route_rounded),
+                  ),
+                ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+        );
+      },
+    );
+  }
+
+  Widget _buildNavigationBar() {
+    return SafeArea(
+      top: false,
+      child: SizedBox(
+        height: 80,
+        child: BottomAppBar(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            children: [
+              _buildNavButton(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
+              _buildNavButton(1, Icons.storefront_outlined, Icons.storefront_rounded, 'Toko'),
+              const SizedBox(width: 76),
+              _buildNavButton(2, Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pesanan'),
+              _buildNavButton(3, Icons.account_circle_outlined, Icons.account_circle_rounded, 'Akun'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavButton(
+    int index,
+    IconData icon,
+    IconData selectedIcon,
+    String label,
+  ) {
+    final selected = _selectedIndex == index;
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          onTap: () => _selectRoot(index),
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 64,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(selected ? selectedIcon : icon),
+                const SizedBox(height: 2),
+                Text(label, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRail() {
+    return NavigationRail(
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: _selectRoot,
+      labelType: NavigationRailLabelType.all,
+      leading: Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: IconButton(
+          tooltip: 'Cek ongkir',
+          onPressed: _openCalculator,
+          icon: const Icon(Icons.route_rounded),
+        ),
+      ),
+      destinations: const [
+        NavigationRailDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: Text('Home'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.storefront_outlined),
+          selectedIcon: Icon(Icons.storefront_rounded),
+          label: Text('Toko'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.receipt_long_outlined),
+          selectedIcon: Icon(Icons.receipt_long_rounded),
+          label: Text('Pesanan'),
+        ),
+        NavigationRailDestination(
+          icon: Icon(Icons.account_circle_outlined),
+          selectedIcon: Icon(Icons.account_circle_rounded),
+          label: Text('Akun'),
+        ),
+      ],
+    );
+  }
+}

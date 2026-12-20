@@ -5,13 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/theme/app_theme.dart';
 import '../features/api_setup/api_setup_screen.dart';
-import '../data/services/supabase_rest_service.dart';
-import '../features/auth/auth_screen.dart';
-import '../features/calculator/calculator_controller.dart';
-import '../features/calculator/home_screen.dart';
-import '../features/commerce/commerce_controller.dart';
-import '../features/commerce/commerce_screen.dart';
-import '../data/models/supabase_session.dart';
+import 'app_dependencies.dart';
+import 'app_shell.dart';
 
 class OngkirinApp extends StatefulWidget {
   final SupabaseClient? authClient;
@@ -23,29 +18,24 @@ class OngkirinApp extends StatefulWidget {
 }
 
 class _OngkirinAppState extends State<OngkirinApp> {
-  late final CalculatorController _controller;
-  late final SupabaseRestService _supabase;
-  late final CommerceController _commerce;
-  late final StreamSubscription<SupabaseSession?> _sessionSubscription;
+  late final AppDependencies _dependencies;
+  late final StreamSubscription _sessionSubscription;
 
   @override
   void initState() {
     super.initState();
-    _supabase = SupabaseRestService(authClient: widget.authClient);
-    unawaited(_supabase.restoreSession());
-    _commerce = CommerceController(service: _supabase);
-    _sessionSubscription = _supabase.sessionChanges.listen((_) {
-      _commerce.clearAccountData();
+    _dependencies = AppDependencies.compose(authClient: widget.authClient);
+    _sessionSubscription = _dependencies.supabase.sessionChanges.listen((_) {
+      _dependencies.commerce.clearAccountData();
     });
-    _controller = CalculatorController()..loadSavedApiKey();
+    unawaited(_dependencies.supabase.restoreSession());
+    _dependencies.calculator.loadSavedApiKey();
   }
 
   @override
   void dispose() {
-    _controller.dispose();
-    _commerce.dispose();
     unawaited(_sessionSubscription.cancel());
-    _supabase.close();
+    _dependencies.dispose();
     super.dispose();
   }
 
@@ -55,21 +45,14 @@ class _OngkirinAppState extends State<OngkirinApp> {
       title: 'Ongkirin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      home: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) => HomeScreen(
-          controller: _controller,
-          onOpenApiSetup: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ApiSetupScreen(controller: _controller),
-            ),
-          ),
-          onOpenAccount: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => AuthScreen(service: _supabase)),
-          ),
-          onOpenCommerce: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => CommerceScreen(controller: _commerce),
+      home: AppShell(
+        calculatorController: _dependencies.calculator,
+        commerceController: _dependencies.commerce,
+        service: _dependencies.supabase,
+        onOpenApiSetup: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ApiSetupScreen(
+              controller: _dependencies.calculator,
             ),
           ),
         ),
