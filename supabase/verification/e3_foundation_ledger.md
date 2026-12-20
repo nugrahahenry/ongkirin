@@ -36,6 +36,9 @@ and remote deployment remain gated.
   reservation fulfillment completed.
 - Reconciliation RPC execute checks were denied for `anon` and `authenticated`
   and allowed for `service_role`.
+- PostgreSQL `pgbench` race tests passed for duplicate event hash and two
+  different event hashes on one order. Stock decremented once, the duplicate
+  event ledger stayed single-row, and the paid order remained stable.
 
 ## Gate status
 
@@ -48,7 +51,7 @@ and remote deployment remain gated.
 | v2 checkout concurrency and conflict matrix | PARTIAL | Ownership, snapshot, reservation, invoice, cart claim, payment session, and replay were verified. Parallel race and all typed conflicts remain. |
 | payment session claim and fencing | IMPLEMENTED, PASS disposable | Claim, active lease, ready resume, generation compare-and-set, expired lease to `unknown`, and service-only grants were verified. Provider request remains unrun. |
 | `create-payment-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate uses the claim lease, validates Sandbox-only response URLs, and persists through generation fencing. No Midtrans request was made. |
-| verified payment reconciliation RPC | PASS disposable | Idempotent event hash, amount and context fencing, paid inventory consumption, explicit terminal release, review hold, cart consume or preserve, and service-only grant were verified. |
+| verified payment reconciliation RPC | PASS disposable | Idempotent event hash, amount and context fencing, paid inventory consumption, explicit terminal release, review hold, cart consume or preserve, service-only grant, and pgbench order races were verified. |
 | `refresh-payment-status-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate validates the status response and calls the reconciliation RPC. No Midtrans request was made. |
 | `midtrans-webhook-v2` verification adapter | IMPLEMENTED, UNVERIFIED | Candidate verifies Midtrans signature and forwards only minimal fields to the reconciliation RPC. No provider notification was received. |
 | webhook verification and reconciliation | PARTIAL | v2 candidate exists, while legacy webhook remains gated and concurrency delivery tests remain outstanding. |
