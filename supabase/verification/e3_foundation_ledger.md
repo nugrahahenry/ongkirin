@@ -50,7 +50,8 @@ and remote deployment remain gated.
 | `create-payment-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate uses the claim lease, validates Sandbox-only response URLs, and persists through generation fencing. No Midtrans request was made. |
 | verified payment reconciliation RPC | PASS disposable | Idempotent event hash, amount and context fencing, paid inventory consumption, explicit terminal release, review hold, cart consume or preserve, and service-only grant were verified. |
 | `refresh-payment-status-v2` Sandbox adapter | IMPLEMENTED, UNVERIFIED | Candidate validates the status response and calls the reconciliation RPC. No Midtrans request was made. |
-| webhook verification and reconciliation | NOT RUN | Existing legacy webhook is not an E3 acceptance implementation and remains gated. |
+| `midtrans-webhook-v2` verification adapter | IMPLEMENTED, UNVERIFIED | Candidate verifies Midtrans signature and forwards only minimal fields to the reconciliation RPC. No provider notification was received. |
+| webhook verification and reconciliation | PARTIAL | v2 candidate exists, while legacy webhook remains gated and concurrency delivery tests remain outstanding. |
 | cart consumption after paid settlement | PASS disposable | Unchanged generation consumed, changed generation preserved, and active cart claim cleared. |
 | Flutter E3 checkout and payment UI | GATED | No new UI is enabled. `ONGKIRIN_E3_TRANSACTIONS_ENABLED` defaults to `false`. |
 

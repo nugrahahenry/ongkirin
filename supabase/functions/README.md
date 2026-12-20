@@ -54,6 +54,16 @@ menjadi paid bila fraud status `accept`. Status `deny`, `cancel`, `expire`, atau
 tidak ditulis ke database. Function belum dideploy dan belum dipanggil ke
 Midtrans.
 
+## `midtrans-webhook-v2`
+
+Ini adalah candidate E3 Sandbox untuk notification Midtrans. Function
+memverifikasi `signature_key` dengan `MIDTRANS_SERVER_KEY`, mencocokkan order v2,
+nominal, dan currency IDR, lalu mengirim event hash canonical ke
+`apply_verified_payment_v2`. Raw notification tidak ditulis ke database. Event
+duplicate atau `review_required` di-acknowledge setelah tercatat supaya provider
+tidak membuat retry tanpa batas. Legacy `midtrans-webhook` tidak digunakan untuk
+order v2. Function belum dideploy.
+
 ## `midtrans-webhook`
 
 Pasang URL berikut pada pengaturan notification Midtrans:

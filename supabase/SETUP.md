@@ -69,6 +69,9 @@ nominal, currency, environment, transaction ID, atau fraud masuk ke
 Midtrans melalui host status resmi, tidak menyimpan raw payload, lalu memanggil
 RPC tersebut. Function ini belum dideploy dan belum melakukan request provider
 di environment nyata.
+`midtrans-webhook-v2` memakai signature notification Midtrans, menerima order v2
+saja, dan mengirim field minimal yang sudah diverifikasi ke RPC yang sama. Legacy
+`midtrans-webhook` tetap tidak dipakai untuk order v2.
 
 Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
 tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK
