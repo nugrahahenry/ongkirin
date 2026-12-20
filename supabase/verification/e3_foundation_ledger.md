@@ -29,7 +29,7 @@ sessions, provider reconciliation, and scheduler work remain gated.
 | Migration 016 schema foundation | PASS disposable | Quotes, requests, reservations, claims, payment sessions, and events are additive and RLS protected. |
 | Migration 017 atomic cart RPC | PASS disposable | Insert, increment, set, ownership claim, overflow rejection, and execute grants were verified. |
 | Migration 018 commit checkout v2 | PASS disposable | One atomic cart checkout and idempotent replay were verified. |
-| v2 quote discovery and immutable snapshot | NOT RUN | RPC and trusted RajaOngkir adapter are not implemented or enabled. |
+| v2 quote discovery and immutable snapshot | IMPLEMENTED, UNVERIFIED | `create-checkout-quote-v2` validates ownership, presence of RajaOngkir region IDs, active store, sellable stock, cart generation, and provider response, then persists a server-owned quote. Trusted region lookup and Edge runtime are not run. |
 | v2 checkout concurrency and conflict matrix | PARTIAL | Ownership, snapshot, reservation, invoice, cart claim, payment session, and replay were verified. Parallel race and all typed conflicts remain. |
 | payment session claim and fencing | NOT RUN | Requires sandbox provider adapter and durable state transitions. |
 | webhook verification and reconciliation | NOT RUN | Existing legacy webhook is not an E3 acceptance implementation. |

@@ -10,6 +10,20 @@ Client tidak mengirim subtotal, shipping cost, atau total sebagai nilai tepercay
 
 Fungsi ini belum mengurangi stok. Stok dikurangi secara atomik saat pembayaran berhasil melalui webhook dan RPC transaksi.
 
+## `create-checkout-quote-v2`
+
+Ini adalah candidate E3 yang belum dideploy. Function memverifikasi bearer
+session, mengambil ulang alamat milik user, store aktif, produk aktif, berat,
+sellable stock, dan cart generation, lalu meminta quote RajaOngkir untuk konteks
+yang sudah divalidasi. Hasilnya disimpan ke `e3_checkout_quotes` dengan hash
+snapshot, expiry server, dan total integer.
+
+Function ini tidak membuat order, reservation, invoice, atau payment session.
+`commit_checkout_v2` dipanggil oleh trusted backend setelah quote diterima.
+Atur `ONGKIRIN_APP_ORIGIN` sebelum deployment agar CORS tidak memakai wildcard.
+Jangan deploy atau aktifkan function ini pada linked project tanpa approval dan
+runtime evidence.
+
 ## `create-payment`
 
 `create-payment` menerima `order_id` dari user yang sudah login, memeriksa kepemilikan order, membuat transaksi Midtrans Snap, lalu menyimpan token pending ke tabel `payments`.
