@@ -14,6 +14,11 @@ class SupabaseConfig {
     defaultValue: '',
   );
 
+  static const e3TransactionsEnabled = bool.fromEnvironment(
+    'ONGKIRIN_E3_TRANSACTIONS_ENABLED',
+    defaultValue: false,
+  );
+
   static bool get isConfigured => publishableKey.trim().isNotEmpty;
 
   static Uri? parseAuthRedirect(String value) {

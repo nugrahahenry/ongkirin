@@ -532,6 +532,14 @@ class SupabaseRestService {
     if (quantity <= 0) {
       throw const SupabaseRestException('Jumlah produk harus lebih dari nol.');
     }
+    if (SupabaseConfig.e3TransactionsEnabled) {
+      await _invokeCartRpc(
+        'increment_cart_item',
+        {'p_product_id': productId, 'p_quantity': quantity},
+        fallback: 'Produk tidak dapat dimasukkan ke keranjang.',
+      );
+      return;
+    }
     final matchingItems = (await fetchCart())
         .where((item) => item.productId == productId)
         .toList();
@@ -564,7 +572,23 @@ class SupabaseRestService {
   }) async {
     await _ensureSignedIn();
     if (quantity <= 0) {
+      if (SupabaseConfig.e3TransactionsEnabled) {
+        await _invokeCartRpc(
+          'set_cart_item_quantity',
+          {'p_cart_item_id': cartItemId, 'p_quantity': 0},
+          fallback: 'Jumlah keranjang tidak dapat diperbarui.',
+        );
+        return;
+      }
       await removeFromCart(cartItemId);
+      return;
+    }
+    if (SupabaseConfig.e3TransactionsEnabled) {
+      await _invokeCartRpc(
+        'set_cart_item_quantity',
+        {'p_cart_item_id': cartItemId, 'p_quantity': quantity},
+        fallback: 'Jumlah keranjang tidak dapat diperbarui.',
+      );
       return;
     }
     final response = await client.patch(
@@ -588,6 +612,19 @@ class SupabaseRestService {
       response,
       fallback: 'Produk tidak dapat dihapus dari keranjang.',
     );
+  }
+
+  Future<void> _invokeCartRpc(
+    String functionName,
+    Map<String, dynamic> body, {
+    required String fallback,
+  }) async {
+    final response = await client.post(
+      SupabaseConfig.rpcUri(functionName),
+      headers: _authHeaders,
+      body: jsonEncode(body),
+    );
+    _ensureSuccess(response, fallback: fallback);
   }
 
   Future<bool> signInWithGoogle({required String redirectTo}) async {

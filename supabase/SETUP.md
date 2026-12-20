@@ -37,6 +37,14 @@ boleh dibaca client. Candidate ini bergantung pada baseline 001–013 dan belum
 diterapkan ke Supabase linked. Reconciliation 008, preflight grant, approval
 privilege, dan runtime two-account tests wajib selesai sebelum remote use.
 
+Migration `20261219001600_e3_transaction_foundation.sql` dan
+`20261219001700_e3_cart_atomic_rpc.sql` adalah candidate E3 lokal. Keduanya
+menyiapkan ledger quote, reservation, payment session, event, dan atomic cart
+RPC. Candidate ini belum menerapkan checkout v2 atau payment lifecycle. Flag
+`ONGKIRIN_E3_TRANSACTIONS_ENABLED` tetap `false` secara default dan hanya boleh
+diaktifkan setelah RPC, Edge Function, provider Sandbox, concurrency, dan
+reconciliation evidence selesai.
+
 Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
 tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK
 dipin ke versi `2.18.5` dengan PKCE. Google OAuth tetap gated sampai callback
