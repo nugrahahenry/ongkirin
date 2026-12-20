@@ -11,6 +11,10 @@ class CatalogProductCard extends StatelessWidget {
   final bool pending;
   final VoidCallback? onAdd;
   final VoidCallback? onOpenAccount;
+  final VoidCallback? onOpenDetail;
+  final bool isFavorite;
+  final bool favoritePending;
+  final VoidCallback? onToggleFavorite;
 
   const CatalogProductCard({
     super.key,
@@ -19,6 +23,10 @@ class CatalogProductCard extends StatelessWidget {
     required this.pending,
     this.onAdd,
     this.onOpenAccount,
+    this.onOpenDetail,
+    this.isFavorite = false,
+    this.favoritePending = false,
+    this.onToggleFavorite,
   });
 
   @override
@@ -39,53 +47,93 @@ class CatalogProductCard extends StatelessWidget {
       label: '${product.name}. $priceLabel. $stockLabel',
       child: Card(
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildImage(),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                product.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  fontWeight: FontWeight.w700,
+        child: InkWell(
+          onTap: onOpenDetail,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Stack(
+                  children: [
+                    _buildImage(),
+                    if (onToggleFavorite != null)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Material(
+                          color: Colors.white.withAlpha(220),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: isFavorite
+                                ? 'Hapus dari favorit'
+                                : 'Tambah ke favorit',
+                            onPressed: favoritePending
+                                ? null
+                                : onToggleFavorite,
+                            icon: favoritePending
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Icon(
+                                    isFavorite
+                                        ? Icons.favorite_rounded
+                                        : Icons.favorite_border_rounded,
+                                    color: isFavorite
+                                        ? AppColors.error
+                                        : AppColors.navy900,
+                                  ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                priceLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppColors.teal700,
-                  fontWeight: FontWeight.w800,
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  product.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                stockLabel,
-                style: TextStyle(
-                  color: available == 0
-                      ? AppColors.error
-                      : product.hasValidAvailability
-                      ? AppColors.success
-                      : AppColors.slate500,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                const SizedBox(height: 4),
+                Text(
+                  priceLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.teal700,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                height: AppSizes.minTouch,
-                child: _buildAction(canAdd),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  stockLabel,
+                  style: TextStyle(
+                    color: available == 0
+                        ? AppColors.error
+                        : product.hasValidAvailability
+                        ? AppColors.success
+                        : AppColors.slate500,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  height: AppSizes.minTouch,
+                  child: _buildAction(canAdd),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -119,7 +167,9 @@ class CatalogProductCard extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    final uri = product.imageUrl == null ? null : Uri.tryParse(product.imageUrl!);
+    final uri = product.imageUrl == null
+        ? null
+        : Uri.tryParse(product.imageUrl!);
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
       return AspectRatio(
         aspectRatio: 1,

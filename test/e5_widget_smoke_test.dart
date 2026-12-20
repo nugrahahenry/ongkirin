@@ -37,11 +37,14 @@ void main() {
           commerceController: commerce,
           onOpenCommerce: (_) {},
           onOpenAccount: () {},
+          onOpenProduct: (_) {},
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump();
 
     expect(find.text('Kemas. Kirim. Tenang.'), findsOneWidget);
@@ -71,6 +74,7 @@ void main() {
           catalogController: catalog,
           commerceController: commerce,
           onOpenAccount: () {},
+          onOpenProduct: (_) {},
         ),
       ),
     );

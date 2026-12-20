@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../data/models/catalog_page.dart';
+import '../data/models/product.dart';
 import '../data/services/supabase_rest_service.dart';
 import '../features/auth/auth_screen.dart';
 import '../features/calculator/calculator_controller.dart';
 import '../features/calculator/home_screen.dart';
 import '../features/catalog/catalog_controller.dart';
+import '../features/catalog/product_detail_screen.dart';
 import '../features/commerce/commerce_controller.dart';
 import '../features/commerce/commerce_screen.dart';
 import '../features/home/home_landing_screen.dart';
@@ -40,11 +42,13 @@ class _AppShellState extends State<AppShell> {
       commerceController: widget.commerceController,
       onOpenCommerce: _openCommerce,
       onOpenAccount: () => _selectRoot(3),
+      onOpenProduct: _openProduct,
     ),
     CommerceScreen(
       catalogController: widget.catalogController,
       controller: widget.commerceController,
       onOpenAccount: () => _selectRoot(3),
+      onOpenProduct: _openProduct,
     ),
     OrdersScreen(
       controller: widget.commerceController,
@@ -84,6 +88,19 @@ class _AppShellState extends State<AppShell> {
     _selectRoot(1);
   }
 
+  void _openProduct(Product product) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(
+          productId: product.id,
+          service: widget.service,
+          commerceController: widget.commerceController,
+          onOpenAccount: () => _selectRoot(3),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -112,7 +129,8 @@ class _AppShellState extends State<AppShell> {
                     child: const Icon(Icons.route_rounded),
                   ),
                 ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+          floatingActionButtonLocation:
+              FloatingActionButtonLocation.centerDocked,
         );
       },
     );
@@ -127,11 +145,31 @@ class _AppShellState extends State<AppShell> {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
-              _buildNavButton(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
-              _buildNavButton(1, Icons.storefront_outlined, Icons.storefront_rounded, 'Toko'),
+              _buildNavButton(
+                0,
+                Icons.home_outlined,
+                Icons.home_rounded,
+                'Home',
+              ),
+              _buildNavButton(
+                1,
+                Icons.storefront_outlined,
+                Icons.storefront_rounded,
+                'Toko',
+              ),
               const SizedBox(width: 76),
-              _buildNavButton(2, Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pesanan'),
-              _buildNavButton(3, Icons.account_circle_outlined, Icons.account_circle_rounded, 'Akun'),
+              _buildNavButton(
+                2,
+                Icons.receipt_long_outlined,
+                Icons.receipt_long_rounded,
+                'Pesanan',
+              ),
+              _buildNavButton(
+                3,
+                Icons.account_circle_outlined,
+                Icons.account_circle_rounded,
+                'Akun',
+              ),
             ],
           ),
         ),

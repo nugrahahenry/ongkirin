@@ -8,13 +8,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../models/cart_item.dart';
+import '../models/bundle_item.dart';
 import '../models/catalog_category.dart';
 import '../models/catalog_page.dart';
 import '../models/checkout_draft.dart';
 import '../models/checkout_result.dart';
+import '../models/favorite_item.dart';
 import '../models/order_summary.dart';
 import '../models/payment_result.dart';
 import '../models/product.dart';
+import '../models/product_image.dart';
 import '../models/supabase_session.dart';
 import '../models/user_profile.dart';
 import '../models/user_address.dart';
@@ -344,11 +347,14 @@ class SupabaseRestService {
         extendedSchema: true,
       );
     } on SupabaseRestException catch (error) {
-      if (error.statusCode != 400 && error.statusCode != 404 && error.statusCode != 406) {
+      if (error.statusCode != 400 &&
+          error.statusCode != 404 &&
+          error.statusCode != 406) {
         rethrow;
       }
       return _fetchCatalogProducts(
-        select: 'id,name,slug,description,price,stock,image_url,is_active,created_at',
+        select:
+            'id,name,slug,description,price,stock,image_url,is_active,created_at',
         limit: limit,
         extendedSchema: false,
       );
@@ -369,6 +375,137 @@ class SupabaseRestService {
         .whereType<Map<String, dynamic>>()
         .map(CatalogCategory.fromJson)
         .toList(growable: false);
+  }
+
+  Future<Product> fetchProductById(String productId) async {
+    final id = _validatedUuid(productId, fallback: 'Produk tidak ditemukan.');
+    const extendedSelect =
+        'id,name,slug,description,price,stock,reserved_stock,image_url,'
+        'is_active,created_at,sku,category_id,weight_grams,unit_label,'
+        'is_bundle,is_demo';
+    try {
+      return await _fetchProductById(id, select: extendedSelect);
+    } on SupabaseRestException catch (error) {
+      if (error.statusCode != 400 &&
+          error.statusCode != 404 &&
+          error.statusCode != 406) {
+        rethrow;
+      }
+      return _fetchProductById(
+        id,
+        select:
+            'id,name,slug,description,price,stock,image_url,is_active,created_at',
+      );
+    }
+  }
+
+  Future<List<ProductImage>> fetchProductImages(String productId) async {
+    final id = _validatedUuid(productId, fallback: 'Produk tidak ditemukan.');
+    final response = await client.get(
+      SupabaseConfig.restUri('product_images', {
+        'select': 'id,product_id,image_url,alt_text,sort_order',
+        'product_id': 'eq.$id',
+        'order': 'sort_order.asc,id.asc',
+        'limit': '20',
+      }),
+      headers: _authHeaders,
+    );
+    return _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map(ProductImage.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<List<BundleItem>> fetchBundleItems(String productId) async {
+    final id = _validatedUuid(productId, fallback: 'Produk tidak ditemukan.');
+    const componentSelect =
+        'id,name,slug,description,price,stock,reserved_stock,image_url,'
+        'is_active,created_at,sku,category_id,weight_grams,unit_label,'
+        'is_bundle,is_demo';
+    final response = await client.get(
+      SupabaseConfig.restUri('bundle_items', {
+        'select':
+            'bundle_product_id,component_product_id,quantity,component:products!bundle_items_component_product_id_fkey($componentSelect)',
+        'bundle_product_id': 'eq.$id',
+        'order': 'component_product_id.asc',
+        'limit': '50',
+      }),
+      headers: _authHeaders,
+    );
+    return _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map(BundleItem.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<List<FavoriteItem>> fetchFavorites() async {
+    await _ensureSignedIn();
+    const productSelect =
+        'id,name,slug,description,price,stock,reserved_stock,image_url,'
+        'is_active,created_at,sku,category_id,weight_grams,unit_label,'
+        'is_bundle,is_demo';
+    final response = await client.get(
+      SupabaseConfig.restUri('favorites', {
+        'select': 'product_id,product:products($productSelect)',
+        'order': 'created_at.desc,product_id.asc',
+        'limit': '200',
+      }),
+      headers: _authHeaders,
+    );
+    return _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map(FavoriteItem.fromJson)
+        .toList(growable: false);
+  }
+
+  Future<void> addFavorite(String productId) async {
+    await _ensureSignedIn();
+    final id = _validatedUuid(productId, fallback: 'Produk belum valid.');
+    final response = await client.post(
+      SupabaseConfig.restUri('favorites'),
+      headers: {..._authHeaders, 'Prefer': 'resolution=ignore-duplicates'},
+      body: jsonEncode({'product_id': id}),
+    );
+    _ensureSuccess(response, fallback: 'Favorit tidak dapat disimpan.');
+  }
+
+  Future<void> removeFavorite(String productId) async {
+    await _ensureSignedIn();
+    final id = _validatedUuid(productId, fallback: 'Produk belum valid.');
+    final response = await client.delete(
+      SupabaseConfig.restUri('favorites', {'product_id': 'eq.$id'}),
+      headers: _authHeaders,
+    );
+    _ensureSuccess(response, fallback: 'Favorit tidak dapat dihapus.');
+  }
+
+  Future<Product> _fetchProductById(String id, {required String select}) async {
+    final response = await client.get(
+      SupabaseConfig.restUri('products', {
+        'select': select,
+        'id': 'eq.$id',
+        'is_active': 'eq.true',
+        'limit': '1',
+      }),
+      headers: _authHeaders,
+    );
+    final rows = _decodeList(response);
+    if (rows.isEmpty || rows.first is! Map<String, dynamic>) {
+      throw const SupabaseRestException(
+        'Produk tidak ditemukan atau sudah tidak tersedia.',
+        statusCode: 404,
+      );
+    }
+    return Product.fromJson(rows.first as Map<String, dynamic>);
+  }
+
+  String _validatedUuid(String value, {required String fallback}) {
+    final trimmed = value.trim();
+    final valid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+    ).hasMatch(trimmed);
+    if (!valid) throw SupabaseRestException(fallback, statusCode: 404);
+    return trimmed;
   }
 
   Future<CatalogRemotePage> _fetchCatalogProducts({

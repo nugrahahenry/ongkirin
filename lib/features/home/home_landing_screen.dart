@@ -13,6 +13,7 @@ class HomeLandingScreen extends StatefulWidget {
   final CommerceController commerceController;
   final ValueChanged<String?> onOpenCommerce;
   final VoidCallback onOpenAccount;
+  final ValueChanged<Product> onOpenProduct;
 
   const HomeLandingScreen({
     super.key,
@@ -20,6 +21,7 @@ class HomeLandingScreen extends StatefulWidget {
     required this.commerceController,
     required this.onOpenCommerce,
     required this.onOpenAccount,
+    required this.onOpenProduct,
   });
 
   @override
@@ -150,15 +152,27 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
         const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
-            Expanded(child: _unavailableAction(Icons.inventory_2_outlined, 'Asisten Packing')),
+            Expanded(
+              child: _unavailableAction(
+                Icons.inventory_2_outlined,
+                'Asisten Packing',
+              ),
+            ),
             const SizedBox(width: AppSpacing.md),
-            Expanded(child: _unavailableAction(Icons.store_mall_directory_outlined, 'Lokasi Toko')),
+            Expanded(
+              child: _unavailableAction(
+                Icons.store_mall_directory_outlined,
+                'Lokasi Toko',
+              ),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Cek Ongkir tersedia dari tombol aksi di tengah navigasi.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.slate500),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.slate500),
         ),
       ],
     );
@@ -207,10 +221,9 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
           builder: (context, constraints) {
             final columns = constraints.maxWidth >= 360 ? 4 : 2;
             final gap = AppSpacing.sm;
-            final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-            final tiles = [
-              ...catalog.categories,
-            ];
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            final tiles = [...catalog.categories];
             return Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -261,7 +274,10 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),
@@ -303,7 +319,10 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
   }
 
   Widget _buildFeaturedProducts() {
-    final products = catalog.collectionProducts('produk-unggulan').take(6).toList(growable: false);
+    final products = catalog
+        .collectionProducts('produk-unggulan')
+        .take(6)
+        .toList(growable: false);
     if (products.isEmpty) {
       if (catalog.isLoading) {
         return const Center(child: CircularProgressIndicator());
@@ -338,7 +357,8 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
           builder: (context, constraints) {
             final columns = constraints.maxWidth < 360 ? 1 : 2;
             final gap = AppSpacing.md;
-            final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -352,6 +372,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                         pending: _pendingProductIds.contains(product.id),
                         onAdd: () => _addToCart(product),
                         onOpenAccount: widget.onOpenAccount,
+                        onOpenDetail: () => widget.onOpenProduct(product),
                       ),
                     ),
                   )
@@ -376,7 +397,9 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
     final message = commerce.errorMessage == null
         ? '${product.name} ditambahkan ke keranjang.'
         : commerce.errorMessage!;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   IconData _categoryIcon(String slug) {

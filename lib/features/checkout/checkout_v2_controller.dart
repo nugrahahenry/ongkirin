@@ -1,0 +1,172 @@
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/checkout_v2.dart';
+import '../../data/repositories/checkout_v2_repository.dart';
+
+enum CheckoutV2State {
+  editing,
+  invalid,
+  discoveringServices,
+  servicesReady,
+  quoting,
+  reviewReady,
+  unavailable,
+  error,
+}
+
+class CheckoutV2Controller extends ChangeNotifier {
+  final CheckoutV2Repository repository;
+
+  CheckoutV2Controller({required this.repository});
+
+  CheckoutV2State state = CheckoutV2State.editing;
+  CheckoutV2Draft? draft;
+  List<TrustedCourierService> services = const [];
+  CheckoutV2Quote? quote;
+  String? errorMessage;
+  int ownerEpoch = 0;
+  int draftRevision = 0;
+  int _requestEpoch = 0;
+  bool _disposed = false;
+
+  bool get canReview => state == CheckoutV2State.reviewReady && quote != null;
+
+  void setDraft(CheckoutV2Draft value) {
+    draftRevision++;
+    _requestEpoch++;
+    draft = value;
+    services = const [];
+    quote = null;
+    errorMessage = null;
+    state = value.isValid ? CheckoutV2State.editing : CheckoutV2State.invalid;
+    notifyListeners();
+  }
+
+  void markUnavailable(String reason) {
+    _requestEpoch++;
+    services = const [];
+    quote = null;
+    errorMessage = reason;
+    state = CheckoutV2State.unavailable;
+    notifyListeners();
+  }
+
+  void clearForAccountChange() {
+    ownerEpoch++;
+    draftRevision++;
+    _requestEpoch++;
+    draft = null;
+    services = const [];
+    quote = null;
+    errorMessage = null;
+    state = CheckoutV2State.editing;
+    notifyListeners();
+  }
+
+  Future<void> discoverServices() async {
+    final currentDraft = draft;
+    if (currentDraft == null || !currentDraft.isValid) {
+      state = CheckoutV2State.invalid;
+      errorMessage =
+          currentDraft?.validationErrors.firstOrNull ??
+          'Lengkapi konteks checkout terlebih dahulu.';
+      notifyListeners();
+      return;
+    }
+    final request = ++_requestEpoch;
+    final capturedOwner = ownerEpoch;
+    final capturedRevision = draftRevision;
+    state = CheckoutV2State.discoveringServices;
+    errorMessage = null;
+    quote = null;
+    notifyListeners();
+    try {
+      final result = await repository.discoverServices(currentDraft);
+      if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
+      services = List.unmodifiable(result);
+      state = CheckoutV2State.servicesReady;
+    } catch (_) {
+      if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
+      services = const [];
+      state = CheckoutV2State.error;
+      errorMessage = 'Layanan kurir belum dapat dimuat. Coba lagi.';
+    }
+    notifyListeners();
+  }
+
+  Future<void> createQuote({
+    required String courierCode,
+    required String courierService,
+  }) async {
+    final currentDraft = draft;
+    if (currentDraft == null || !currentDraft.isValid) {
+      state = CheckoutV2State.invalid;
+      errorMessage =
+          currentDraft?.validationErrors.firstOrNull ??
+          'Lengkapi konteks checkout terlebih dahulu.';
+      notifyListeners();
+      return;
+    }
+    final service = services.where(
+      (candidate) =>
+          candidate.code.toLowerCase() == courierCode.toLowerCase() &&
+          candidate.service.toLowerCase() == courierService.toLowerCase(),
+    );
+    if (service.length != 1) {
+      state = CheckoutV2State.invalid;
+      errorMessage = 'Pilih satu layanan kurir yang masih tersedia.';
+      notifyListeners();
+      return;
+    }
+    final request = ++_requestEpoch;
+    final capturedOwner = ownerEpoch;
+    final capturedRevision = draftRevision;
+    state = CheckoutV2State.quoting;
+    errorMessage = null;
+    quote = null;
+    notifyListeners();
+    try {
+      final result = await repository.createQuote(
+        currentDraft,
+        courierCode: courierCode,
+        courierService: courierService,
+      );
+      if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
+      if (!result.matches(currentDraft) || result.isExpired) {
+        state = CheckoutV2State.error;
+        errorMessage =
+            'Quote berubah atau sudah kedaluwarsa. Muat ulang quote.';
+      } else {
+        quote = result;
+        state = CheckoutV2State.reviewReady;
+      }
+    } on FormatException catch (error) {
+      if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
+      state = CheckoutV2State.error;
+      errorMessage = error.message;
+    } catch (_) {
+      if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
+      state = CheckoutV2State.error;
+      errorMessage = 'Quote checkout belum dapat dibuat. Coba lagi.';
+    }
+    notifyListeners();
+  }
+
+  bool _isCurrent(int request, int owner, int revision) {
+    return !_disposed &&
+        request == _requestEpoch &&
+        owner == ownerEpoch &&
+        revision == draftRevision;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _requestEpoch++;
+    super.dispose();
+  }
+}
+
+extension<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}

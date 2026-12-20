@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/models/product.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_screen.dart';
 import 'commerce_controller.dart';
@@ -10,12 +11,14 @@ class CommerceScreen extends StatelessWidget {
   final CommerceController controller;
   final CatalogController catalogController;
   final VoidCallback onOpenAccount;
+  final ValueChanged<Product> onOpenProduct;
 
   const CommerceScreen({
     super.key,
     required this.controller,
     required this.catalogController,
     required this.onOpenAccount,
+    required this.onOpenProduct,
   });
 
   @override
@@ -24,6 +27,7 @@ class CommerceScreen extends StatelessWidget {
       catalogController: catalogController,
       commerceController: controller,
       onOpenAccount: onOpenAccount,
+      onOpenProduct: onOpenProduct,
     );
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -8,6 +7,7 @@ import '../../data/models/catalog_query.dart';
 import '../../data/models/catalog_page.dart';
 import '../../data/models/product.dart';
 import '../commerce/commerce_controller.dart';
+import '../commerce/cart_screen.dart';
 import 'catalog_controller.dart';
 import 'catalog_filter_sheet.dart';
 import 'catalog_product_card.dart';
@@ -16,12 +16,14 @@ class CatalogScreen extends StatefulWidget {
   final CatalogController catalogController;
   final CommerceController commerceController;
   final VoidCallback onOpenAccount;
+  final ValueChanged<Product> onOpenProduct;
 
   const CatalogScreen({
     super.key,
     required this.catalogController,
     required this.commerceController,
     required this.onOpenAccount,
+    required this.onOpenProduct,
   });
 
   @override
@@ -112,7 +114,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       _buildStaleBanner(),
                     ],
                     const SizedBox(height: AppSpacing.md),
-                    if (catalog.errorMessage != null && catalog.products.isEmpty)
+                    if (catalog.errorMessage != null &&
+                        catalog.products.isEmpty)
                       _buildErrorState()
                     else if (catalog.isLoading && catalog.products.isEmpty)
                       const Padding(
@@ -148,7 +151,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.inventory_2_outlined, color: AppColors.teal700, size: 32),
+          const Icon(
+            Icons.inventory_2_outlined,
+            color: AppColors.teal700,
+            size: 32,
+          ),
           const SizedBox(height: AppSpacing.md),
           const Text(
             'Bikin setiap paket lebih berarti',
@@ -214,7 +221,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
         children: [
           _categoryChip(
             label: 'Semua',
-            selected: catalog.query.categorySlug == null &&
+            selected:
+                catalog.query.categorySlug == null &&
                 catalog.query.collectionId == null,
             onSelected: (_) => _selectCategory(null),
           ),
@@ -279,7 +287,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _buildContextBanner() {
     final collection = EditorialCollections.byId(catalog.query.collectionId);
-    final title = collection?.title ??
+    final title =
+        collection?.title ??
         catalog.categories
             .where((category) => category.slug == catalog.query.categorySlug)
             .map((category) => category.name)
@@ -310,11 +319,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
       children: [
         Expanded(
           child: Text(
-            catalog.query.query.trim().isEmpty ? 'Produk pilihan' : 'Hasil pencarian',
+            catalog.query.query.trim().isEmpty
+                ? 'Produk pilihan'
+                : 'Hasil pencarian',
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
         ),
-        Text(label, style: const TextStyle(color: AppColors.slate500, fontSize: 12)),
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.slate500, fontSize: 12),
+        ),
         const SizedBox(width: AppSpacing.sm),
         IconButton(
           tooltip: 'Filter dan urutkan',
@@ -336,7 +350,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildProductGrid(products),
-        if (!_showAll && catalog.query.collectionId == null && catalog.products.length > 6) ...[
+        if (!_showAll &&
+            catalog.query.collectionId == null &&
+            catalog.products.length > 6) ...[
           const SizedBox(height: AppSpacing.md),
           Center(
             child: OutlinedButton.icon(
@@ -351,7 +367,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
           Center(
             child: OutlinedButton(
               onPressed: catalog.isRefreshing ? null : catalog.loadMore,
-              child: Text(catalog.isRefreshing ? 'Memuat...' : 'Muat lebih banyak'),
+              child: Text(
+                catalog.isRefreshing ? 'Memuat...' : 'Muat lebih banyak',
+              ),
             ),
           ),
         ],
@@ -385,6 +403,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     pending: _pendingProductIds.contains(product.id),
                     onAdd: () => _addToCart(product),
                     onOpenAccount: widget.onOpenAccount,
+                    onOpenDetail: () => widget.onOpenProduct(product),
                   ),
                 ),
               )
@@ -399,7 +418,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
       color: AppColors.warningSurface,
       child: ListTile(
         dense: true,
-        leading: const Icon(Icons.sync_problem_outlined, color: AppColors.warning),
+        leading: const Icon(
+          Icons.sync_problem_outlined,
+          color: AppColors.warning,
+        ),
         title: Text(catalog.staleErrorMessage!),
         trailing: IconButton(
           tooltip: 'Coba lagi',
@@ -440,7 +462,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadii.sheet)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadii.sheet),
+        ),
       ),
       builder: (_) => CatalogFilterSheet(
         initialQuery: catalog.query,
@@ -487,7 +511,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final message = commerce.errorMessage == null
         ? '${product.name} ditambahkan ke keranjang.'
         : commerce.errorMessage!;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _openCart() async {
@@ -495,96 +521,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
       widget.onOpenAccount();
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => AnimatedBuilder(
-        animation: commerce,
-        builder: (context, _) {
-          final cart = commerce.cart;
-          return SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.lg,
-              ),
-              children: [
-                Text('Keranjang', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: AppSpacing.md),
-                if (cart.isEmpty)
-                  const EmptyState(
-                    title: 'Keranjang masih kosong',
-                    message: 'Produk yang kamu tambahkan akan tampil di sini.',
-                    icon: Icons.shopping_bag_outlined,
-                  )
-                else ...[
-                  ...commerce.cartItems.map(
-                    (item) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(item.product?.name ?? 'Produk'),
-                      subtitle: Text(OngkirinFormatters.idr(item.lineTotal)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Kurangi jumlah',
-                            onPressed: commerce.isLoading
-                                ? null
-                                : () => commerce.updateCartQuantity(
-                                      cartItemId: item.id,
-                                      quantity: item.quantity - 1,
-                                    ),
-                            icon: const Icon(Icons.remove_circle_outline),
-                          ),
-                          Text('${item.quantity}'),
-                          IconButton(
-                            tooltip: 'Tambah jumlah',
-                            onPressed: commerce.isLoading
-                                ? null
-                                : () => commerce.updateCartQuantity(
-                                      cartItemId: item.id,
-                                      quantity: item.quantity + 1,
-                                    ),
-                            icon: const Icon(Icons.add_circle_outline),
-                          ),
-                          IconButton(
-                            tooltip: 'Hapus produk',
-                            onPressed: commerce.isLoading
-                                ? null
-                                : () => commerce.removeFromCart(item.id),
-                            icon: const Icon(Icons.delete_outline_rounded),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Divider(),
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                      Text(
-                        OngkirinFormatters.idr(cart.subtotal),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                  if (cart.hasUnavailableItems) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    const Text(
-                      'Ada produk yang stoknya berubah. Checkout belum tersedia di phase ini.',
-                      style: TextStyle(color: AppColors.warning, fontSize: 12),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-          );
-        },
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CartScreen(
+          controller: commerce,
+          onOpenAccount: widget.onOpenAccount,
+        ),
       ),
     );
   }

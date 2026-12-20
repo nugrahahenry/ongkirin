@@ -13,3 +13,18 @@ final class AccountIntent extends AppRouteIntent {
 final class OrdersIntent extends AppRouteIntent {
   const OrdersIntent();
 }
+
+final class ProductDetailIntent extends AppRouteIntent {
+  final String productId;
+  final String? origin;
+
+  const ProductDetailIntent(this.productId, {this.origin});
+}
+
+final class CartIntent extends AppRouteIntent {
+  const CartIntent();
+}
+
+final class FavoritesIntent extends AppRouteIntent {
+  const FavoritesIntent();
+}
