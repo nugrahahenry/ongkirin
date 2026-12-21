@@ -64,6 +64,9 @@ Stop if any expected table, RPC, RLS policy, or grant is missing. Do not use
 Only approve the exact migrations that are absent after Stage A. The candidate
 sequence is
 
+- `verification/008_role_assignments_reconciliation.sql` when
+  `public.role_assignments` is missing before E2. This targeted compatibility
+  script leaves the mapping table empty and must run before `20261219001400`.
 - `20261219000900` through `20261219001300` for E1 catalog and store context
 - `20261219001400` through `20261219001500` for E2 ownership and privacy
 - `20261219001600` through `20261219002000` for E3 transaction and payment

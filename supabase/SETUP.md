@@ -39,6 +39,12 @@ boleh dibaca client. Candidate ini bergantung pada baseline 001–013 dan belum
 diterapkan ke Supabase linked. Reconciliation 008, preflight grant, approval
 privilege, dan runtime two-account tests wajib selesai sebelum remote use.
 
+Jika E2 berhenti dengan `relation "public.role_assignments" does not exist`,
+jalankan `verification/008_role_assignments_reconciliation.sql` lebih dahulu.
+File tersebut membuat dependency role secara aman dan membiarkan mapping role
+kosong. Jangan menggantinya dengan migration `20261219000800` ketika E2 sedang
+dipulihkan karena migration legacy itu langsung memuat mapping email.
+
 Migration `20261219001600_e3_transaction_foundation.sql` dan
 `20261219001700_e3_cart_atomic_rpc.sql` adalah candidate E3 lokal. Keduanya
 menyiapkan ledger quote, reservation, payment session, event, dan atomic cart
