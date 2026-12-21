@@ -2,7 +2,9 @@
 
 Dokumen ini menjadi rujukan utama untuk database PostgreSQL Ongkirin di Supabase.
 
-Flow lengkap checkout, payment, dan webhook ada di [`BACKEND_FLOW.md`](BACKEND_FLOW.md).
+Flow legacy checkout ada di [`BACKEND_FLOW.md`](BACKEND_FLOW.md) sebagai catatan
+kontrak lama. Untuk R2 Academic Demo gunakan checkout v2 dan ikuti
+[`verification/e10_remote_checkout_approval.md`](verification/e10_remote_checkout_approval.md).
 
 ## Project
 
@@ -158,7 +160,9 @@ Role diambil dari `profiles.role` dan dijaga oleh RLS. User biasa tidak dapat me
 
 Checkout uses a `CheckoutDraft` payload containing only the address, route, courier, weight, and product quantities. The client does not send subtotal, shipping cost, or total as trusted values. A backend or Edge Function must reload product prices, validate stock, request the shipping quote, and calculate the final order total.
 
-The initial `supabase/functions/create-checkout/index.ts` implementation now performs that validation and creates a pending order with its line items and selected shipping quote. `create-payment` creates a Midtrans Snap Sandbox transaction, while `midtrans-webhook` verifies notifications and finalizes paid orders.
+The initial `create-checkout`, `create-payment`, and `midtrans-webhook`
+functions are legacy references. R2 Academic Demo uses the v2 function set
+and keeps the legacy flow disabled.
 
 Flutter menyediakan `CheckoutController` untuk memisahkan state pembuatan order dari state Snap token. Screen checkout dapat memilih cara menampilkan `payment.redirectUrl` atau menjalankan Snap.js berdasarkan referensi UI yang disepakati.
 
@@ -168,6 +172,8 @@ Flutter menyediakan `CheckoutController` untuk memisahkan state pembuatan order 
 2. Implementasikan registrasi, login, dan session restore.
 3. Sambungkan katalog produk dari `products` ke UI setelah referensi desain disepakati.
 4. Sambungkan keranjang dan alamat user ke UI akun.
-5. Deploy `supabase/functions/create-checkout` dan set secret RajaOngkir di Supabase.
-6. Set Midtrans Sandbox secrets and configure the webhook URL.
-7. Sambungkan riwayat pesanan dan invoice.
+5. Selesaikan inventory read-only dan approval plan pada
+   `verification/e10_remote_checkout_approval.md`.
+6. Deploy hanya lima function v2 setelah migration dan secret disetujui.
+7. Jalankan smoke test checkout dan payment Sandbox sebelum mengaktifkan gate
+   Flutter.

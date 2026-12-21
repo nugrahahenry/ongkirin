@@ -45,7 +45,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: catalog.query.query);
-    catalog.initialize();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) catalog.initialize();
+    });
   }
 
   @override

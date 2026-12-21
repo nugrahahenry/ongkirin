@@ -7,9 +7,11 @@ class AppConfig {
   static String get baseUrl {
     if (!kIsWeb) return directBaseUrl;
     final page = Uri.base;
+    final pageHost = page.host.isEmpty ? '127.0.0.1' : page.host;
+    final proxyHost = pageHost == 'localhost' ? '127.0.0.1' : pageHost;
     return Uri(
       scheme: page.scheme.isEmpty ? 'http' : page.scheme,
-      host: page.host.isEmpty ? '127.0.0.1' : page.host,
+      host: proxyHost,
       port: 8787,
       path: '/api/v1',
     ).toString();

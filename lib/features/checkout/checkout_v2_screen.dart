@@ -268,7 +268,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
       title: 'Alamat pengiriman',
       icon: Icons.location_on_outlined,
       child: DropdownButtonFormField<String>(
-        value: _address?.id,
+        initialValue: _address?.id,
         isExpanded: true,
         decoration: const InputDecoration(labelText: 'Pilih alamat'),
         items: _addresses
@@ -297,7 +297,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
       title: 'Asal pengiriman',
       icon: Icons.storefront_outlined,
       child: DropdownButtonFormField<String>(
-        value: _store?.id,
+        initialValue: _store?.id,
         isExpanded: true,
         decoration: const InputDecoration(labelText: 'Pilih store demo'),
         items: _stores
@@ -372,7 +372,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
       title: 'Layanan kurir',
       icon: Icons.local_shipping_outlined,
       child: DropdownButtonFormField<String>(
-        value: _service == null
+        initialValue: _service == null
             ? null
             : '${_service!.code}|${_service!.service}',
         isExpanded: true,

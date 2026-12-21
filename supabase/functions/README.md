@@ -89,30 +89,41 @@ Function memverifikasi `signature_key` dan nominal order, memperbarui status pem
 
 ### Secrets
 
-Set secrets melalui Supabase CLI atau Dashboard. Jangan masukkan nilainya ke repository.
+Set secrets melalui Supabase CLI atau Dashboard setelah owner menyetujui target
+project. Jangan memasukkan nilainya ke repository, Flutter, browser bundle, atau
+chat.
 
-Untuk development lokal, buat salinan `.env.example` menjadi `.env` di folder ini. Untuk project online, gunakan Dashboard Supabase pada pengaturan Edge Functions atau CLI. Secret yang dipakai fungsi checkout saat ini hanya `RAJAONGKIR_API_KEY` dan service-role key yang tersedia di runtime Supabase.
+Function v2 membaca secret berikut.
 
 ```text
 SUPABASE_SERVICE_ROLE_KEY atau SUPABASE_SECRET_KEY
 RAJAONGKIR_API_KEY
 MIDTRANS_SERVER_KEY
-MIDTRANS_SIGNATURE_SECRET
+MIDTRANS_ENVIRONMENT=sandbox
+ONGKIRIN_APP_ORIGIN
 ```
 
-API key RajaOngkir untuk proxy Flutter Web disimpan terpisah di `proxy/.env`. Jangan menaruh key yang sama di `lib/`, `web/`, atau file Flutter.
+`midtrans-webhook-v2` menghitung `signature_key` dari `MIDTRANS_SERVER_KEY`.
+`MIDTRANS_SIGNATURE_SECRET` tidak dibaca oleh implementasi v2 saat ini.
+API key RajaOngkir untuk proxy Flutter Web tetap disimpan terpisah di
+`proxy/.env`.
 
-`MIDTRANS_SERVER_KEY` dan `MIDTRANS_SIGNATURE_SECRET` disimpan sebagai secret Edge Function. `MIDTRANS_CLIENT_KEY` boleh dipakai pada client payment flow sesuai integrasi yang dipilih, tetapi server key dan signature secret tetap hanya di server.
+### Deploy v2
 
-### Deploy
+Deploy hanya setelah migration inventory, SQL reconciliation, secrets, dan
+function smoke test mendapat approval. Jangan mengaktifkan feature flag Flutter
+sebelum semua function berikut berhasil diverifikasi.
 
 ```powershell
-supabase functions deploy create-checkout --project-ref ayqkjvvlsyblpekmencd
-supabase functions deploy create-payment --project-ref ayqkjvvlsyblpekmencd
-supabase functions deploy midtrans-webhook --project-ref ayqkjvvlsyblpekmencd
-supabase secrets set RAJAONGKIR_API_KEY=isi_key --project-ref ayqkjvvlsyblpekmencd
-supabase secrets set MIDTRANS_SERVER_KEY=isi_server_key --project-ref ayqkjvvlsyblpekmencd
-supabase secrets set MIDTRANS_SIGNATURE_SECRET=isi_signature_secret --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy create-checkout-quote-v2 --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy commit-checkout-v2 --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy create-payment-v2 --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy refresh-payment-status-v2 --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd
 ```
 
-The Supabase runtime provides `SUPABASE_URL` automatically. Configure the service-role secret through the project secret manager.
+The Supabase runtime provides `SUPABASE_URL` automatically. Keep the service
+role or secret key in the project secret manager only.
+
+The complete approval sequence is recorded in
+`supabase/verification/e10_remote_checkout_approval.md`.

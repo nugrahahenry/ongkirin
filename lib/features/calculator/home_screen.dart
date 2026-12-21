@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/ongkirin_components.dart';
 import '../../data/models/location_reference.dart';
 import '../location_search/location_search_sheet.dart';
 import '../result/result_screen.dart';
@@ -52,9 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
         selection: TextSelection.collapsed(offset: value.length),
       );
     }
-    if (mounted) {
-      setState(() {});
-    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _pickLocation(
@@ -68,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final result = await showModalBottomSheet<LocationReference>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.slate50,
       builder: (_) => LocationSearchSheet(
         apiKey: controller.apiKey ?? '',
         service: controller.service,
@@ -102,222 +103,270 @@ class _HomeScreenState extends State<HomeScreen> {
     final canCalculate = validation == null && !controller.isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 20,
-        title: const Row(
-          children: [
-            Icon(Icons.inventory_2_rounded, color: Color(0xFFF59E0B)),
-            SizedBox(width: 10),
-            Text('Ongkirin', style: TextStyle(fontWeight: FontWeight.w800)),
-          ],
-        ),
-        actions: [
-          if (!AppConfig.usesWebProxy)
-            IconButton(
-              tooltip: 'Pengaturan API',
-              onPressed: onOpenApiSetup,
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          if (widget.onOpenAccount != null)
-            IconButton(
-              tooltip: 'Akun Ongkirin',
-              onPressed: widget.onOpenAccount,
-              icon: const Icon(Icons.account_circle_outlined),
-            ),
-          if (widget.onOpenCommerce != null)
-            IconButton(
-              tooltip: 'Toko Ongkirin',
-              onPressed: widget.onOpenCommerce,
-              icon: const Icon(Icons.shopping_bag_outlined),
-            ),
-          const SizedBox(width: 8),
-        ],
+      backgroundColor: AppColors.slate50,
+      appBar: OngkirinHeader(
+        title: 'Cek Ongkir',
+        titleWidget: const OngkirinBrandMark(compact: true),
+        light: true,
+        onBack: () => Navigator.of(context).maybePop(),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-          children: [
-            _buildHeroCard(),
-            if (!controller.hasApiKey) ...[
-              const SizedBox(height: 16),
-              _buildApiWarning(context),
-            ],
-            const SizedBox(height: 24),
-            const Text(
-              'Detail pengiriman',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 14),
-            _buildLocationField(
-              context,
-              label: 'Asal pengiriman',
-              value: controller.origin,
-              icon: Icons.my_location_rounded,
-              onTap: () => _pickLocation(context, origin: true),
-            ),
-            const SizedBox(height: 12),
-            _buildLocationField(
-              context,
-              label: 'Tujuan pengiriman',
-              value: controller.destination,
-              icon: Icons.location_on_rounded,
-              onTap: () => _pickLocation(context, origin: false),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed:
-                    controller.origin == null && controller.destination == null
-                    ? null
-                    : controller.swapLocations,
-                icon: const Icon(Icons.swap_vert_rounded, size: 19),
-                label: const Text('Tukar asal dan tujuan'),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final horizontalPadding = width >= AppSizes.formMaxWidth
+                ? (width - AppSizes.formMaxWidth) / 2
+                : AppSpacing.lg;
+            return ListView(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                AppSpacing.lg,
+                horizontalPadding,
+                AppSpacing.xxl,
               ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              controller: _weightController,
-              onChanged: controller.setWeight,
-              decoration: InputDecoration(
-                labelText: 'Berat paket',
-                hintText: 'Masukkan berat',
-                prefixIcon: const Icon(Icons.inventory_2_outlined),
-                suffixIcon: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: controller.weightUnit,
-                    items: const [
-                      DropdownMenuItem(value: 'kg', child: Text('kg')),
-                      DropdownMenuItem(value: 'gram', child: Text('gram')),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) controller.setWeightUnit(value);
-                    },
+              children: [
+                _buildIntro(),
+                if (!controller.hasApiKey) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildApiWarning(),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                _buildLocationCard(context),
+                const SizedBox(height: AppSpacing.md),
+                _buildWeightCard(),
+                const SizedBox(height: AppSpacing.md),
+                _buildCourierCard(),
+                if (controller.origin != null ||
+                    controller.destination != null ||
+                    controller.weightText.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildSummaryCard(),
+                ],
+                if (controller.errorMessage != null &&
+                    controller.status == CalculationStatus.failure) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildErrorCard(context),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                _buildCalculateButton(context, canCalculate),
+                if (validation != null && controller.hasApiKey) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    validation,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            _buildWeightPresets(),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<CourierChoice>(
-              isExpanded: true,
-              initialValue: controller.selectedCourier,
-              decoration: const InputDecoration(
-                labelText: 'Kurir',
-                prefixIcon: Icon(Icons.local_shipping_outlined),
-              ),
-              items: AppConfig.courierOptions
-                  .map((item) => _buildCourierMenuItem(item))
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) controller.setCourier(value);
-              },
-            ),
-            if (controller.hasAvailabilitySnapshot) ...[
-              const SizedBox(height: 6),
-              _buildCourierAvailabilityHint(),
-            ],
-            if (controller.origin != null ||
-                controller.destination != null ||
-                controller.weightText.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              _buildSummaryCard(),
-            ],
-            if (controller.errorMessage != null &&
-                controller.status == CalculationStatus.failure) ...[
-              const SizedBox(height: 16),
-              _buildErrorCard(context),
-            ],
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 54,
-              child: FilledButton.icon(
-                onPressed: canCalculate ? () => _calculate(context) : null,
-                icon: controller.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.calculate_rounded),
-                label: Text(
-                  controller.isLoading
-                      ? 'Menghitung...'
-                      : 'Hitung Ongkos Kirim',
-                ),
-              ),
-            ),
-            if (validation != null && controller.hasApiKey) ...[
-              const SizedBox(height: 10),
-              Text(
-                validation,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
-              ),
-            ],
-          ],
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildHeroCard() {
+  Widget _buildIntro() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+      ),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF123E4A)],
+          colors: [AppColors.mint, Color(0xFFF7FCFA)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.teal500.withAlpha(35)),
       ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(Icons.route_rounded, color: Color(0xFFF59E0B), size: 30),
-          SizedBox(height: 18),
-          Text(
-            'Cek ongkos kirim',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 25,
-              fontWeight: FontWeight.w800,
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Cek Ongkir',
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 25,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Hitung estimasi ongkos kirim paketmu dengan cepat dan mudah.',
+                  style: TextStyle(
+                    color: AppColors.slate500,
+                    height: 1.35,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
           ),
-          SizedBox(height: 6),
-          Text(
-            'Bandingkan tarif pengiriman antarkota di Indonesia.',
-            style: TextStyle(color: Color(0xFFCBD5E1), height: 1.4),
+          const OngkirinParcelIllustration(compact: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildApiWarning() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3D6),
+        borderRadius: BorderRadius.circular(AppRadii.input),
+        border: Border.all(color: AppColors.amber500.withAlpha(100)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.key_rounded, color: Color(0xFFA16207)),
+          const SizedBox(width: AppSpacing.md),
+          const Expanded(
+            child: Text(
+              'API key RajaOngkir belum diatur.',
+              style: TextStyle(
+                color: Color(0xFF854D0E),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(onPressed: onOpenApiSetup, child: const Text('Atur')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationCard(BuildContext context) {
+    return _FormCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionLabel(
+            icon: Icons.location_on_rounded,
+            title: 'Lokasi pengiriman',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildLocationField(
+            context,
+            label: 'Lokasi asal',
+            value: controller.origin,
+            icon: Icons.trip_origin_rounded,
+            onTap: () => _pickLocation(context, origin: true),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Center(
+            child: IconButton.filledTonal(
+              tooltip: 'Tukar asal dan tujuan',
+              onPressed:
+                  controller.origin == null && controller.destination == null
+                  ? null
+                  : controller.swapLocations,
+              icon: const Icon(Icons.swap_vert_rounded),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _buildLocationField(
+            context,
+            label: 'Lokasi tujuan',
+            value: controller.destination,
+            icon: Icons.location_on_rounded,
+            onTap: () => _pickLocation(context, origin: false),
+            accent: AppColors.amber500,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildApiWarning(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7E6),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFF59E0B).withAlpha(90)),
-      ),
-      child: Row(
+  Widget _buildWeightCard() {
+    return _FormCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.key_rounded, color: Color(0xFFB45309)),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'API key belum diatur.',
-              style: TextStyle(fontWeight: FontWeight.w700),
+          _SectionLabel(
+            icon: Icons.scale_rounded,
+            title: 'Berat paket',
+            trailing: TextButton.icon(
+              onPressed: () => controller.setWeight('1'),
+              icon: const Icon(Icons.refresh_rounded, size: 17),
+              label: const Text('Reset berat'),
             ),
           ),
-          TextButton(onPressed: onOpenApiSetup, child: const Text('Atur')),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _weightController,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  onChanged: controller.setWeight,
+                  decoration: InputDecoration(
+                    labelText: 'Berat',
+                    suffixText: controller.weightUnit,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'gram', label: Text('gram')),
+                  ButtonSegment(value: 'kg', label: Text('kg')),
+                ],
+                selected: {controller.weightUnit},
+                onSelectionChanged: (selection) {
+                  controller.setWeightUnit(selection.first);
+                },
+                showSelectedIcon: false,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _buildWeightPresets(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCourierCard() {
+    return _FormCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionLabel(
+            icon: Icons.local_shipping_rounded,
+            title: 'Pilih kurir',
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: AppConfig.courierOptions.map((courier) {
+              final available = controller.isCourierAvailable(courier);
+              return ChoiceChip(
+                label: Text(courier.label),
+                selected: controller.selectedCourier.code == courier.code,
+                onSelected: available
+                    ? (_) => controller.setCourier(courier)
+                    : null,
+              );
+            }).toList(),
+          ),
+          if (controller.hasAvailabilitySnapshot) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _buildCourierAvailabilityHint(),
+          ],
         ],
       ),
     );
@@ -331,32 +380,17 @@ class _HomeScreenState extends State<HomeScreen> {
       (label: '2 kg', grams: 2000),
     ];
     return Wrap(
-      spacing: 8,
-      runSpacing: 6,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
       children: presets
           .map(
-            (preset) => ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 16),
-              label: Text(preset.label),
+            (preset) => OutlinedButton.icon(
               onPressed: () => controller.addWeight(preset.grams),
+              icon: const Icon(Icons.add_rounded, size: 17),
+              label: Text(preset.label),
             ),
           )
           .toList(),
-    );
-  }
-
-  DropdownMenuItem<CourierChoice> _buildCourierMenuItem(CourierChoice courier) {
-    final available = controller.isCourierAvailable(courier);
-    return DropdownMenuItem<CourierChoice>(
-      value: courier,
-      enabled: available,
-      child: Text(
-        courier.label,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: available ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
-        ),
-      ),
     );
   }
 
@@ -373,33 +407,52 @@ class _HomeScreenState extends State<HomeScreen> {
         const Icon(
           Icons.info_outline_rounded,
           size: 15,
-          color: Color(0xFF64748B),
+          color: AppColors.slate500,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
-            '$availableCount pilihan kurir tersedia untuk rute dan berat ini. Kurir abu-abu tidak dapat dipilih.',
-            style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+            '$availableCount pilihan kurir tersedia untuk rute dan berat ini.',
+            style: const TextStyle(color: AppColors.slate500, fontSize: 11),
           ),
         ),
       ],
     );
   }
 
+  Widget _buildCalculateButton(BuildContext context, bool canCalculate) {
+    return SizedBox(
+      height: AppSizes.primaryActionMinHeight,
+      child: FilledButton.icon(
+        onPressed: canCalculate ? () => _calculate(context) : null,
+        icon: controller.isLoading
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.calculate_rounded),
+        label: Text(
+          controller.isLoading ? 'Menghitung...' : 'Hitung Ongkos Kirim',
+        ),
+      ),
+    );
+  }
+
   Widget _buildSummaryCard() {
     final weight = controller.weightInGrams;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: const Color(0xFFE6FFFB),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF99F6E4)),
+        color: AppColors.infoSurface,
+        borderRadius: BorderRadius.circular(AppRadii.input),
+        border: Border.all(color: AppColors.teal500.withAlpha(65)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.receipt_long_rounded, color: Color(0xFF0F766E)),
-          const SizedBox(width: 12),
+          const Icon(Icons.receipt_long_rounded, color: AppColors.teal700),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
               '${controller.origin?.name ?? 'Asal belum dipilih'} → '
@@ -407,7 +460,7 @@ class _HomeScreenState extends State<HomeScreen> {
               'Berat ${weight == null ? 'belum diisi' : '$weight gram'} · '
               '${controller.selectedCourier.label}',
               style: const TextStyle(
-                color: Color(0xFF115E59),
+                color: AppColors.teal700,
                 height: 1.4,
                 fontWeight: FontWeight.w600,
               ),
@@ -424,18 +477,26 @@ class _HomeScreenState extends State<HomeScreen> {
     required LocationReference? value,
     required IconData icon,
     required VoidCallback onTap,
+    Color? accent,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: InputDecorator(
-        decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
-        child: Text(
-          value?.name ?? 'Pilih lokasi',
-          style: TextStyle(
-            color: value == null
-                ? const Color(0xFF94A3B8)
-                : const Color(0xFF0F172A),
+    return Semantics(
+      button: true,
+      label: '$label ${value?.name ?? 'Pilih lokasi'}',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadii.input),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            prefixIcon: Icon(icon, color: accent ?? AppColors.teal700),
+            suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
+          ),
+          child: Text(
+            value?.name ?? 'Pilih kota / kecamatan',
+            style: TextStyle(
+              color: value == null ? AppColors.slate500 : AppColors.navy900,
+              fontWeight: value == null ? FontWeight.w400 : FontWeight.w600,
+            ),
           ),
         ),
       ),
@@ -447,11 +508,11 @@ class _HomeScreenState extends State<HomeScreen> {
       'api key',
     );
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F2),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFECACA)),
+        color: const Color(0xFFFEE2E2),
+        borderRadius: BorderRadius.circular(AppRadii.input),
+        border: Border.all(color: AppColors.coral600.withAlpha(70)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -459,8 +520,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.error_outline_rounded, color: Color(0xFFDC2626)),
-              const SizedBox(width: 12),
+              const Icon(
+                Icons.error_outline_rounded,
+                color: AppColors.coral600,
+              ),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   controller.errorMessage!,
@@ -472,10 +536,10 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
             children: [
               OutlinedButton.icon(
                 onPressed: controller.isLoading
@@ -494,6 +558,60 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FormCard extends StatelessWidget {
+  final Widget child;
+
+  const _FormCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 18,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+
+  const _SectionLabel({required this.icon, required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, color: AppColors.teal700, size: 26),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.navy900,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        ?trailing,
+      ],
     );
   }
 }

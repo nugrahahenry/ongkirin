@@ -213,6 +213,11 @@ class RajaOngkirService {
       } on FormatException {
         responseMessage = null;
       }
+      if (response.statusCode == 502 &&
+          (responseMessage == null ||
+              responseMessage.trim().toLowerCase() == 'fetch failed')) {
+        responseMessage = null;
+      }
       throw ApiException(
         responseMessage?.isNotEmpty == true
             ? responseMessage!

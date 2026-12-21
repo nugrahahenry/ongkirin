@@ -1,5 +1,10 @@
 # Ongkirin commerce backend flow
 
+> Dokumen ini menjelaskan kontrak checkout legacy dan dipertahankan sebagai
+> referensi historis. Untuk R2 Academic Demo jangan deploy `create-checkout`,
+> `create-payment`, atau `midtrans-webhook`. Gunakan function v2 dan ikuti
+> `verification/e10_remote_checkout_approval.md`.
+
 Dokumen ini menjadi kontrak backend sebelum UI katalog, alamat, checkout, dan pembayaran dibuat.
 
 ## Urutan alur utama

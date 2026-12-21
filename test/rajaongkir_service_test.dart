@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:ongkirin/core/config/app_config.dart';
+import 'package:ongkirin/core/errors/api_exception.dart';
 import 'package:ongkirin/data/services/rajaongkir_service.dart';
 
 void main() {
@@ -30,6 +31,25 @@ void main() {
       service.close();
     },
   );
+
+  test('maps proxy fetch failure to an actionable upstream message', () async {
+    final service = RajaOngkirService(
+      client: _ErrorClient(),
+      baseUrl: 'https://example.test/api/v1',
+    );
+
+    await expectLater(
+      service.searchLocations(apiKey: 'test-key', query: 'Jakarta'),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.message,
+          'message',
+          'Proxy tidak bisa menghubungi RajaOngkir. Periksa terminal proxy dan koneksi internet.',
+        ),
+      ),
+    );
+    service.close();
+  });
 }
 
 class _CourierClient extends http.BaseClient {
@@ -70,6 +90,19 @@ class _CourierClient extends http.BaseClient {
     return http.StreamedResponse(
       Stream.value(bytes),
       statusCode,
+      request: request,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
+class _ErrorClient extends http.BaseClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final bytes = utf8.encode(jsonEncode({'message': 'fetch failed'}));
+    return http.StreamedResponse(
+      Stream.value(bytes),
+      502,
       request: request,
       headers: {'content-type': 'application/json'},
     );
