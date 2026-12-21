@@ -155,6 +155,32 @@ The gate passes only with backend response evidence, order and payment state
 evidence, and inventory reservation evidence. A UI screenshot alone is not an
 integration test.
 
+## Manual dashboard fallback
+
+If the CLI keeps returning `TransportError`, use the Supabase Dashboard for
+the same approved operations.
+
+1. Open SQL Editor for project `ayqkjvvlsyblpekmencd`.
+2. Run the migration files in timestamp order, stopping when a schema or
+   migration-ledger check fails. Do not paste the seed file until the E1
+   tables exist.
+3. Run `seed/e1_demo_catalog.sql` once to create the 30 isolated demo SKUs.
+4. Create or activate one demo store with a verified RajaOngkir location ID,
+   address, coordinates, and packing weight.
+5. Open Edge Functions secrets and add only the names listed in Stage C.
+   Supabase supplies its internal `SUPABASE_URL` and service-role runtime
+   values automatically. Do not create a secret with a `SUPABASE_` prefix.
+6. Deploy the five v2 function folders through the CLI from a network that
+   can reach the Supabase management API. The Dashboard must show all five
+   function names before the Flutter gates are enabled.
+7. Configure Authentication providers. Enable Email and Google, set the
+   Supabase callback URL in Google Cloud, and add the Web redirect URL to the
+   Supabase allowlist.
+
+The SQL Editor path still requires the same owner approval and produces the
+same evidence. It is a transport fallback, not a request to run migrations
+blindly.
+
 ## Explicit approval request
 
 Before any remote mutation, the owner must approve these separate actions.
