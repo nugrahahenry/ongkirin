@@ -9,28 +9,18 @@ keys, personal addresses, and user rows.
 
 ## Current evidence
 
-- The repository HEAD for this local approval plan is `9426680` before the
-  retryable-payment candidate changes in this work session.
+- The repository HEAD for this local approval plan was `638fa30` before this
+  evidence update.
 - The local Flutter client keeps E3 and E7 gates off by default.
-- The last linked CLI function inventory returned no deployed functions.
-- The latest linked function and migration CLI calls returned
-  `TransportError`, so the management API could not provide fresh inventory.
-- A read-only REST request returned HTTP 200 with zero active products.
-- Read-only REST requests for `product_categories` and `stores` returned 404,
-  which indicates the E1 catalog and store tables are absent from the linked
-  Data API at the time of the check.
-- The latest read-only REST retry returned HTTP 200 with zero rows for both
-  the baseline `products` request and the `products.is_active=true` request.
-  The linked project still has no active product data available for checkout.
-- The latest `product_categories` and `stores` requests remain HTTP 404. The
-  linked project still lacks the E1 category and store relations required by
-  checkout context.
-- A status-only probe with `limit=0` returned HTTP 404 for
-  `product_categories`, `product_gallery`, `product_bundles`, `stores`,
-  `favorites`, and all E3 tables from `e3_checkout_quotes` through
-  `e3_payment_events`. Protected baseline tables returned HTTP 401 and were
-  not inspected further. This is enough to keep E1–E3 gates closed without
-  exporting any rows.
+- Earlier REST probes, before the approved migrations and seed repair, returned
+  empty products and missing E1/E3 relations. Those results are historical.
+- After the approved E1–E3 migrations and a PostgREST schema-cache reload, the
+  linked Data API returned 30 active demo products and 7 active categories.
+  The active store query still returned zero rows.
+- Supabase Dashboard shows all five v2 functions deployed with one deployment
+  each. The Edge Function custom-secret table is empty, so
+  `RAJAONGKIR_API_KEY`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_ENVIRONMENT`, and
+  `ONGKIRIN_APP_ORIGIN` remain to be configured.
 - Local v2 functions and migrations are candidates until the linked inventory
   proves otherwise.
 - The local payment lifecycle tests cover deny, cancel, failure, expire,
