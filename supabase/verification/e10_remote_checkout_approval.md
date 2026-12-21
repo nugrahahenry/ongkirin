@@ -19,6 +19,12 @@ keys, personal addresses, and user rows.
 - Read-only REST requests for `product_categories` and `stores` returned 404,
   which indicates the E1 catalog and store tables are absent from the linked
   Data API at the time of the check.
+- The latest read-only REST retry returned HTTP 200 with zero rows for both
+  the baseline `products` request and the `products.is_active=true` request.
+  The linked project still has no active product data available for checkout.
+- The latest `product_categories` and `stores` requests remain HTTP 404. The
+  linked project still lacks the E1 category and store relations required by
+  checkout context.
 - Local v2 functions and migrations are candidates until the linked inventory
   proves otherwise.
 - The local payment lifecycle tests cover deny, cancel, failure, expire,
