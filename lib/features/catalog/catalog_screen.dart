@@ -169,9 +169,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 'Bikin setiap paket lebih berarti',
                 style: TextStyle(
                   color: AppColors.navy900,
-                  fontSize: 26,
+                  fontSize: 24,
                   height: 1.15,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
+                  fontStyle: FontStyle.italic,
                   letterSpacing: -.4,
                 ),
               ),

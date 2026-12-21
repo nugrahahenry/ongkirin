@@ -178,9 +178,10 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                 'Kemas. Kirim. Tenang.',
                 style: TextStyle(
                   color: AppColors.navy900,
-                  fontSize: 28,
+                  fontSize: 24,
                   height: 1.12,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
+                  fontStyle: FontStyle.italic,
                   letterSpacing: -.5,
                 ),
               ),
@@ -349,7 +350,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             const Expanded(
               child: Text(
                 'Jelajahi kategori',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
             ),
             TextButton(
@@ -444,7 +445,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
       children: [
         const Text(
           'Pilihan untuk kebutuhanmu',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: AppSpacing.md),
         SingleChildScrollView(

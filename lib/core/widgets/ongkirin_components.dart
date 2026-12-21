@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'brand_logo.dart';
 
 class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -40,11 +41,6 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// A compact code-built fallback for the approved Ongkirin wordmark.
-///
-/// The creative handoff intentionally ships visual reference boards instead of
-/// a runtime logo asset. This keeps the demo branded without treating a board
-/// screenshot as production artwork.
 class OngkirinBrandMark extends StatelessWidget {
   final bool compact;
   final bool showWordmark;
@@ -57,73 +53,11 @@ class OngkirinBrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = compact ? 30.0 : 38.0;
-    return Semantics(
-      label: 'Ongkirin',
-      image: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: iconSize,
-            height: iconSize,
-            decoration: BoxDecoration(
-              color: AppColors.teal700,
-              borderRadius: BorderRadius.circular(compact ? 10 : 12),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.inventory_2_rounded,
-                  size: iconSize * .62,
-                  color: Colors.white,
-                ),
-                Positioned(
-                  right: iconSize * .12,
-                  top: iconSize * .1,
-                  child: Container(
-                    width: iconSize * .22,
-                    height: iconSize * .22,
-                    decoration: const BoxDecoration(
-                      color: AppColors.amber500,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (showWordmark) ...[
-            SizedBox(width: compact ? 8 : 10),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ONGKIRIN',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: compact ? 15 : 19,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: compact ? .3 : .5,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  width: compact ? 44 : 62,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: AppColors.amber500,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
+    return BrandLogo(
+      variant: showWordmark
+          ? BrandLogoVariant.horizontal
+          : BrandLogoVariant.mark,
+      width: showWordmark ? (compact ? 140 : 174) : (compact ? 34 : 42),
     );
   }
 }
