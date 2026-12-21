@@ -115,7 +115,11 @@ class Product {
 
   bool isAvailableFor(int quantity) {
     final available = availableQuantity;
-    return isActive && hasValidPrice && quantity > 0 && available != null && available >= quantity;
+    return isActive &&
+        hasValidPrice &&
+        quantity > 0 &&
+        available != null &&
+        available >= quantity;
   }
 
   static int? _nonNegativeInt(dynamic value) {

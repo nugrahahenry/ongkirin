@@ -36,7 +36,8 @@ class CatalogController extends ChangeNotifier {
   bool get hasMore => nextCursor != null;
 
   bool get supportsNewest =>
-      products.isNotEmpty && products.every((product) => product.createdAt != null);
+      products.isNotEmpty &&
+      products.every((product) => product.createdAt != null);
 
   List<EditorialCollection> get visibleCollections {
     return EditorialCollections.all
@@ -131,7 +132,9 @@ class CatalogController extends ChangeNotifier {
     try {
       final loaded = await repository.fetchCategories();
       if (_disposed || epoch != _categoryEpoch) return;
-      categories = loaded.where((category) => category.isActive).toList(growable: false);
+      categories = loaded
+          .where((category) => category.isActive)
+          .toList(growable: false);
     } catch (error) {
       if (_disposed || epoch != _categoryEpoch) return;
       categoriesError = _safeMessage(error);

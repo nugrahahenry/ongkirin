@@ -140,17 +140,23 @@ class _CatalogFilterSheetState extends State<CatalogFilterSheet> {
                 if (value != null) setState(() => _sort = value);
               },
               child: Column(
-                children: [
-                  const (CatalogSort.relevance, 'Relevan'),
-                  const (CatalogSort.priceAscending, 'Harga terendah'),
-                  const (CatalogSort.priceDescending, 'Harga tertinggi'),
-                ].map(
-                  (option) => RadioListTile<CatalogSort>(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(option.$2),
-                    value: option.$1,
-                  ),
-                ).toList(),
+                children:
+                    [
+                          const (CatalogSort.relevance, 'Relevan'),
+                          const (CatalogSort.priceAscending, 'Harga terendah'),
+                          const (
+                            CatalogSort.priceDescending,
+                            'Harga tertinggi',
+                          ),
+                        ]
+                        .map(
+                          (option) => RadioListTile<CatalogSort>(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(option.$2),
+                            value: option.$1,
+                          ),
+                        )
+                        .toList(),
               ),
             ),
             if (_validationMessage != null) ...[
@@ -210,12 +216,21 @@ class _CatalogFilterSheetState extends State<CatalogFilterSheet> {
   void _apply() {
     final min = _parsePrice(_minController.text);
     final max = _parsePrice(_maxController.text);
-    if (min == _invalid || max == _invalid || min != null && min < 0 || max != null && max < 0) {
-      setState(() => _validationMessage = 'Masukkan harga dalam angka bulat nol atau lebih.');
+    if (min == _invalid ||
+        max == _invalid ||
+        min != null && min < 0 ||
+        max != null && max < 0) {
+      setState(
+        () => _validationMessage =
+            'Masukkan harga dalam angka bulat nol atau lebih.',
+      );
       return;
     }
     if (min != null && max != null && min > max) {
-      setState(() => _validationMessage = 'Harga minimum tidak boleh lebih besar dari maksimum.');
+      setState(
+        () => _validationMessage =
+            'Harga minimum tidak boleh lebih besar dari maksimum.',
+      );
       return;
     }
     final result = widget.initialQuery.copyWith(

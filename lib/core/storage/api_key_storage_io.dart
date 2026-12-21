@@ -5,7 +5,7 @@ class ApiKeyStorage {
   final FlutterSecureStorage _storage;
 
   ApiKeyStorage([FlutterSecureStorage? storage])
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   Future<String?> read() => _storage.read(key: _storageKey);
 

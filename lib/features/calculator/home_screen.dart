@@ -211,9 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 prefixIcon: Icon(Icons.local_shipping_outlined),
               ),
               items: AppConfig.courierOptions
-                  .map(
-                    (item) => _buildCourierMenuItem(item),
-                  )
+                  .map((item) => _buildCourierMenuItem(item))
                   .toList(),
               onChanged: (value) {
                 if (value != null) controller.setCourier(value);
@@ -347,9 +345,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  DropdownMenuItem<CourierChoice> _buildCourierMenuItem(
-    CourierChoice courier,
-  ) {
+  DropdownMenuItem<CourierChoice> _buildCourierMenuItem(CourierChoice courier) {
     final available = controller.isCourierAvailable(courier);
     return DropdownMenuItem<CourierChoice>(
       value: courier,
@@ -358,9 +354,7 @@ class _HomeScreenState extends State<HomeScreen> {
         courier.label,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          color: available
-              ? const Color(0xFF0F172A)
-              : const Color(0xFF94A3B8),
+          color: available ? const Color(0xFF0F172A) : const Color(0xFF94A3B8),
         ),
       ),
     );
@@ -376,7 +370,11 @@ class _HomeScreenState extends State<HomeScreen> {
         .length;
     return Row(
       children: [
-        const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF64748B)),
+        const Icon(
+          Icons.info_outline_rounded,
+          size: 15,
+          color: Color(0xFF64748B),
+        ),
         const SizedBox(width: 6),
         Expanded(
           child: Text(

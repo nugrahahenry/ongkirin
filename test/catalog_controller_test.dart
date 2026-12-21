@@ -21,15 +21,9 @@ void main() {
       nextQuery: const CatalogQuery(query: 'terbaru'),
     );
 
-    repository.complete(
-      'terbaru',
-      _page(_product('latest')),
-    );
+    repository.complete('terbaru', _page(_product('latest')));
     await second;
-    repository.complete(
-      'pertama',
-      _page(_product('stale')),
-    );
+    repository.complete('pertama', _page(_product('stale')));
     await first;
 
     expect(controller.products.single.id, 'latest');

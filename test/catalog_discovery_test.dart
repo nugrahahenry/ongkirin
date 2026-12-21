@@ -22,10 +22,7 @@ void main() {
   test('reference fixture has 30 unique SKUs and 880 units', () {
     expect(products, hasLength(30));
     expect(products.map((product) => product.sku).toSet(), hasLength(30));
-    expect(
-      products.fold<int>(0, (sum, product) => sum + product.stock),
-      880,
-    );
+    expect(products.fold<int>(0, (sum, product) => sum + product.stock), 880);
   });
 
   test('category, search, and SKU matching are deterministic', () {
@@ -68,18 +65,13 @@ void main() {
     expect(bounded, containsAll(['PKG-001', 'PKG-002', 'PKG-008']));
     expect(
       discover(
-        const CatalogQuery(
-          categorySlugs: {'kemasan', 'perekat'},
-        ),
+        const CatalogQuery(categorySlugs: {'kemasan', 'perekat'}),
       ).products,
       hasLength(10),
     );
     expect(
       discover(
-        const CatalogQuery(
-          categorySlug: 'kemasan',
-          categorySlugs: {'perekat'},
-        ),
+        const CatalogQuery(categorySlug: 'kemasan', categorySlugs: {'perekat'}),
       ).products,
       isEmpty,
     );
@@ -90,25 +82,21 @@ void main() {
     expect(
       _skus(
         discover(
-          const CatalogQuery(
-            query: 'Kardus M',
-            sort: CatalogSort.relevance,
-          ),
+          const CatalogQuery(query: 'Kardus M', sort: CatalogSort.relevance),
         ),
       ).first,
       'PKG-002',
     );
     expect(
-      _skus(discover(const CatalogQuery(sort: CatalogSort.priceDescending))).first,
+      _skus(
+        discover(const CatalogQuery(sort: CatalogSort.priceDescending)),
+      ).first,
       'PKG-019',
     );
     expect(
       _skus(
         discover(
-          const CatalogQuery(
-            query: 'lakban',
-            sort: CatalogSort.priceAscending,
-          ),
+          const CatalogQuery(query: 'lakban', sort: CatalogSort.priceAscending),
         ),
       ),
       ['PKG-004', 'PKG-005'],
@@ -157,9 +145,7 @@ void main() {
   });
 
   test('collections resolve live SKU rows and preserve curated order', () {
-    final page = discover(
-      const CatalogQuery(collectionId: 'produk-unggulan'),
-    );
+    final page = discover(const CatalogQuery(collectionId: 'produk-unggulan'));
     expect(_skus(page).take(3), ['PKG-019', 'PKG-023', 'PKG-001']);
     expect(
       _skus(
@@ -207,30 +193,206 @@ List<Product> _fixtureProducts() {
     _product('PKG-004', 'Lakban bening', 'Perekat', 8500, 180, 35, categories),
     _product('PKG-005', 'Lakban cokelat', 'Perekat', 8500, 180, 35, categories),
     _product('PKG-006', 'Bubble wrap', 'Pelindung', 4500, 80, 50, categories),
-    _product('PKG-007', 'Polymailer hitam', 'Kemasan', 1500, 20, 100, categories),
+    _product(
+      'PKG-007',
+      'Polymailer hitam',
+      'Kemasan',
+      1500,
+      20,
+      100,
+      categories,
+    ),
     _product('PKG-008', 'Bubble mailer', 'Kemasan', 3500, 35, 60, categories),
-    _product('PKG-009', 'Stiker fragile', 'Label & Branding', 5000, 30, 25, categories),
-    _product('PKG-010', 'Cutter packing', 'Alat Seller', 9500, 60, 15, categories),
+    _product(
+      'PKG-009',
+      'Stiker fragile',
+      'Label & Branding',
+      5000,
+      30,
+      25,
+      categories,
+    ),
+    _product(
+      'PKG-010',
+      'Cutter packing',
+      'Alat Seller',
+      9500,
+      60,
+      15,
+      categories,
+    ),
     _product('PKG-011', 'Stretch film', 'Perekat', 24000, 500, 12, categories),
-    _product('PKG-012', 'Honeycomb wrap', 'Pelindung', 18000, 220, 10, categories),
-    _product('PKG-013', 'Pastel Polymailer Set', 'Kemasan', 18000, 200, 30, categories),
-    _product('PKG-014', 'Protective Foam Sheet', 'Pelindung', 12000, 120, 25, categories),
-    _product('PKG-015', 'Kertas cacah kraft', 'Pelindung', 8000, 100, 35, categories),
-    _product('PKG-016', 'Kraft Paper Tape', 'Perekat', 15000, 160, 30, categories),
-    _product('PKG-017', 'Easy Tape Dispenser', 'Alat Seller', 28000, 350, 15, categories),
-    _product('PKG-018', 'Timbangan Paket Digital', 'Alat Seller', 89000, 650, 10, categories),
-    _product('PKG-019', 'Printer Thermal Mini', 'Alat Seller', 349000, 1100, 8, categories),
-    _product('PKG-020', 'Thank You Card Set', 'Label & Branding', 15000, 100, 35, categories),
-    _product('PKG-021', 'Thermal Shipping Label', 'Label & Branding', 25000, 250, 30, categories),
-    _product('PKG-022', 'Sealing Sticker Set', 'Label & Branding', 10000, 40, 40, categories),
-    _product('PKG-023', 'Premium Gift Box', 'Gift & Hampers', 35000, 300, 20, categories),
-    _product('PKG-024', 'Satin Ribbon Set', 'Gift & Hampers', 9000, 50, 30, categories),
-    _product('PKG-025', 'Pastel Tissue Paper', 'Gift & Hampers', 8000, 80, 35, categories),
-    _product('PKG-026', 'Premium Paper Bag', 'Gift & Hampers', 12000, 100, 25, categories),
-    _product('PKG-027', 'Greeting Card Set', 'Gift & Hampers', 5000, 25, 40, categories),
-    _product('PKG-028', 'Seller Starter Kit', 'Paket Bundling', 99000, 2560, 10, categories),
-    _product('PKG-029', 'Safe Shipping Kit', 'Paket Bundling', 49000, 1170, 15, categories),
-    _product('PKG-030', 'Special Gift Kit', 'Paket Bundling', 59000, 555, 15, categories),
+    _product(
+      'PKG-012',
+      'Honeycomb wrap',
+      'Pelindung',
+      18000,
+      220,
+      10,
+      categories,
+    ),
+    _product(
+      'PKG-013',
+      'Pastel Polymailer Set',
+      'Kemasan',
+      18000,
+      200,
+      30,
+      categories,
+    ),
+    _product(
+      'PKG-014',
+      'Protective Foam Sheet',
+      'Pelindung',
+      12000,
+      120,
+      25,
+      categories,
+    ),
+    _product(
+      'PKG-015',
+      'Kertas cacah kraft',
+      'Pelindung',
+      8000,
+      100,
+      35,
+      categories,
+    ),
+    _product(
+      'PKG-016',
+      'Kraft Paper Tape',
+      'Perekat',
+      15000,
+      160,
+      30,
+      categories,
+    ),
+    _product(
+      'PKG-017',
+      'Easy Tape Dispenser',
+      'Alat Seller',
+      28000,
+      350,
+      15,
+      categories,
+    ),
+    _product(
+      'PKG-018',
+      'Timbangan Paket Digital',
+      'Alat Seller',
+      89000,
+      650,
+      10,
+      categories,
+    ),
+    _product(
+      'PKG-019',
+      'Printer Thermal Mini',
+      'Alat Seller',
+      349000,
+      1100,
+      8,
+      categories,
+    ),
+    _product(
+      'PKG-020',
+      'Thank You Card Set',
+      'Label & Branding',
+      15000,
+      100,
+      35,
+      categories,
+    ),
+    _product(
+      'PKG-021',
+      'Thermal Shipping Label',
+      'Label & Branding',
+      25000,
+      250,
+      30,
+      categories,
+    ),
+    _product(
+      'PKG-022',
+      'Sealing Sticker Set',
+      'Label & Branding',
+      10000,
+      40,
+      40,
+      categories,
+    ),
+    _product(
+      'PKG-023',
+      'Premium Gift Box',
+      'Gift & Hampers',
+      35000,
+      300,
+      20,
+      categories,
+    ),
+    _product(
+      'PKG-024',
+      'Satin Ribbon Set',
+      'Gift & Hampers',
+      9000,
+      50,
+      30,
+      categories,
+    ),
+    _product(
+      'PKG-025',
+      'Pastel Tissue Paper',
+      'Gift & Hampers',
+      8000,
+      80,
+      35,
+      categories,
+    ),
+    _product(
+      'PKG-026',
+      'Premium Paper Bag',
+      'Gift & Hampers',
+      12000,
+      100,
+      25,
+      categories,
+    ),
+    _product(
+      'PKG-027',
+      'Greeting Card Set',
+      'Gift & Hampers',
+      5000,
+      25,
+      40,
+      categories,
+    ),
+    _product(
+      'PKG-028',
+      'Seller Starter Kit',
+      'Paket Bundling',
+      99000,
+      2560,
+      10,
+      categories,
+    ),
+    _product(
+      'PKG-029',
+      'Safe Shipping Kit',
+      'Paket Bundling',
+      49000,
+      1170,
+      15,
+      categories,
+    ),
+    _product(
+      'PKG-030',
+      'Special Gift Kit',
+      'Paket Bundling',
+      59000,
+      555,
+      15,
+      categories,
+    ),
   ];
 }
 

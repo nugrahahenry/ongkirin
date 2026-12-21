@@ -146,10 +146,7 @@ void main() {
       'access_token': 'access-token',
       'refresh_token': 'refresh-token',
       'expires_at': 4102444800,
-      'user': {
-        'id': 'user-1',
-        'email': 'henry@example.com',
-      },
+      'user': {'id': 'user-1', 'email': 'henry@example.com'},
     });
 
     expect(session.accessToken, 'access-token');
@@ -244,7 +241,10 @@ void main() {
       draft.validationErrors,
       contains('Ada item keranjang yang tidak valid.'),
     );
-    expect(draft.validationErrors, contains('Alamat pengiriman belum dipilih.'));
+    expect(
+      draft.validationErrors,
+      contains('Alamat pengiriman belum dipilih.'),
+    );
   });
 
   test('CheckoutResult parses secure function response', () {

@@ -50,9 +50,7 @@ class SupabaseCatalogRepository implements CatalogRepository {
     final enriched = remote.products
         .map(
           (product) => product.category == null
-              ? product.copyWith(
-                  category: byId[_categoryId(product)],
-                )
+              ? product.copyWith(category: byId[_categoryId(product)])
               : product,
         )
         .toList(growable: false);

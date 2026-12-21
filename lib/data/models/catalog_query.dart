@@ -44,12 +44,8 @@ class CatalogQuery {
       collectionId: identical(collectionId, _unset)
           ? this.collectionId
           : collectionId as String?,
-      minPrice: identical(minPrice, _unset)
-          ? this.minPrice
-          : minPrice as int?,
-      maxPrice: identical(maxPrice, _unset)
-          ? this.maxPrice
-          : maxPrice as int?,
+      minPrice: identical(minPrice, _unset) ? this.minPrice : minPrice as int?,
+      maxPrice: identical(maxPrice, _unset) ? this.maxPrice : maxPrice as int?,
       inStockOnly: inStockOnly ?? this.inStockOnly,
       sort: sort ?? this.sort,
     );

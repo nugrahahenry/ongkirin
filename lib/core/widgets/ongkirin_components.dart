@@ -72,10 +72,7 @@ class PrimaryAction extends StatelessWidget {
       ),
     );
     if (disabledReason == null || onPressed != null) return button;
-    return Semantics(
-      label: '$label. $disabledReason',
-      child: button,
-    );
+    return Semantics(label: '$label. $disabledReason', child: button);
   }
 }
 

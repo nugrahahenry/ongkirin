@@ -51,7 +51,8 @@ class CatalogDiscovery {
     final filtered = source.where((product) {
       if (!product.isActive) return false;
       if (scopedCategory != null &&
-          normalizeCatalogText(product.category?.slug ?? '') != scopedCategory) {
+          normalizeCatalogText(product.category?.slug ?? '') !=
+              scopedCategory) {
         return false;
       }
       if (selectedCategories.isNotEmpty &&
@@ -74,7 +75,8 @@ class CatalogDiscovery {
         return false;
       }
       if (query.inStockOnly &&
-          (product.availableQuantity == null || product.availableQuantity! <= 0)) {
+          (product.availableQuantity == null ||
+              product.availableQuantity! <= 0)) {
         return false;
       }
       return true;
@@ -149,9 +151,9 @@ class CatalogDiscovery {
       if (firstRank != secondRank) return firstRank.compareTo(secondRank);
     }
 
-    final name = normalizeCatalogText(first.name).compareTo(
-      normalizeCatalogText(second.name),
-    );
+    final name = normalizeCatalogText(
+      first.name,
+    ).compareTo(normalizeCatalogText(second.name));
     if (name != 0) return name;
     return (first.sku ?? first.id).compareTo(second.sku ?? second.id);
   }
