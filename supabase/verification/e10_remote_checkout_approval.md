@@ -107,7 +107,7 @@ supabase functions deploy create-checkout-quote-v2 --project-ref ayqkjvvlsyblpek
 supabase functions deploy commit-checkout-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy create-payment-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy refresh-payment-status-v2 --project-ref ayqkjvvlsyblpekmencd
-supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd --no-verify-jwt
 ```
 
 Do not deploy the legacy checkout or payment functions for this journey.

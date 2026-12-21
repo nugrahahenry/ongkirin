@@ -121,11 +121,16 @@ supabase functions deploy create-checkout-quote-v2 --project-ref ayqkjvvlsyblpek
 supabase functions deploy commit-checkout-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy create-payment-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy refresh-payment-status-v2 --project-ref ayqkjvvlsyblpekmencd
-supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd
+supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd --no-verify-jwt
 ```
 
 The Supabase runtime provides `SUPABASE_URL` automatically. Keep the service
 role or secret key in the project secret manager only.
+
+`midtrans-webhook-v2` menerima notification langsung dari Midtrans dan
+memverifikasi `signature_key` sendiri, sehingga function tersebut harus
+dideploy dengan `--no-verify-jwt`. Empat function lain tetap memakai bearer
+session dan tidak memakai flag tersebut.
 
 The complete approval sequence is recorded in
 `supabase/verification/e10_remote_checkout_approval.md`.
