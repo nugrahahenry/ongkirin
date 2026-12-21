@@ -226,6 +226,10 @@ async function handleCreatePayment(request: Request): Promise<Response> {
 
   let providerResponse: Response;
   try {
+    const appOrigin = Deno.env.get("ONGKIRIN_APP_ORIGIN")?.trim() ?? "";
+    const callbacks = appOrigin
+      ? { finish: appOrigin, unfinish: appOrigin, error: appOrigin }
+      : undefined;
     providerResponse = await fetchWithTimeout("https://app.sandbox.midtrans.com/snap/v1/transactions", {
       method: "POST",
       headers: {
@@ -236,6 +240,7 @@ async function handleCreatePayment(request: Request): Promise<Response> {
       body: JSON.stringify({
         transaction_details: { order_id: merchantOrderId, gross_amount: grossAmount },
         item_details: itemDetails,
+        ...(callbacks ? { callbacks } : {}),
         customer_details: {
           first_name: asString(order.recipient_name),
           phone: asString(order.recipient_phone),
