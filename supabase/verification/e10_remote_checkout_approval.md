@@ -12,6 +12,12 @@ keys, personal addresses, and user rows.
 - The repository HEAD is `8411bc4`.
 - The local Flutter client keeps E3 and E7 gates off by default.
 - The last linked CLI function inventory returned no deployed functions.
+- The latest linked function and migration CLI calls returned
+  `TransportError`, so the management API could not provide fresh inventory.
+- A read-only REST request returned HTTP 200 with zero active products.
+- Read-only REST requests for `product_categories` and `stores` returned 404,
+  which indicates the E1 catalog and store tables are absent from the linked
+  Data API at the time of the check.
 - Local v2 functions and migrations are candidates until the linked inventory
   proves otherwise.
 - The local payment lifecycle tests cover deny, cancel, failure, expire,
