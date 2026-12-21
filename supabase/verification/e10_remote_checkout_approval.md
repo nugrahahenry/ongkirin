@@ -25,6 +25,12 @@ keys, personal addresses, and user rows.
 - The latest `product_categories` and `stores` requests remain HTTP 404. The
   linked project still lacks the E1 category and store relations required by
   checkout context.
+- A status-only probe with `limit=0` returned HTTP 404 for
+  `product_categories`, `product_gallery`, `product_bundles`, `stores`,
+  `favorites`, and all E3 tables from `e3_checkout_quotes` through
+  `e3_payment_events`. Protected baseline tables returned HTTP 401 and were
+  not inspected further. This is enough to keep E1–E3 gates closed without
+  exporting any rows.
 - Local v2 functions and migrations are candidates until the linked inventory
   proves otherwise.
 - The local payment lifecycle tests cover deny, cancel, failure, expire,
