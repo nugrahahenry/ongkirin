@@ -133,6 +133,17 @@ class _AccountScreenState extends State<AccountScreen> {
                     email,
                     style: const TextStyle(color: AppColors.slate500),
                   ),
+                  if (profile != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      profile.isAdmin ? 'Admin' : 'Pengguna',
+                      style: const TextStyle(
+                        color: AppColors.teal700,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                   if (widget.controller.errorMessage != null) ...[
                     const SizedBox(height: 4),
                     Text(
