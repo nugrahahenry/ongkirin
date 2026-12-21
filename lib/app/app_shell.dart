@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/widgets/ongkirin_components.dart';
 import '../data/models/catalog_page.dart';
 import '../data/models/product.dart';
 import '../data/services/supabase_rest_service.dart';
@@ -55,6 +56,7 @@ class _AppShellState extends State<AppShell> {
       onOpenCommerce: _openCommerce,
       onOpenAccount: () => _selectRoot(3),
       onOpenProduct: _openProduct,
+      onOpenCalculator: _openCalculator,
     ),
     CommerceScreen(
       catalogController: widget.catalogController,
@@ -143,10 +145,28 @@ class _AppShellState extends State<AppShell> {
               : Semantics(
                   button: true,
                   label: 'Cek Ongkir',
-                  child: FloatingActionButton(
-                    onPressed: _openCalculator,
-                    tooltip: 'Cek ongkir',
-                    child: const Icon(Icons.route_rounded),
+                  child: SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: FloatingActionButton(
+                      onPressed: _openCalculator,
+                      tooltip: 'Cek ongkir',
+                      shape: const CircleBorder(),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.route_rounded, size: 24),
+                          SizedBox(height: 2),
+                          Text(
+                            'Cek Ongkir',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
           floatingActionButtonLocation:
@@ -235,10 +255,16 @@ class _AppShellState extends State<AppShell> {
       labelType: NavigationRailLabelType.all,
       leading: Padding(
         padding: const EdgeInsets.only(bottom: 16),
-        child: IconButton(
-          tooltip: 'Cek ongkir',
-          onPressed: _openCalculator,
-          icon: const Icon(Icons.route_rounded),
+        child: Column(
+          children: [
+            const OngkirinBrandMark(compact: true, showWordmark: false),
+            const SizedBox(height: 8),
+            IconButton(
+              tooltip: 'Cek ongkir',
+              onPressed: _openCalculator,
+              icon: const Icon(Icons.route_rounded),
+            ),
+          ],
         ),
       ),
       destinations: const [

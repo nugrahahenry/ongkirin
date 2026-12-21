@@ -5,6 +5,7 @@ import '../theme/app_tokens.dart';
 
 class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
+  final Widget? titleWidget;
   final List<Widget> actions;
   final VoidCallback? onBack;
   final bool light;
@@ -12,6 +13,7 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   const OngkirinHeader({
     super.key,
     required this.title,
+    this.titleWidget,
     this.actions = const [],
     this.onBack,
     this.light = false,
@@ -23,7 +25,7 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return AppBar(
-      title: Text(title),
+      title: titleWidget ?? Text(title),
       leading: onBack == null
           ? null
           : IconButton(
@@ -37,6 +39,242 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 }
+
+/// A compact code-built fallback for the approved Ongkirin wordmark.
+///
+/// The creative handoff intentionally ships visual reference boards instead of
+/// a runtime logo asset. This keeps the demo branded without treating a board
+/// screenshot as production artwork.
+class OngkirinBrandMark extends StatelessWidget {
+  final bool compact;
+  final bool showWordmark;
+
+  const OngkirinBrandMark({
+    super.key,
+    this.compact = false,
+    this.showWordmark = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final iconSize = compact ? 30.0 : 38.0;
+    return Semantics(
+      label: 'Ongkirin',
+      image: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: iconSize,
+            height: iconSize,
+            decoration: BoxDecoration(
+              color: AppColors.teal700,
+              borderRadius: BorderRadius.circular(compact ? 10 : 12),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  Icons.inventory_2_rounded,
+                  size: iconSize * .62,
+                  color: Colors.white,
+                ),
+                Positioned(
+                  right: iconSize * .12,
+                  top: iconSize * .1,
+                  child: Container(
+                    width: iconSize * .22,
+                    height: iconSize * .22,
+                    decoration: const BoxDecoration(
+                      color: AppColors.amber500,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showWordmark) ...[
+            SizedBox(width: compact ? 8 : 10),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ONGKIRIN',
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: compact ? 15 : 19,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: compact ? .3 : .5,
+                    height: 1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Container(
+                  width: compact ? 44 : 62,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: AppColors.amber500,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class OngkirinParcelIllustration extends StatelessWidget {
+  final bool compact;
+
+  const OngkirinParcelIllustration({super.key, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 112.0 : 148.0;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            bottom: 5,
+            child: Container(
+              width: size * .78,
+              height: size * .42,
+              decoration: BoxDecoration(
+                color: AppColors.teal500.withAlpha(34),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ),
+          Positioned(
+            left: size * .1,
+            top: size * .08,
+            child: Container(
+              width: size * .76,
+              height: size * .76,
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(160),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white.withAlpha(220)),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: size * .16,
+            child: Transform.rotate(
+              angle: -.05,
+              child: Container(
+                width: size * .5,
+                height: size * .4,
+                decoration: BoxDecoration(
+                  color: AppColors.amber500,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy900.withAlpha(22),
+                      blurRadius: 12,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.inventory_2_rounded,
+                  color: AppColors.navy900,
+                  size: 34,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: size * .02,
+            top: size * .02,
+            child: Icon(
+              Icons.location_on_rounded,
+              color: AppColors.teal700,
+              size: size * .26,
+            ),
+          ),
+          Positioned(
+            left: size * .02,
+            top: size * .35,
+            child: Icon(
+              Icons.local_shipping_rounded,
+              color: AppColors.teal700,
+              size: size * .22,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class OngkirinCategoryShortcut {
+  final String label;
+  final String slug;
+  final IconData icon;
+  final Color tint;
+
+  const OngkirinCategoryShortcut({
+    required this.label,
+    required this.slug,
+    required this.icon,
+    required this.tint,
+  });
+}
+
+const ongkirinDefaultCategoryShortcuts = <OngkirinCategoryShortcut>[
+  OngkirinCategoryShortcut(
+    label: 'Kemasan',
+    slug: 'kemasan',
+    icon: Icons.inventory_2_outlined,
+    tint: Color(0xFFFFF2DF),
+  ),
+  OngkirinCategoryShortcut(
+    label: 'Pelindung',
+    slug: 'pelindung',
+    icon: Icons.shield_outlined,
+    tint: Color(0xFFE7F5FA),
+  ),
+  OngkirinCategoryShortcut(
+    label: 'Perekat',
+    slug: 'perekat',
+    icon: Icons.link_rounded,
+    tint: Color(0xFFFFF0DD),
+  ),
+  OngkirinCategoryShortcut(
+    label: 'Alat Seller',
+    slug: 'alat-seller',
+    icon: Icons.print_outlined,
+    tint: Color(0xFFE8F6F4),
+  ),
+  OngkirinCategoryShortcut(
+    label: 'Branding',
+    slug: 'label-branding',
+    icon: Icons.sell_outlined,
+    tint: Color(0xFFF6ECFF),
+  ),
+  OngkirinCategoryShortcut(
+    label: 'Hadiah',
+    slug: 'gift-hampers',
+    icon: Icons.redeem_outlined,
+    tint: Color(0xFFFFEDEF),
+  ),
+  OngkirinCategoryShortcut(
+    label: 'Bundling',
+    slug: 'paket-bundling',
+    icon: Icons.all_inbox_outlined,
+    tint: Color(0xFFFFF2DF),
+  ),
+];
 
 class PrimaryAction extends StatelessWidget {
   final String label;

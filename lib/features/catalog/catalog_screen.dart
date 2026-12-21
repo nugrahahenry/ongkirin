@@ -64,8 +64,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
             return Scaffold(
               appBar: OngkirinHeader(
                 title: 'Toko',
+                titleWidget: const OngkirinBrandMark(),
                 light: true,
                 actions: [
+                  IconButton(
+                    tooltip: 'Notifikasi',
+                    onPressed: () => _showUnavailable('Notifikasi'),
+                    icon: const Icon(Icons.notifications_none_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Favorit',
+                    onPressed: widget.onOpenAccount,
+                    icon: const Icon(Icons.favorite_border_rounded),
+                  ),
                   IconButton(
                     tooltip: 'Keranjang',
                     onPressed: _openCart,
@@ -74,11 +85,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       label: Text('${commerce.cart.itemCount}'),
                       child: const Icon(Icons.shopping_bag_outlined),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Akun Ongkirin',
-                    onPressed: widget.onOpenAccount,
-                    icon: const Icon(Icons.account_circle_outlined),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                 ],
@@ -95,13 +101,15 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     120,
                   ),
                   children: [
+                    _buildSearchField(),
+                    const SizedBox(height: AppSpacing.lg),
                     _buildHero(),
                     const SizedBox(height: AppSpacing.lg),
-                    _buildSearchField(),
-                    const SizedBox(height: AppSpacing.md),
                     _buildCategoryStrip(),
                     const SizedBox(height: AppSpacing.lg),
                     _buildEditorialCollections(),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildRestockBanner(),
                     if (catalog.query.collectionId != null ||
                         catalog.query.categorySlug != null) ...[
                       const SizedBox(height: AppSpacing.md),
@@ -148,36 +156,54 @@ class _CatalogScreenState extends State<CatalogScreen> {
         borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(color: AppColors.slate200),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.inventory_2_outlined,
-            color: AppColors.teal700,
-            size: 32,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const Text(
-            'Bikin setiap paket lebih berarti',
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 24,
-              height: 1.25,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          const Text(
-            'Perlengkapan pengiriman yang bisa kamu pilih sesuai kebutuhan.',
-            style: TextStyle(color: AppColors.slate500, height: 1.45),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            onPressed: () => _selectCollection(null),
-            icon: const Icon(Icons.arrow_forward_rounded),
-            label: const Text('Jelajahi koleksi'),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Bikin setiap paket lebih berarti',
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 26,
+                  height: 1.15,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -.4,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Perlengkapan packing, jualan, dan hadiah dalam satu tempat.',
+                style: TextStyle(color: AppColors.navy900, height: 1.4),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton.icon(
+                onPressed: () => _selectCollection(null),
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: const Text('Jelajahi koleksi'),
+              ),
+            ],
+          );
+          if (constraints.maxWidth >= 520) {
+            return Row(
+              children: [
+                Expanded(child: copy),
+                const SizedBox(width: AppSpacing.md),
+                const OngkirinParcelIllustration(),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              copy,
+              const Align(
+                alignment: Alignment.centerRight,
+                child: OngkirinParcelIllustration(compact: true),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -214,7 +240,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: Center(child: LinearProgressIndicator()),
       );
     }
-    if (catalog.categories.isEmpty) return const SizedBox.shrink();
+    final categories = catalog.categories.isEmpty
+        ? ongkirinDefaultCategoryShortcuts
+        : catalog.categories
+              .map(
+                (category) => OngkirinCategoryShortcut(
+                  label: category.name,
+                  slug: category.slug,
+                  icon: _categoryIcon(category.slug),
+                  tint: AppColors.mint,
+                ),
+              )
+              .toList(growable: false);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -226,9 +263,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 catalog.query.collectionId == null,
             onSelected: (_) => _selectCategory(null),
           ),
-          ...catalog.categories.map(
+          ...categories.map(
             (category) => _categoryChip(
-              label: category.name,
+              label: category.label,
               selected: catalog.query.categorySlug == category.slug,
               onSelected: (_) => _selectCategory(category.slug),
             ),
@@ -254,8 +291,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _buildEditorialCollections() {
-    final collections = catalog.visibleCollections;
-    if (collections.isEmpty) return const SizedBox.shrink();
+    final collections =
+        (catalog.visibleCollections.isEmpty
+                ? EditorialCollections.all
+                : catalog.visibleCollections)
+            .where((collection) => collection.id != 'saatnya-restock')
+            .take(3)
+            .toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -267,15 +309,60 @@ class _CatalogScreenState extends State<CatalogScreen> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: collections.map((collection) {
+            children: collections.asMap().entries.map((entry) {
+              final collection = entry.value;
               final count = catalog.collectionProducts(collection.id).length;
+              final colors = [
+                AppColors.mint,
+                const Color(0xFFFFF2DF),
+                const Color(0xFFFFEDEF),
+              ];
               return Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: ActionChip(
-                  avatar: const Icon(Icons.auto_awesome_outlined, size: 18),
-                  label: Text(collection.title),
-                  tooltip: '$count produk tersedia',
-                  onPressed: () => _selectCollection(collection.id),
+                child: SizedBox(
+                  width: 220,
+                  child: Card(
+                    color: colors[entry.key % colors.length],
+                    child: InkWell(
+                      onTap: () => _selectCollection(collection.id),
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    collection.title,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    count > 0
+                                        ? '$count produk'
+                                        : 'Lihat pilihan koleksi',
+                                    style: const TextStyle(
+                                      color: AppColors.slate500,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              color: AppColors.teal700,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               );
             }).toList(),
@@ -339,6 +426,50 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildRestockBanner() {
+    return Card(
+      color: AppColors.mint,
+      child: InkWell(
+        onTap: () => _selectCollection('saatnya-restock'),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.inventory_2_rounded,
+                color: AppColors.teal700,
+                size: 32,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Saatnya restock',
+                      style: TextStyle(
+                        color: AppColors.navy900,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Lengkapi kebutuhan packingmu saat diperlukan.',
+                      style: TextStyle(color: AppColors.slate500),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_rounded, color: AppColors.teal700),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -528,6 +659,33 @@ class _CatalogScreenState extends State<CatalogScreen> {
           onOpenAccount: widget.onOpenAccount,
         ),
       ),
+    );
+  }
+
+  IconData _categoryIcon(String slug) {
+    switch (slug) {
+      case 'kemasan':
+        return Icons.inventory_2_outlined;
+      case 'pelindung':
+        return Icons.shield_outlined;
+      case 'perekat':
+        return Icons.link_rounded;
+      case 'alat-seller':
+        return Icons.print_outlined;
+      case 'label-branding':
+        return Icons.sell_outlined;
+      case 'gift-hampers':
+        return Icons.redeem_outlined;
+      case 'paket-bundling':
+        return Icons.all_inbox_outlined;
+      default:
+        return Icons.category_outlined;
+    }
+  }
+
+  void _showUnavailable(String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$feature belum tersedia di demo ini.')),
     );
   }
 }
