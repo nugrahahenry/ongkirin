@@ -200,10 +200,12 @@ async function handleRefresh(request: Request): Promise<Response> {
       retryable: false,
     });
   }
+  const retryable = ["pending", "deny", "cancel", "failure"].includes(observedStatus);
   return responseBody(request, 200, {
     order_id: orderId,
     result: result || "ignored",
-    retryable: false,
+    provider_status: observedStatus,
+    retryable,
     cart_preserved: reconciliation.cart_preserved === true,
   });
 }

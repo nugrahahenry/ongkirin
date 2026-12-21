@@ -26,3 +26,9 @@ test('browser-facing v2 functions expose exact-origin CORS', () => {
   }
   assert.match(functionSources.get('commit-checkout-v2'), /responseBody\(request, 200, data\)/);
 });
+
+test('payment refresh exposes retryable provider observations', () => {
+  const source = functionSources.get('refresh-payment-status-v2');
+  assert.match(source, /\["pending", "deny", "cancel", "failure"\]\.includes\(observedStatus\)/);
+  assert.match(source, /provider_status: observedStatus/);
+});

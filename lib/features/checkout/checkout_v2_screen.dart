@@ -483,6 +483,16 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
               style: const TextStyle(color: AppColors.slate500, fontSize: 12),
             ),
           ],
+          if (payment.lastRefresh?.retryable == true) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: payment.state == PaymentControllerState.creating
+                  ? null
+                  : () => payment.createPayment(_orderId!),
+              icon: const Icon(Icons.replay_rounded),
+              label: const Text('Buat ulang sesi pembayaran'),
+            ),
+          ],
           const SizedBox(height: AppSpacing.sm),
           OutlinedButton.icon(
             onPressed: () => payment.refreshStatus(),
