@@ -44,8 +44,10 @@ lease generation sebelum request provider. Request lain menerima state
 
 Token dan redirect URL disimpan melalui compare-and-set generation. Timeout,
 response provider yang tidak valid, atau kegagalan persist membuat state
-`unknown` untuk reconciliation. Function tidak mengubah order menjadi paid dan
-tidak melakukan finalisasi inventory.
+`unknown` untuk reconciliation. Candidate migration `20261221002200` membuat
+state `unknown` dapat memperoleh lease baru selama order masih pending, sehingga
+percobaan Snap berikutnya tidak membuat order baru. Function tidak mengubah
+order menjadi paid dan tidak melakukan finalisasi inventory.
 
 ## `commit-checkout-v2`
 

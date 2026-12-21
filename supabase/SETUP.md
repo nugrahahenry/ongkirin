@@ -56,8 +56,10 @@ webhook, dan reconciliation belum diaktifkan.
 
 Migration `20261219001900_e3_payment_session_fencing.sql` menambahkan claim,
 complete, dan unknown transition yang service-only untuk payment session v2.
-Lease yang habis menjadi `unknown` dan tidak membuka automatic retry provider.
-`create-payment-v2` tetap candidate Sandbox dan belum dideploy.
+Lease yang habis menjadi `unknown`. Candidate follow-up
+`20261221002200_e3_payment_session_retry.sql` membuka lease baru untuk retry
+selama order masih pending. `create-payment-v2` tetap candidate Sandbox dan
+belum dideploy.
 
 Migration `20261219002000_e3_verified_payment_reconciliation.sql` menambahkan
 RPC `apply_verified_payment_v2` yang service-only. RPC ini menerima field minimal
@@ -74,6 +76,11 @@ di environment nyata.
 `midtrans-webhook-v2` memakai signature notification Midtrans, menerima order v2
 saja, dan mengirim field minimal yang sudah diverifikasi ke RPC yang sama. Legacy
 `midtrans-webhook` tetap tidak dipakai untuk order v2.
+
+Candidate `20261221002100_e3_retryable_payment_attempts.sql` mempertahankan
+reservation untuk `deny`, `cancel`, dan `failure`, serta hanya menjadikan
+`expire` sebagai terminal nonpayable. Candidate `20261221002200` melengkapi
+retry session yang sebelumnya berhenti pada state `unknown`.
 
 Flutter memakai `supabase_flutter` sebagai session owner ketika publishable key
 tersedia dan memakai REST adapter yang sama untuk model commerce. Auth SDK

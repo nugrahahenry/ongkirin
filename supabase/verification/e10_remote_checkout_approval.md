@@ -9,7 +9,8 @@ keys, personal addresses, and user rows.
 
 ## Current evidence
 
-- The repository HEAD is `8411bc4`.
+- The repository HEAD for this local approval plan is `9426680` before the
+  retryable-payment candidate changes in this work session.
 - The local Flutter client keeps E3 and E7 gates off by default.
 - The last linked CLI function inventory returned no deployed functions.
 - The latest linked function and migration CLI calls returned
@@ -57,11 +58,14 @@ sequence is
   reconciliation foundations
 - `20261221002100_e3_retryable_payment_attempts.sql` as the follow-up required
   for deny, cancel, and failure retryability
+- `20261221002200_e3_payment_session_retry.sql` as the follow-up required to
+  reacquire a payment-session lease after an unknown provider response
 
-The `20261221002100` follow-up must only be considered after disposable
-PostgreSQL validation and review of the current remote function behavior. It
-changes the release rule so only an explicit provider `expire` releases an
-inventory reservation.
+The `20261221002100` and `20261221002200` follow-ups must only be considered
+after disposable PostgreSQL validation and review of the current remote
+function behavior. They keep failed attempts retryable, change the release
+rule so only an explicit provider `expire` releases an inventory reservation,
+and reacquire a lease after an unknown provider response.
 
 The approval must name the migration files, target project, execution window,
 and rollback or restore point. Do not apply a broad unreviewed directory.

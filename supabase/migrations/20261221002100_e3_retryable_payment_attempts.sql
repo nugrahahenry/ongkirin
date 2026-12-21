@@ -208,7 +208,10 @@ begin
   end if;
 
   if not is_paid_event and not is_terminal_event
-     and normalized_status not in ('pending', 'refund', 'partial_refund', 'chargeback') then
+     and normalized_status not in (
+       'pending', 'deny', 'cancel', 'failure',
+       'refund', 'partial_refund', 'chargeback'
+     ) then
     update public.e3_payment_events
     set processed_at = now(), result = 'review_required'
     where event_hash = normalized_hash;
@@ -474,8 +477,10 @@ begin
     );
   end if;
 
-  -- Pending and non-terminal provider observations are recorded for polling,
-  -- but never release a reservation or change the order payment state.
+  -- Pending and retryable provider observations are recorded for polling,
+  -- but never release a reservation or change the order payment state. A
+  -- deny, cancel, or failure can precede a later successful settlement for
+  -- the same Midtrans merchant order.
   update public.e3_payment_sessions
   set provider_transaction_id = coalesce(provider_transaction_id, normalized_transaction_id),
       provider_status = left(normalized_status, 64),
