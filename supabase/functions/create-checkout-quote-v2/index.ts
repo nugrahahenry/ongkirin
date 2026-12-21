@@ -202,7 +202,7 @@ async function createQuote(request: Request): Promise<Response> {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY");
+  const serviceRoleKey = Deno.env.get("ONGKIRIN_SUPABASE_SECRET_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY");
   const rajaOngkirKey = Deno.env.get("RAJAONGKIR_API_KEY");
   if (!supabaseUrl || !serviceRoleKey || !rajaOngkirKey) {
     return fail(request, 500, "BACKEND_NOT_CONFIGURED", "Konfigurasi quote backend belum lengkap.");
