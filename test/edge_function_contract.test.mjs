@@ -2,15 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const commitSource = fs.readFileSync(
-  new URL('../supabase/functions/commit-checkout-v2/index.ts', import.meta.url),
-  'utf8',
+const functionSources = new Map(
+  [
+    'create-checkout-quote-v2',
+    'commit-checkout-v2',
+    'create-payment-v2',
+    'refresh-payment-status-v2',
+  ].map((name) => [
+    name,
+    fs.readFileSync(
+      new URL(`../supabase/functions/${name}/index.ts`, import.meta.url),
+      'utf8',
+    ),
+  ]),
 );
 
-test('commit checkout v2 exposes exact-origin CORS for browser requests', () => {
-  assert.match(commitSource, /Access-Control-Allow-Origin/);
-  assert.match(commitSource, /Access-Control-Allow-Headers/);
-  assert.match(commitSource, /Access-Control-Allow-Methods/);
-  assert.match(commitSource, /request\.method === "OPTIONS"/);
-  assert.match(commitSource, /responseBody\(request, 200, data\)/);
+test('browser-facing v2 functions expose exact-origin CORS', () => {
+  for (const [name, source] of functionSources) {
+    assert.match(source, /Access-Control-Allow-Origin/, name);
+    assert.match(source, /Access-Control-Allow-Headers/, name);
+    assert.match(source, /Access-Control-Allow-Methods/, name);
+    assert.match(source, /request\.method === "OPTIONS"/, name);
+  }
+  assert.match(functionSources.get('commit-checkout-v2'), /responseBody\(request, 200, data\)/);
 });
