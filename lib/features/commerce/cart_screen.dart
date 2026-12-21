@@ -255,6 +255,8 @@ class _CartScreenState extends State<CartScreen> {
                 });
               },
             ),
+            _buildProductArtwork(item),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,6 +298,36 @@ class _CartScreenState extends State<CartScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildProductArtwork(CartItem item) {
+    final imageUrl = item.product?.imageUrl?.trim();
+    final uri = imageUrl == null ? null : Uri.tryParse(imageUrl);
+    final hasRemoteImage =
+        uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.input),
+        child: hasRemoteImage
+            ? Image.network(
+                uri.toString(),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _cartArtworkPlaceholder(),
+              )
+            : _cartArtworkPlaceholder(),
+      ),
+    );
+  }
+
+  Widget _cartArtworkPlaceholder() {
+    return ColoredBox(
+      color: AppColors.mint,
+      child: const Center(
+        child: Icon(Icons.inventory_2_outlined, color: AppColors.teal700),
       ),
     );
   }

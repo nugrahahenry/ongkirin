@@ -145,16 +145,22 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Column(
       children: [
         AspectRatio(
-          aspectRatio: 1,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            child: image == null
-                ? _placeholder()
-                : Image.network(
-                    image.imageUrl,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => _placeholder(),
-                  ),
+          aspectRatio: 4 / 3,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F3EE),
+              borderRadius: BorderRadius.circular(AppRadii.card),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              child: image == null
+                  ? _placeholder()
+                  : Image.network(
+                      image.imageUrl,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => _placeholder(),
+                    ),
+            ),
           ),
         ),
         if (_controller.gallery.length > 1) ...[
@@ -250,32 +256,45 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       if (product.sku != null) 'SKU': product.sku!,
     };
     if (specs.isEmpty) return const SizedBox.shrink();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          children: specs.entries
-              .map(
-                (entry) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          entry.key,
-                          style: const TextStyle(color: AppColors.slate500),
-                        ),
-                      ),
-                      Text(
-                        entry.value,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.slate200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Spesifikasi',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ...specs.entries.map(
+            (entry) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      entry.key,
+                      style: const TextStyle(color: AppColors.slate500),
+                    ),
                   ),
-                ),
-              )
-              .toList(),
-        ),
+                  const SizedBox(width: AppSpacing.md),
+                  Flexible(
+                    child: Text(
+                      entry.value,
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
