@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isTerminalNonpayable } from "../_shared/payment_status.mjs";
 
 type JsonObject = Record<string, unknown>;
 
@@ -53,10 +54,6 @@ async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit, tim
   } finally {
     clearTimeout(timeout);
   }
-}
-
-function isTerminalNonpayable(status: string): boolean {
-  return ["deny", "cancel", "expire", "failure"].includes(status);
 }
 
 async function handleRefresh(request: Request): Promise<Response> {

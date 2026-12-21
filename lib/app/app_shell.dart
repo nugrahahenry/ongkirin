@@ -17,6 +17,9 @@ import '../features/home/home_landing_screen.dart';
 import '../features/orders/orders_screen.dart';
 import '../features/orders/orders_controller.dart';
 import '../features/payment/payment_controller.dart';
+import '../features/checkout/checkout_v2_controller.dart';
+import '../features/checkout/checkout_v2_screen.dart';
+import '../features/commerce/cart_screen.dart';
 
 class AppShell extends StatefulWidget {
   final CalculatorController calculatorController;
@@ -27,6 +30,7 @@ class AppShell extends StatefulWidget {
   final AddressController addressController;
   final AccountController accountController;
   final PaymentController paymentController;
+  final CheckoutV2Controller checkoutController;
   final VoidCallback onOpenApiSetup;
 
   const AppShell({
@@ -39,6 +43,7 @@ class AppShell extends StatefulWidget {
     required this.addressController,
     required this.accountController,
     required this.paymentController,
+    required this.checkoutController,
     required this.onOpenApiSetup,
   });
 
@@ -57,12 +62,14 @@ class _AppShellState extends State<AppShell> {
       onOpenAccount: () => _selectRoot(3),
       onOpenProduct: _openProduct,
       onOpenCalculator: _openCalculator,
+      onOpenCart: _openCart,
     ),
     CommerceScreen(
       catalogController: widget.catalogController,
       controller: widget.commerceController,
       onOpenAccount: () => _selectRoot(3),
       onOpenProduct: _openProduct,
+      onOpenCart: _openCart,
     ),
     OrdersScreen(
       controller: widget.ordersController,
@@ -121,6 +128,37 @@ class _AppShellState extends State<AppShell> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCart() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CartScreen(
+          controller: widget.commerceController,
+          onOpenAccount: _openAccountFromOverlay,
+          onOpenCheckout: _openCheckout,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCheckout() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CheckoutV2Screen(
+          service: widget.service,
+          commerceController: widget.commerceController,
+          controller: widget.checkoutController,
+          paymentController: widget.paymentController,
+          onOpenAccount: _openAccountFromOverlay,
+        ),
+      ),
+    );
+  }
+
+  void _openAccountFromOverlay() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _selectRoot(3);
   }
 
   @override

@@ -12,6 +12,9 @@ import '../models/bundle_item.dart';
 import '../models/catalog_category.dart';
 import '../models/catalog_page.dart';
 import '../models/checkout_draft.dart';
+import '../models/checkout_commit_result.dart';
+import '../models/checkout_store.dart';
+import '../models/checkout_v2.dart';
 import '../models/checkout_result.dart';
 import '../models/favorite_item.dart';
 import '../models/order_summary.dart';
@@ -36,6 +39,8 @@ class SupabaseRestException implements Exception {
 }
 
 class SupabaseRestService {
+  static const _allCourierCodes =
+      'jne:sicepat:ide:sap:jnt:ninja:tiki:lion:pos:sentral:rex:wahana:spx';
   static const _accessTokenKey = 'supabase_access_token';
   static const _refreshTokenKey = 'supabase_refresh_token';
   static const _userIdKey = 'supabase_user_id';
@@ -817,6 +822,95 @@ class SupabaseRestService {
     return CheckoutResult.fromJson(_decode(response));
   }
 
+  Future<List<CheckoutStore>> fetchActiveCheckoutStores() async {
+    await _ensureSignedIn();
+    final response = await client.get(
+      SupabaseConfig.restUri('stores', {
+        'select':
+            'id,name,district,city,province,address_line,rajaongkir_location_id,packing_weight_grams',
+        'is_active': 'eq.true',
+        'order': 'name.asc,id.asc',
+        'limit': '20',
+      }),
+      headers: _authHeaders,
+    );
+    return _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map(CheckoutStore.fromJson)
+        .where((store) => store.isUsable)
+        .toList(growable: false);
+  }
+
+  Future<List<TrustedCourierService>> discoverCheckoutServicesV2(
+    CheckoutV2Draft draft,
+  ) async {
+    await _ensureSignedIn();
+    if (!draft.isContextValid) {
+      throw SupabaseRestException(draft.contextValidationErrors.first);
+    }
+    final payload = <String, dynamic>{
+      ...draft.toJson(),
+      'courier_code': _allCourierCodes,
+      'courier_service': '',
+      'discover_only': true,
+    };
+    final response = await client.post(
+      SupabaseConfig.functionsUri('create-checkout-quote-v2'),
+      headers: _authHeaders,
+      body: jsonEncode(payload),
+    );
+    final decoded = _decode(response);
+    final rawServices = decoded['services'];
+    if (rawServices is! List) {
+      throw const SupabaseRestException('Layanan kurir belum tersedia.');
+    }
+    final services = rawServices
+        .whereType<Map<String, dynamic>>()
+        .map(_trustedCourierFromJson)
+        .where((service) => service.hasIdentity && (service.cost ?? 0) > 0)
+        .toList(growable: false);
+    if (services.isEmpty) {
+      throw const SupabaseRestException(
+        'Tidak ada layanan kurir untuk rute ini.',
+      );
+    }
+    return services;
+  }
+
+  Future<CheckoutV2Quote> createCheckoutQuoteV2(CheckoutV2Draft draft) async {
+    await _ensureSignedIn();
+    if (!draft.isValid) {
+      throw SupabaseRestException(draft.validationErrors.first);
+    }
+    final response = await client.post(
+      SupabaseConfig.functionsUri('create-checkout-quote-v2'),
+      headers: _authHeaders,
+      body: jsonEncode(draft.toJson()),
+    );
+    return CheckoutV2Quote.fromJson(_decode(response));
+  }
+
+  Future<CheckoutCommitResult> commitCheckoutV2({
+    required String quoteId,
+    required String idempotencyKey,
+  }) async {
+    await _ensureSignedIn();
+    final quote = _validatedUuid(
+      quoteId,
+      fallback: 'Quote checkout belum dipilih.',
+    );
+    final key = _validatedUuid(
+      idempotencyKey,
+      fallback: 'Kunci checkout belum valid.',
+    );
+    final response = await client.post(
+      SupabaseConfig.functionsUri('commit-checkout-v2'),
+      headers: _authHeaders,
+      body: jsonEncode({'quote_id': quote, 'idempotency_key': key}),
+    );
+    return CheckoutCommitResult.fromJson(_decode(response));
+  }
+
   Future<PaymentResult> createPayment(String orderId) async {
     await _ensureSignedIn();
     final trimmedOrderId = orderId.trim();
@@ -965,6 +1059,34 @@ class SupabaseRestService {
       body: jsonEncode(body),
     );
     _ensureSuccess(response, fallback: fallback);
+  }
+
+  TrustedCourierService _trustedCourierFromJson(Map<String, dynamic> json) {
+    return TrustedCourierService(
+      code: '${json['code'] ?? ''}'.trim(),
+      name: '${json['name'] ?? ''}'.trim(),
+      service: '${json['service'] ?? ''}'.trim(),
+      description: '${json['description'] ?? ''}'.trim(),
+      cost: _optionalNonNegativeInt(json['cost']),
+      etd: _optionalText(json['etd']),
+    );
+  }
+
+  int? _optionalNonNegativeInt(dynamic value) {
+    if (value is num &&
+        value.isFinite &&
+        value >= 0 &&
+        value == value.toInt()) {
+      return value.toInt();
+    }
+    final parsed = int.tryParse('$value');
+    return parsed != null && parsed >= 0 ? parsed : null;
+  }
+
+  String? _optionalText(dynamic value) {
+    if (value == null) return null;
+    final text = '$value'.trim();
+    return text.isEmpty ? null : text;
   }
 
   Future<bool> signInWithGoogle({required String redirectTo}) async {

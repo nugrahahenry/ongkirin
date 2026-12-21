@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/formatting/formatters.dart';
+import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -10,11 +11,13 @@ import 'commerce_controller.dart';
 class CartScreen extends StatefulWidget {
   final CommerceController controller;
   final VoidCallback onOpenAccount;
+  final VoidCallback? onOpenCheckout;
 
   const CartScreen({
     super.key,
     required this.controller,
     required this.onOpenAccount,
+    this.onOpenCheckout,
   });
 
   @override
@@ -121,6 +124,11 @@ class _CartScreenState extends State<CartScreen> {
     final subtotal = hasUnknownPrice
         ? 'Belum tersedia'
         : OngkirinFormatters.idr(controller.cart.subtotal);
+    final checkoutEnabled =
+        SupabaseConfig.e3TransactionsEnabled &&
+        invalidCount == 0 &&
+        !hasUnknownPrice &&
+        widget.onOpenCheckout != null;
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -183,13 +191,19 @@ class _CartScreenState extends State<CartScreen> {
                   width: double.infinity,
                   height: AppSizes.primaryActionMinHeight,
                   child: FilledButton(
-                    onPressed: null,
-                    child: const Text('Checkout belum tersedia'),
+                    onPressed: checkoutEnabled ? widget.onOpenCheckout : null,
+                    child: Text(
+                      checkoutEnabled
+                          ? 'Lanjut checkout'
+                          : 'Checkout v2 belum aktif',
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                const Text(
-                  'Checkout v2 menunggu verifikasi quote E3, alamat E7, toko, dan pembayaran Sandbox.',
+                Text(
+                  checkoutEnabled
+                      ? 'Total ongkir dan berat akan dihitung ulang oleh server saat checkout.'
+                      : 'Checkout v2 menunggu verifikasi quote E3, alamat, toko, dan pembayaran Sandbox.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.slate500, fontSize: 12),
                 ),

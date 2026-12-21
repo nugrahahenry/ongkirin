@@ -65,10 +65,10 @@ class CheckoutV2Controller extends ChangeNotifier {
 
   Future<void> discoverServices() async {
     final currentDraft = draft;
-    if (currentDraft == null || !currentDraft.isValid) {
+    if (currentDraft == null || !currentDraft.isContextValid) {
       state = CheckoutV2State.invalid;
       errorMessage =
-          currentDraft?.validationErrors.firstOrNull ??
+          currentDraft?.contextValidationErrors.firstOrNull ??
           'Lengkapi konteks checkout terlebih dahulu.';
       notifyListeners();
       return;

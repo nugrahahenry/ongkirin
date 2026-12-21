@@ -12,6 +12,7 @@ class CommerceScreen extends StatelessWidget {
   final CatalogController catalogController;
   final VoidCallback onOpenAccount;
   final ValueChanged<Product> onOpenProduct;
+  final VoidCallback? onOpenCart;
 
   const CommerceScreen({
     super.key,
@@ -19,6 +20,7 @@ class CommerceScreen extends StatelessWidget {
     required this.catalogController,
     required this.onOpenAccount,
     required this.onOpenProduct,
+    this.onOpenCart,
   });
 
   @override
@@ -28,6 +30,7 @@ class CommerceScreen extends StatelessWidget {
       commerceController: controller,
       onOpenAccount: onOpenAccount,
       onOpenProduct: onOpenProduct,
+      onOpenCart: onOpenCart,
     );
   }
 }

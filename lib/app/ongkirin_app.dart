@@ -31,6 +31,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
       _dependencies.addresses.clearForAccountChange();
       _dependencies.account.clearForAccountChange();
       _dependencies.payment.clearForAccountChange();
+      _dependencies.checkoutV2.clearForAccountChange();
     });
     unawaited(_dependencies.supabase.restoreSession());
     _dependencies.calculator.loadSavedApiKey();
@@ -58,6 +59,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
         addressController: _dependencies.addresses,
         accountController: _dependencies.account,
         paymentController: _dependencies.payment,
+        checkoutController: _dependencies.checkoutV2,
         onOpenApiSetup: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) =>

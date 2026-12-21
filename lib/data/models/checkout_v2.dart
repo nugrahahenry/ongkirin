@@ -44,6 +44,18 @@ class CheckoutV2Draft {
   });
 
   List<String> get validationErrors {
+    final errors = [...contextValidationErrors];
+    if (courierCode.trim().isEmpty) errors.add('Kurir belum dipilih.');
+    if (courierService.trim().isEmpty) {
+      errors.add('Layanan kurir belum dipilih.');
+    }
+    return errors;
+  }
+
+  bool get isValid => validationErrors.isEmpty;
+
+  /// Validation required before server-side courier discovery.
+  List<String> get contextValidationErrors {
     final errors = <String>[];
     if (!_isUuid(addressId)) errors.add('Alamat pengiriman belum dipilih.');
     if (!_isUuid(storeId)) errors.add('Toko aktif belum dipilih.');
@@ -54,17 +66,13 @@ class CheckoutV2Draft {
     for (final line in lines) {
       errors.addAll(line.validationErrors);
     }
-    if (courierCode.trim().isEmpty) errors.add('Kurir belum dipilih.');
-    if (courierService.trim().isEmpty) {
-      errors.add('Layanan kurir belum dipilih.');
-    }
     if (source == CheckoutSource.buyNow && lines.length != 1) {
       errors.add('Buy Now hanya boleh berisi satu produk.');
     }
     return errors;
   }
 
-  bool get isValid => validationErrors.isEmpty;
+  bool get isContextValid => contextValidationErrors.isEmpty;
 
   Map<String, dynamic> toJson() => {
     'checkout_source': source.wireValue,

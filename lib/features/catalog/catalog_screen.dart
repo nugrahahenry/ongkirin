@@ -17,6 +17,7 @@ class CatalogScreen extends StatefulWidget {
   final CommerceController commerceController;
   final VoidCallback onOpenAccount;
   final ValueChanged<Product> onOpenProduct;
+  final VoidCallback? onOpenCart;
 
   const CatalogScreen({
     super.key,
@@ -24,6 +25,7 @@ class CatalogScreen extends StatefulWidget {
     required this.commerceController,
     required this.onOpenAccount,
     required this.onOpenProduct,
+    this.onOpenCart,
   });
 
   @override
@@ -648,6 +650,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Future<void> _openCart() async {
+    if (widget.onOpenCart != null) {
+      widget.onOpenCart!();
+      return;
+    }
     if (!commerce.service.isSignedIn) {
       widget.onOpenAccount();
       return;

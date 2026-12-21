@@ -16,6 +16,7 @@ class HomeLandingScreen extends StatefulWidget {
   final VoidCallback onOpenAccount;
   final ValueChanged<Product> onOpenProduct;
   final VoidCallback? onOpenCalculator;
+  final VoidCallback? onOpenCart;
 
   const HomeLandingScreen({
     super.key,
@@ -25,6 +26,7 @@ class HomeLandingScreen extends StatefulWidget {
     required this.onOpenAccount,
     required this.onOpenProduct,
     this.onOpenCalculator,
+    this.onOpenCart,
   });
 
   @override
@@ -63,7 +65,8 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                   ),
                   IconButton(
                     tooltip: 'Keranjang',
-                    onPressed: () => widget.onOpenCommerce(null),
+                    onPressed:
+                        widget.onOpenCart ?? () => widget.onOpenCommerce(null),
                     icon: Badge(
                       isLabelVisible: commerce.cart.itemCount > 0,
                       label: Text('${commerce.cart.itemCount}'),

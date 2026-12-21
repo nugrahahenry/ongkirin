@@ -18,6 +18,11 @@ sellable stock, dan cart generation, lalu meminta quote RajaOngkir untuk konteks
 yang sudah divalidasi. Hasilnya disimpan ke `e3_checkout_quotes` dengan hash
 snapshot, expiry server, dan total integer.
 
+Dengan `discover_only=true`, function yang sama mengembalikan daftar layanan
+RajaOngkir yang tersedia untuk rute dan berat server tanpa menyimpan quote.
+Quote final tetap dikirim dengan satu `courier_code` dan `courier_service` yang
+dipilih user.
+
 Function ini tidak membuat order, reservation, invoice, atau payment session.
 `commit_checkout_v2` dipanggil oleh trusted backend setelah quote diterima.
 Atur `ONGKIRIN_APP_ORIGIN` sebelum deployment agar CORS tidak memakai wildcard.
@@ -42,6 +47,13 @@ response provider yang tidak valid, atau kegagalan persist membuat state
 `unknown` untuk reconciliation. Function tidak mengubah order menjadi paid dan
 tidak melakukan finalisasi inventory.
 
+## `commit-checkout-v2`
+
+Wrapper authenticated ini memvalidasi bearer session lalu memanggil RPC
+service-only `commit_checkout_v2` dengan `quote_id` dan UUID idempotency key.
+RPC membuat order pending, reservation, invoice, cart claim, dan payment
+session secara atomik. Function ini adalah candidate lokal dan belum dideploy.
+
 ## `refresh-payment-status-v2`
 
 Ini adalah candidate E3 Sandbox untuk status reconciliation yang diminta oleh
@@ -49,8 +61,9 @@ user login. Function mengambil `merchant_order_id` dari payment session v2,
 menghubungi `https://api.sandbox.midtrans.com`, memvalidasi status, nominal,
 currency IDR, dan transaction ID, lalu membuat event hash canonical untuk RPC
 `apply_verified_payment_v2`. Status `settlement` atau `capture` hanya dapat
-menjadi paid bila fraud status `accept`. Status `deny`, `cancel`, `expire`, atau
-`failure` meminta release dengan flag terminal eksplisit. Raw response provider
+menjadi paid bila fraud status `accept`. Status `deny`, `cancel`, dan `failure`
+dicatat sebagai percobaan retryable agar reservation tetap held. Hanya status
+provider `expire` yang meminta release dengan flag terminal eksplisit. Raw response provider
 tidak ditulis ke database. Function belum dideploy dan belum dipanggil ke
 Midtrans.
 

@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isTerminalNonpayable } from "../_shared/payment_status.mjs";
 
 type JsonObject = Record<string, unknown>;
 
@@ -20,10 +21,6 @@ function asString(value: unknown): string {
 function asSafeInt(value: unknown): number {
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isSafeInteger(parsed) ? parsed : 0;
-}
-
-function isTerminalNonpayable(status: string): boolean {
-  return ["deny", "cancel", "expire", "failure"].includes(status);
 }
 
 async function digestHex(algorithm: "SHA-256" | "SHA-512", value: string): Promise<string> {

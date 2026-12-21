@@ -5,6 +5,8 @@ import '../data/repositories/address_repository.dart';
 import '../data/repositories/catalog_repository.dart';
 import '../data/repositories/orders_repository.dart';
 import '../data/repositories/payment_repository.dart';
+import '../data/repositories/checkout_v2_repository.dart';
+import '../data/repositories/supabase_checkout_v2_repository.dart';
 import '../data/repositories/supabase_catalog_repository.dart';
 import '../features/account/account_controller.dart';
 import '../features/addresses/address_controller.dart';
@@ -13,6 +15,7 @@ import '../features/catalog/catalog_controller.dart';
 import '../features/commerce/commerce_controller.dart';
 import '../features/orders/orders_controller.dart';
 import '../features/payment/payment_controller.dart';
+import '../features/checkout/checkout_v2_controller.dart';
 import '../core/config/supabase_config.dart';
 
 class AppDependencies {
@@ -24,6 +27,7 @@ class AppDependencies {
   final AddressController addresses;
   final AccountController account;
   final PaymentController payment;
+  final CheckoutV2Controller checkoutV2;
 
   AppDependencies._({
     required this.supabase,
@@ -34,6 +38,7 @@ class AppDependencies {
     required this.addresses,
     required this.account,
     required this.payment,
+    required this.checkoutV2,
   });
 
   factory AppDependencies.compose({SupabaseClient? authClient}) {
@@ -47,6 +52,8 @@ class AppDependencies {
     final addresses = AddressController(
       repository: SupabaseAddressRepository(service: service),
     );
+    final CheckoutV2Repository checkoutRepository =
+        SupabaseCheckoutV2Repository(service: service);
     return AppDependencies._(
       supabase: service,
       calculator: CalculatorController(),
@@ -59,6 +66,7 @@ class AppDependencies {
         repository: SupabasePaymentRepository(service: service),
         enabled: SupabaseConfig.e7PaymentSandboxEnabled,
       ),
+      checkoutV2: CheckoutV2Controller(repository: checkoutRepository),
     );
   }
 
@@ -70,6 +78,7 @@ class AppDependencies {
     addresses.dispose();
     account.dispose();
     payment.dispose();
+    checkoutV2.dispose();
     supabase.close();
   }
 }

@@ -110,6 +110,56 @@ function selectQuote(payload: unknown, requestedCode: string, requestedService: 
   return null;
 }
 
+function selectServices(payload: unknown, requestedCodes: string): QuoteService[] {
+  const allowedCodes = new Set(
+    requestedCodes.split(':').map((value) => value.trim().toLowerCase()).filter(Boolean),
+  );
+  const services: QuoteService[] = [];
+  const seen = new Set<string>();
+  const add = (value: unknown, courierCode = '') => {
+    if (!isObject(value)) return;
+    const code = (asString(value.code) || courierCode).toLowerCase();
+    const service = asString(value.service);
+    const cost = asNonNegativeSafeInt(value.cost);
+    if (!code || !allowedCodes.has(code) || !service || cost <= 0) return;
+    const key = `${code}|${service.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    services.push({
+      code: asString(value.code) || code,
+      name: asString(value.name) || code,
+      service,
+      description: asString(value.description),
+      cost,
+      etd: asString(value.etd) || '-',
+    });
+  };
+
+  const current = isObject(payload) && Array.isArray(payload.data) ? payload.data : [];
+  for (const item of current) add(item);
+  const legacyResults = isObject(payload) && isObject(payload.rajaongkir) &&
+      Array.isArray(payload.rajaongkir.results) ? payload.rajaongkir.results : [];
+  for (const courier of legacyResults) {
+    if (!isObject(courier)) continue;
+    const code = asString(courier.code).toLowerCase();
+    if (!allowedCodes.has(code)) continue;
+    const costs = Array.isArray(courier.costs) ? courier.costs : [];
+    for (const item of costs) {
+      if (!isObject(item) || !Array.isArray(item.cost) || !isObject(item.cost[0])) continue;
+      const firstCost = item.cost[0];
+      add({
+        code,
+        name: courier.name,
+        service: item.service,
+        description: item.description,
+        cost: firstCost.value,
+        etd: firstCost.etd,
+      });
+    }
+  }
+  return services;
+}
+
 async function sha256(value: string): Promise<string> {
   const bytes = new TextEncoder().encode(value);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -170,7 +220,7 @@ async function createQuote(request: Request): Promise<Response> {
   } catch (_) {
     return fail(request, 400, "INVALID_JSON", "Payload quote tidak valid.");
   }
-  if (!isObject(body) || !hasOnlyKeys(body, ["checkout_source", "address_id", "store_id", "items", "courier_code", "courier_service"])) {
+  if (!isObject(body) || !hasOnlyKeys(body, ["checkout_source", "address_id", "store_id", "items", "courier_code", "courier_service", "discover_only"])) {
     return fail(request, 422, "INVALID_SHAPE", "Payload quote memiliki field yang tidak didukung.");
   }
 
@@ -179,8 +229,9 @@ async function createQuote(request: Request): Promise<Response> {
   const storeId = asUuid(body.store_id);
   const courierCode = asString(body.courier_code).toLowerCase();
   const courierService = asString(body.courier_service);
+  const discoverOnly = body.discover_only === true;
   const rawItems = Array.isArray(body.items) ? body.items : [];
-  if (!(["cart", "buy_now"] as string[]).includes(checkoutSource) || !addressId || !storeId || !courierCode || !courierService || rawItems.length === 0 || rawItems.length > MAX_LINES) {
+  if (!(["cart", "buy_now"] as string[]).includes(checkoutSource) || !addressId || !storeId || !courierCode || (!discoverOnly && !courierService) || rawItems.length === 0 || rawItems.length > MAX_LINES) {
     return fail(request, 422, "INVALID_CHECKOUT_REQUEST", "Parameter quote belum lengkap atau tidak valid.");
   }
 
@@ -307,6 +358,13 @@ async function createQuote(request: Request): Promise<Response> {
   if (!rajaResponse.ok) {
     return fail(request, 502, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
   }
+  if (discoverOnly) {
+    const services = selectServices(rajaPayload, courierCode);
+    if (services.length === 0) {
+      return fail(request, 422, "SERVICE_UNAVAILABLE", "Tidak ada layanan kurir untuk rute ini.");
+    }
+    return responseBody(request, 200, { services });
+  }
   const quoteService = selectQuote(rajaPayload, courierCode, courierService);
   if (!quoteService) {
     return fail(request, 422, "SERVICE_UNAVAILABLE", "Layanan kurir yang dipilih tidak tersedia.");
@@ -378,6 +436,7 @@ async function createQuote(request: Request): Promise<Response> {
     weight_grams: shippingWeight,
     store: { id: store.id, name: store.name },
     courier: quoteService,
+    items: snapshotItems,
     subtotal: quote.subtotal,
     shipping_cost: quote.shipping_cost,
     total: quote.total,
