@@ -42,6 +42,18 @@ class CheckoutV2Controller extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setCourierDraft(CheckoutV2Draft value) {
+    draftRevision++;
+    _requestEpoch++;
+    draft = value;
+    quote = null;
+    errorMessage = null;
+    state = value.isValid
+        ? CheckoutV2State.servicesReady
+        : CheckoutV2State.invalid;
+    notifyListeners();
+  }
+
   void markUnavailable(String reason) {
     _requestEpoch++;
     services = const [];

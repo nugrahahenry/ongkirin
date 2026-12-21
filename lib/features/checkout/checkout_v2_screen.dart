@@ -135,7 +135,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
   Future<void> _selectService(TrustedCourierService selected) async {
     _service = selected;
     final draft = _draft(code: selected.code, serviceName: selected.service);
-    checkout.setDraft(draft);
+    checkout.setCourierDraft(draft);
     await checkout.createQuote(
       courierCode: selected.code,
       courierService: selected.service,
