@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/models/payment_session.dart';
 import '../../data/repositories/payment_repository.dart';
+import '../../data/services/supabase_rest_service.dart';
 
 enum PaymentControllerState {
   idle,
@@ -96,6 +97,12 @@ class PaymentController extends ChangeNotifier {
       if (!_isCurrent(request, account)) return;
       lastRefresh = result;
       state = PaymentControllerState.verifying;
+    } on SupabaseRestException catch (error) {
+      if (!_isCurrent(request, account)) return;
+      state = PaymentControllerState.verifying;
+      errorMessage = error.statusCode == 502
+          ? 'Status Midtrans masih menunggu provider. Sesi Sandbox tetap dapat dibuka dan bisa dicek lagi.'
+          : error.message;
     } catch (_) {
       if (!_isCurrent(request, account)) return;
       state = PaymentControllerState.verifying;

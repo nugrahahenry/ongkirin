@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/widgets/ongkirin_components.dart';
 import '../data/models/catalog_page.dart';
+import '../data/models/order_detail.dart';
 import '../data/models/product.dart';
 import '../data/services/supabase_rest_service.dart';
 import '../features/account/account_screen.dart';
@@ -53,6 +54,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
+  OrderStatusGroup? _ordersFocusFilter;
 
   List<Widget> get _roots => [
     HomeLandingScreen(
@@ -72,11 +74,13 @@ class _AppShellState extends State<AppShell> {
       onOpenCart: _openCart,
     ),
     OrdersScreen(
+      key: ValueKey(_ordersFocusFilter),
       controller: widget.ordersController,
       service: widget.service,
       paymentController: widget.paymentController,
       commerceController: widget.commerceController,
       onOpenAccount: () => _selectRoot(3),
+      initialFilter: _ordersFocusFilter,
     ),
     AccountScreen(
       service: widget.service,
@@ -89,7 +93,10 @@ class _AppShellState extends State<AppShell> {
 
   void _selectRoot(int index) {
     if (!mounted) return;
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      if (index != 2) _ordersFocusFilter = null;
+    });
   }
 
   void _openCalculator() {
@@ -151,6 +158,7 @@ class _AppShellState extends State<AppShell> {
           controller: widget.checkoutController,
           paymentController: widget.paymentController,
           onOpenAccount: _openAccountFromOverlay,
+          onOpenOrders: _openOrdersFromOverlay,
         ),
       ),
     );
@@ -159,6 +167,15 @@ class _AppShellState extends State<AppShell> {
   void _openAccountFromOverlay() {
     Navigator.of(context).popUntil((route) => route.isFirst);
     _selectRoot(3);
+  }
+
+  void _openOrdersFromOverlay() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (!mounted) return;
+    setState(() {
+      _ordersFocusFilter = OrderStatusGroup.pending;
+      _selectedIndex = 2;
+    });
   }
 
   @override
@@ -184,8 +201,8 @@ class _AppShellState extends State<AppShell> {
                   button: true,
                   label: 'Cek Ongkir',
                   child: SizedBox(
-                    width: 76,
-                    height: 76,
+                    width: 64,
+                    height: 64,
                     child: FloatingActionButton(
                       onPressed: _openCalculator,
                       tooltip: 'Cek ongkir',
@@ -218,7 +235,7 @@ class _AppShellState extends State<AppShell> {
     return SafeArea(
       top: false,
       child: SizedBox(
-        height: 80,
+        height: 72,
         child: BottomAppBar(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
@@ -235,7 +252,7 @@ class _AppShellState extends State<AppShell> {
                 Icons.storefront_rounded,
                 'Toko',
               ),
-              const SizedBox(width: 76),
+              const SizedBox(width: 64),
               _buildNavButton(
                 2,
                 Icons.receipt_long_outlined,

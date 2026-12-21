@@ -178,7 +178,7 @@ Untuk setiap runbook, kirim bagian "Yang dikirim ke Hann" (bagian 3 di tiap file
 | Auth (05) | Validasi form (nama 1–100, HP `^\+?[0-9]{8,15}$`, password 8), pesan error GoTrue dan constraint yang ramah |
 | Admin produk (01) | Layar CRUD barang memakai `admin-products` |
 | Checkout (02) | Alur discover ongkir → quote → commit → create-payment-v2 → buka Snap → refresh |
-| Payment & invoice (03) | Hitung mundur `payment_expires_at`, tangani `ORDER_EXPIRED` dan `awaiting_payment`, layar Invoice dari `get_my_invoice_v2` (+ PDF opsional) |
+| Payment & invoice (03) | Hitung mundur `payment_expires_at`, tangani `ORDER_EXPIRED` serta hasil refresh `pending` dan `expired`, layar Invoice dari `get_my_invoice_v2` (+ PDF opsional) |
 | Riwayat (04) | Kolom resi dan waktu, paging, timeline `order_status_events`, tombol "Pesanan Diterima", layar admin kelola pesanan (`admin-orders`) |
 
 ---

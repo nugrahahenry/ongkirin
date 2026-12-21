@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../../data/models/user_address.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
+import 'active_cart_checkout_panel.dart';
 import 'checkout_v2_controller.dart';
 
 class CheckoutV2Screen extends StatefulWidget {
@@ -21,6 +23,7 @@ class CheckoutV2Screen extends StatefulWidget {
   final CheckoutV2Controller controller;
   final PaymentController paymentController;
   final VoidCallback onOpenAccount;
+  final VoidCallback? onOpenOrders;
 
   const CheckoutV2Screen({
     super.key,
@@ -29,13 +32,15 @@ class CheckoutV2Screen extends StatefulWidget {
     required this.controller,
     required this.paymentController,
     required this.onOpenAccount,
+    this.onOpenOrders,
   });
 
   @override
   State<CheckoutV2Screen> createState() => _CheckoutV2ScreenState();
 }
 
-class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
+class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
+    with WidgetsBindingObserver {
   List<UserAddress> _addresses = const [];
   List<CheckoutStore> _stores = const [];
   UserAddress? _address;
@@ -46,6 +51,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
   String? _loadError;
   String? _idempotencyKey;
   String? _orderId;
+  bool _activeCartCheckoutBlocked = false;
 
   SupabaseRestService get service => widget.service;
   CommerceController get commerce => widget.commerceController;
@@ -55,6 +61,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     checkout.addListener(_onChanged);
     payment.addListener(_onChanged);
     _loadContext();
@@ -62,9 +69,20 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     checkout.removeListener(_onChanged);
     payment.removeListener(_onChanged);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || _orderId == null) return;
+    if (payment.orderId != _orderId ||
+        !SupabaseConfig.e7PaymentSandboxEnabled) {
+      return;
+    }
+    unawaited(payment.refreshStatus(manual: false));
   }
 
   Future<void> _loadContext() async {
@@ -158,6 +176,11 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
         await payment.createPayment(result.orderId);
       }
     } on SupabaseRestException catch (error) {
+      if (_isActiveCartCheckout(error.message)) {
+        if (mounted) {
+          setState(() => _activeCartCheckoutBlocked = true);
+        }
+      }
       _showMessage(error.message);
     } catch (_) {
       _showMessage('Checkout belum dapat dikonfirmasi. Coba lagi.');
@@ -234,6 +257,8 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
       return _gatedPanel(
         'Alamat pengiriman belum ada',
         'Tambahkan alamat dengan region RajaOngkir yang terverifikasi dari menu Akun.',
+        actionLabel: 'Buka Akun dan tambah alamat',
+        onAction: widget.onOpenAccount,
       );
     }
     return ListView(
@@ -244,11 +269,19 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
         AppSpacing.xxl,
       ),
       children: [
+        _buildCheckoutProgress(_orderId == null ? 1 : 2),
+        if (_activeCartCheckoutBlocked) ...[
+          const SizedBox(height: AppSpacing.md),
+          _buildActiveCartCheckoutPanel(),
+        ],
+        const SizedBox(height: AppSpacing.lg),
         _buildAddressPicker(),
         const SizedBox(height: AppSpacing.md),
         _buildStorePicker(),
         const SizedBox(height: AppSpacing.md),
         _buildWeightCard(),
+        const SizedBox(height: AppSpacing.md),
+        _buildItemPreview(),
         const SizedBox(height: AppSpacing.lg),
         _buildCourierSection(),
         if (checkout.canReview) ...[
@@ -260,6 +293,69 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
           _buildPaymentSection(),
         ],
       ],
+    );
+  }
+
+  bool _isActiveCartCheckout(String message) {
+    return message.toUpperCase().contains('E3_ACTIVE_CART_CHECKOUT');
+  }
+
+  Widget _buildActiveCartCheckoutPanel() {
+    return ActiveCartCheckoutPanel(
+      onOpenOrders: widget.onOpenOrders == null ? null : _openPendingOrders,
+    );
+  }
+
+  void _openPendingOrders() {
+    final callback = widget.onOpenOrders;
+    if (callback == null) return;
+    Navigator.of(context).pop();
+    callback();
+  }
+
+  Widget _buildCheckoutProgress(int step) {
+    return Semantics(
+      label: 'Tahap $step dari 2 checkout',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Tahap $step dari 2',
+            style: const TextStyle(
+              color: AppColors.slate500,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(child: _progressSegment(active: step >= 1)),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: _progressSegment(active: step >= 2)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            step == 1 ? 'Pengiriman' : 'Konfirmasi pesanan',
+            style: const TextStyle(
+              color: AppColors.navy900,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _progressSegment({required bool active}) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: active ? AppColors.teal700 : AppColors.slate200,
+        borderRadius: BorderRadius.circular(AppRadii.input),
+      ),
+      child: const SizedBox(height: 4),
     );
   }
 
@@ -332,6 +428,39 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
               ? 'Berat dihitung dari SKU aktif dan packing store setelah quote.'
               : '${quote.weightGrams} g · produk ${quote.productWeightGrams} g + packing ${quote.packingWeightGrams} g',
         ),
+      ),
+    );
+  }
+
+  Widget _buildItemPreview() {
+    return _sectionCard(
+      title: 'Isi keranjang',
+      icon: Icons.shopping_bag_outlined,
+      child: Column(
+        children: commerce.cartItems
+            .map(
+              (item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.product?.name ?? 'Produk tidak tersedia',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      '× ${item.quantity}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            )
+            .toList(growable: false),
       ),
     );
   }
@@ -411,13 +540,36 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: AppSpacing.md),
+            ...quote.items.map(
+              (item) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${item.productName} × ${item.quantity}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Text(
+                      OngkirinFormatters.idr(item.subtotal),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: AppSpacing.xl),
             _reviewRow('Subtotal', quote.subtotal),
             _reviewRow('Ongkir ${quote.courier.service}', quote.shippingCost),
             const Divider(height: AppSpacing.xl),
             _reviewRow('Total', quote.total, emphasized: true),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Berlaku sampai ${quote.expiresAt.toLocal()}',
+              'Tarif berlaku sampai ${quote.expiresAt.toLocal()}',
               style: const TextStyle(color: AppColors.slate500, fontSize: 12),
             ),
             const SizedBox(height: AppSpacing.lg),
@@ -549,7 +701,12 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
     );
   }
 
-  Widget _gatedPanel(String title, String message) {
+  Widget _gatedPanel(
+    String title,
+    String message, {
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
@@ -571,6 +728,14 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(message, style: const TextStyle(color: Color(0xFF854D0E))),
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  OutlinedButton.icon(
+                    onPressed: onAction,
+                    icon: const Icon(Icons.manage_accounts_outlined),
+                    label: Text(actionLabel),
+                  ),
+                ],
               ],
             ),
           ),

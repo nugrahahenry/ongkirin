@@ -171,12 +171,16 @@ async function handleRefresh(request: Request): Promise<Response> {
     return fail(request, 503, "PROVIDER_UNAVAILABLE", "Status Midtrans belum dapat diambil.");
   }
   const providerPayload = await providerResponse.json().catch(() => null);
-  // Midtrans answers status_code "404" ("Transaction doesn't exist.") while the
-  // buyer has not chosen a payment method in Snap. Nothing can be paid then,
-  // so an order past its payment window is expired locally.
-  if (isObject(providerPayload) && asString(providerPayload.status_code) === "404") {
+  // Midtrans answers 404 ("Transaction doesn't exist.") while the buyer has not
+  // chosen a payment method in Snap, and briefly after a session is created.
+  // Inside the payment window the order stays payable and its reservation held.
+  // Past the window it is expired locally, but only when Midtrans itself says
+  // so in the body: a bare HTTP 404 (proxy, gateway) must never cancel an order.
+  const providerConfirmedMissing =
+    isObject(providerPayload) && asString(providerPayload.status_code) === "404";
+  if (providerResponse.status === 404 || providerConfirmedMissing) {
     const expiresAt = order.payment_expires_at ? new Date(String(order.payment_expires_at)).getTime() : NaN;
-    if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
+    if (providerConfirmedMissing && Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
       const { data: expired, error: expireError } = await supabase.rpc("expire_unpaid_order_v2", {
         p_order_id: orderId,
         p_reason: "no_provider_transaction",
@@ -191,12 +195,13 @@ async function handleRefresh(request: Request): Promise<Response> {
         retryable: false,
       });
     }
-    return responseBody(request, 202, {
+    return responseBody(request, 200, {
       order_id: orderId,
-      result: "awaiting_payment",
-      provider_status: "not_found",
+      result: "pending",
+      provider_status: "pending",
       payment_expires_at: order.payment_expires_at ?? null,
       retryable: true,
+      cart_preserved: true,
     });
   }
   if (!providerResponse.ok || !isObject(providerPayload)) {

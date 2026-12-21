@@ -130,7 +130,7 @@ Check "8b second call reuses same Snap token" ($pay2.body.token -eq $pay.body.to
 $win = (Rest GET "orders?select=payment_expires_at&id=eq.$orderId").body
 Check "8c order has payment_expires_at (got $($win[0].payment_expires_at))" ([bool]$win[0].payment_expires_at)
 $early = Fn "refresh-payment-status-v2" @{ order_id = $orderId }
-Check "8d refresh before paying -> 202 awaiting_payment (status $($early.status) result $($early.body.result))" ($early.status -eq 202 -and $early.body.result -eq "awaiting_payment")
+Check "8d refresh before paying -> pending (status $($early.status) result $($early.body.result))" ($early.status -eq 200 -and $early.body.result -eq "pending")
 
 Write-Host "`nBuka URL ini di browser dan bayar dengan kartu simulator Sandbox:"
 Write-Host "  $($pay.body.redirect_url)"

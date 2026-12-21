@@ -74,12 +74,14 @@ class _AccountScreenState extends State<AccountScreen> {
                 AppSpacing.xxl,
               ),
               children: [
+                _buildAccountIntro(),
+                const SizedBox(height: AppSpacing.md),
                 _buildProfileCard(),
                 const SizedBox(height: AppSpacing.lg),
                 _buildMenu(),
                 const SizedBox(height: AppSpacing.lg),
                 OutlinedButton.icon(
-                  onPressed: widget.service.signOut,
+                  onPressed: _confirmSignOut,
                   icon: const Icon(Icons.logout_rounded),
                   label: const Text('Keluar'),
                 ),
@@ -88,6 +90,34 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildAccountIntro() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Akun Saya',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: AppSpacing.xs),
+          Text(
+            'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
+            style: TextStyle(color: AppColors.slate500, height: 1.4),
+          ),
+        ],
+      ),
     );
   }
 
@@ -294,6 +324,29 @@ class _AccountScreenState extends State<AccountScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Sesi akun akan ditutup dan data privat di layar ini akan dibersihkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await widget.service.signOut();
   }
 
   void _showInfo() {

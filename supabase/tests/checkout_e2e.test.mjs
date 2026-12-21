@@ -35,6 +35,7 @@ const tokens = new Map();
 const outbound = [];
 const midtransStatus = new Map(); // merchant order id -> status payload
 let snapCounter = 0;
+let midtransBare404 = false; // when true, status API answers like a broken gateway
 let recordedRajaOngkir = null; // when set, the fake answers with a real recorded API response
 
 const fakeRajaOngkir = async (url, init) => {
@@ -63,6 +64,7 @@ const fakeMidtrans = async (url, init) => {
   }
   const match = url.match(/^https:\/\/api\.sandbox\.midtrans\.com\/v2\/([^/]+)\/status$/);
   if (match) {
+    if (midtransBare404) return new Response('not found', { status: 404 });
     const payload = midtransStatus.get(decodeURIComponent(match[1]));
     return new Response(JSON.stringify(payload ?? { status_code: '404' }), { status: payload ? 200 : 404 });
   }
@@ -415,11 +417,22 @@ test('14. abandoned Snap (no payment method chosen): refresh waits, then expires
   assert.equal(blocked.body.message, 'E3_ACTIVE_CART_CHECKOUT', 'an abandoned cart checkout blocks the next one');
 
   const early = await call('refresh-payment-status-v2', { order_id: o.order_id });
-  assert.equal(early.status, 202, JSON.stringify(early.body));
-  assert.equal(early.body.result, 'awaiting_payment');
+  assert.equal(early.status, 200, JSON.stringify(early.body));
+  assert.equal(early.body.result, 'pending');
+  assert.equal(early.body.retryable, true);
   assert.equal((await orderRow(o.order_id)).status, 'pending');
 
   await db.query(`update public.orders set payment_expires_at = now() - interval '1 minute' where id = $1`, [o.order_id]);
+  // A bare HTTP 404 without Midtrans' own body must not cancel the order.
+  midtransBare404 = true;
+  try {
+    const gateway = await call('refresh-payment-status-v2', { order_id: o.order_id });
+    assert.equal(gateway.body.result, 'pending');
+    assert.equal((await orderRow(o.order_id)).status, 'pending');
+  } finally {
+    midtransBare404 = false;
+  }
+
   const late = await call('refresh-payment-status-v2', { order_id: o.order_id });
   assert.equal(late.status, 200, JSON.stringify(late.body));
   assert.equal(late.body.result, 'expired');

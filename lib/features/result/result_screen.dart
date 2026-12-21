@@ -4,6 +4,10 @@ import 'package:intl/intl.dart';
 import '../../core/config/supabase_config.dart';
 import '../../core/maps/route_map_preview.dart';
 import '../../core/navigation/route_launcher.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/ongkirin_components.dart';
+import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
 import '../../data/models/shipping_result_tools.dart';
 import '../calculator/calculator_controller.dart';
@@ -12,8 +16,9 @@ enum _ResultFocus { all, cheapest, fastest }
 
 class ResultScreen extends StatefulWidget {
   final CalculatorController controller;
+  final CalculationSnapshot? snapshot;
 
-  const ResultScreen({super.key, required this.controller});
+  const ResultScreen({super.key, required this.controller, this.snapshot});
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -21,9 +26,29 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   _ResultFocus _focus = _ResultFocus.all;
-  String _courierFilter = 'Semua kurir';
+  String? _courierFilterCode;
+  late final CalculationSnapshot? _snapshot;
 
   CalculatorController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _snapshot = widget.snapshot ?? controller.snapshot;
+  }
+
+  List<ShippingOption> get _sourceOptions =>
+      _snapshot?.options ?? controller.options;
+
+  String? get _originName => _snapshot?.origin.name ?? controller.origin?.name;
+  String? get _originHierarchy =>
+      _snapshot?.origin.hierarchyLabel ?? controller.origin?.hierarchyLabel;
+  String? get _destinationName =>
+      _snapshot?.destination.name ?? controller.destination?.name;
+  String? get _destinationHierarchy =>
+      _snapshot?.destination.hierarchyLabel ??
+      controller.destination?.hierarchyLabel;
+  int? get _weightGrams => _snapshot?.weightGrams ?? controller.weightInGrams;
 
   String get _focusDescription => switch (_focus) {
     _ResultFocus.all =>
@@ -33,24 +58,50 @@ class _ResultScreenState extends State<ResultScreen> {
       'Semua layanan dengan ETA valid diurutkan paling cepat. ETA yang tidak dikenali berada di bawah.',
   };
 
-  List<String> get _courierFilters {
-    final names = controller.options.map((option) => option.courierName).toSet()
-      ..removeWhere((name) => name.trim().isEmpty);
-    return ['Semua kurir', ...names.toList()..sort()];
+  List<({String code, String label})> get _courierFilters {
+    final labelsByCode = <String, String>{};
+    for (final option in _sourceOptions) {
+      final code = option.courierCode.trim().toLowerCase();
+      if (code.isEmpty) continue;
+      labelsByCode.putIfAbsent(
+        code,
+        () => option.courierName.trim().isEmpty
+            ? code.toUpperCase()
+            : option.courierName.trim(),
+      );
+    }
+    final filters = [
+      (code: 'all', label: 'Semua kurir'),
+      ...labelsByCode.entries.map(
+        (entry) => (code: entry.key, label: entry.value),
+      ),
+    ];
+    filters.sort((left, right) {
+      if (left.code == 'all') return -1;
+      if (right.code == 'all') return 1;
+      return left.label.compareTo(right.label);
+    });
+    return filters;
   }
 
-  String get _effectiveCourierFilter {
-    final filters = _courierFilters;
-    return filters.contains(_courierFilter) ? _courierFilter : 'Semua kurir';
+  String get _effectiveCourierFilterCode {
+    final filters = _courierFilters.map((item) => item.code).toSet();
+    return _courierFilterCode != null && filters.contains(_courierFilterCode)
+        ? _courierFilterCode!
+        : 'all';
+  }
+
+  String get _effectiveCourierFilterLabel {
+    final code = _effectiveCourierFilterCode;
+    return _courierFilters.firstWhere((item) => item.code == code).label;
   }
 
   List<ShippingOption> get _courierOptions {
-    final activeFilter = _effectiveCourierFilter;
-    return controller.options
+    final activeFilter = _effectiveCourierFilterCode;
+    return _sourceOptions
         .where(
           (option) =>
-              activeFilter == 'Semua kurir' ||
-              option.courierName == activeFilter,
+              activeFilter == 'all' || option.courierCode == activeFilter,
         )
         .toList();
   }
@@ -83,25 +134,35 @@ class _ResultScreenState extends State<ResultScreen> {
     );
     final visibleOptions = _visibleOptions;
     return Scaffold(
-      appBar: AppBar(title: const Text('Hasil Ongkos Kirim')),
+      appBar: OngkirinHeader(
+        title: 'Hasil Ongkos Kirim',
+        light: true,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xxl,
+          ),
           children: [
+            _buildIntro(),
             _buildSummary(),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildRouteCard(),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.lg),
             if (controller.status == CalculationStatus.empty)
               _buildEmpty(context)
             else ...[
               _buildControls(),
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.lg),
               if (visibleOptions.isEmpty)
                 _buildFilteredEmpty()
               else ...[
                 _buildResultCount(visibleOptions.length),
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpacing.sm),
                 ...visibleOptions.map(
                   (option) => Padding(
                     padding: const EdgeInsets.only(bottom: 12),
@@ -110,7 +171,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
               ],
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             OutlinedButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.edit_rounded),
@@ -122,38 +183,148 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
+  Widget _buildIntro() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.mint, Color(0xFFF8FAFC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: AppColors.teal500.withAlpha(35)),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Hasil Cek Ongkir',
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Bandingkan layanan berdasarkan tarif dan estimasi provider.',
+                  style: TextStyle(color: AppColors.slate500, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          const OngkirinParcelIllustration(compact: true),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSummary() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.route_rounded, color: Color(0xFF0F766E)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              '${controller.origin?.name ?? '-'} → '
-              '${controller.destination?.name ?? '-'}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
+          _summaryLocation(
+            icon: Icons.trip_origin_rounded,
+            label: 'Asal',
+            name: _originName,
+            hierarchy: _originHierarchy,
+            color: AppColors.teal700,
           ),
-          Text(
-            '${controller.weightInGrams ?? 0} g',
-            style: const TextStyle(color: Color(0xFF64748B)),
+          const SizedBox(height: AppSpacing.md),
+          _summaryLocation(
+            icon: Icons.location_on_rounded,
+            label: 'Tujuan',
+            name: _destinationName,
+            hierarchy: _destinationHierarchy,
+            color: AppColors.amber500,
+          ),
+          const Divider(height: AppSpacing.xl),
+          Row(
+            children: [
+              const Icon(Icons.scale_outlined, color: AppColors.teal700),
+              const SizedBox(width: AppSpacing.md),
+              const Text(
+                'Berat paket',
+                style: TextStyle(color: AppColors.slate500),
+              ),
+              const Spacer(),
+              Text(
+                '${_weightGrams ?? 0} g',
+                style: const TextStyle(
+                  color: AppColors.navy900,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
+  Widget _summaryLocation({
+    required IconData icon,
+    required String label,
+    required String? name,
+    required String? hierarchy,
+    required Color color,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: color),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(color: AppColors.slate500)),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                name ?? '-',
+                style: const TextStyle(
+                  color: AppColors.navy900,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (hierarchy != null && hierarchy != name) ...[
+                const SizedBox(height: 2),
+                Text(
+                  hierarchy,
+                  style: const TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRouteCard() {
-    final origin = controller.origin?.hierarchyLabel ?? controller.origin?.name;
-    final destination =
-        controller.destination?.hierarchyLabel ?? controller.destination?.name;
+    final origin = _originHierarchy ?? _originName;
+    final destination = _destinationHierarchy ?? _destinationName;
     final canOpenRoute = origin != null && destination != null;
     return Container(
       padding: const EdgeInsets.all(16),
@@ -287,20 +458,25 @@ class _ResultScreenState extends State<ResultScreen> {
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
-          key: ValueKey(_effectiveCourierFilter),
-          initialValue: _effectiveCourierFilter,
+          key: ValueKey(_effectiveCourierFilterCode),
+          initialValue: _effectiveCourierFilterCode,
           decoration: const InputDecoration(
             labelText: 'Filter kurir',
             prefixIcon: Icon(Icons.filter_alt_outlined),
           ),
           items: _courierFilters
               .map(
-                (courier) =>
-                    DropdownMenuItem(value: courier, child: Text(courier)),
+                (courier) => DropdownMenuItem(
+                  value: courier.code,
+                  child: Text(courier.label),
+                ),
               )
               .toList(),
           onChanged: (value) {
-            if (value != null) setState(() => _courierFilter = value);
+            if (value == null) return;
+            setState(() {
+              _courierFilterCode = value == 'all' ? null : value;
+            });
           },
         ),
       ],
@@ -470,7 +646,7 @@ class _ResultScreenState extends State<ResultScreen> {
           TextButton.icon(
             onPressed: () => setState(() {
               _focus = _ResultFocus.all;
-              _courierFilter = 'Semua kurir';
+              _courierFilterCode = null;
             }),
             icon: const Icon(Icons.restart_alt_rounded),
             label: const Text('Reset filter'),
@@ -481,10 +657,10 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildResultCount(int count) {
-    final activeFilter = _effectiveCourierFilter;
-    final courierText = activeFilter == 'Semua kurir'
+    final activeFilter = _effectiveCourierFilterCode;
+    final courierText = activeFilter == 'all'
         ? 'semua kurir'
-        : activeFilter;
+        : _effectiveCourierFilterLabel;
     return Row(
       children: [
         const Icon(

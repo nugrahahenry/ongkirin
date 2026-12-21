@@ -24,7 +24,7 @@ Aturan tetap sama: jangan tempel key, token, password, atau data user ke chat at
   - **`record_payment_method_v2`** (khusus service_role). Menyimpan `payment_type` dan `payment_bank` (kolom baru) dari notifikasi bayar yang sudah terverifikasi. Hanya event paid pertama yang tercatat; event berikutnya tidak menimpanya.
   - **`get_my_invoice_v2(p_order_id)`** (authenticated). Mengembalikan dokumen invoice lengkap, hanya untuk pemilik order.
 - `create-payment-v2`: Snap dibuat dengan `expiry` yang sama dengan `payment_expires_at`, jadi Midtrans menolak pembayaran setelah batas lewat. Kalau batas sudah lewat, function menjawab `409 ORDER_EXPIRED`.
-- `refresh-payment-status-v2`: status `404` dari Midtrans dijawab `202 awaiting_payment`, atau `200 expired` kalau batas sudah lewat (stok dilepas). Function ini juga mencatat metode bayar.
+- `refresh-payment-status-v2`: status `404` dari Midtrans dijawab `200 pending` (sama dengan versi di branch `frontend/henry`), atau `200 expired` kalau batas sudah lewat (stok dilepas). Function ini juga mencatat metode bayar.
 - `midtrans-webhook-v2`: mencatat metode bayar (`payment_type`, bank VA, bank kartu, issuer QRIS, atau gerai) setelah settlement/capture.
 
 Kenapa sweeper aman: Snap dikunci dengan expiry yang sama, jadi pembayaran setelah batas ditolak Midtrans. Grace 1 jam menampung notifikasi yang terlambat. Kalau settlement tetap datang setelah order dibatalkan, rekonsiliasi yang sudah ada menandainya `E3_PAID_AFTER_TERMINAL_ORDER` (review manual), bukan hilang diam-diam.
@@ -35,7 +35,7 @@ Kenapa sweeper aman: Snap dikunci dengan expiry yang sama, jadi pembayaran setel
 | # | Skenario | Hasil |
 |---|---|---|
 | 13 | Order baru mendapat batas 24 jam, dan Snap dikirim dengan `expiry` (menit, format `+0700`) | pass |
-| 14 | Snap ditinggal tanpa memilih metode → refresh `202 awaiting_payment` → setelah lewat batas `expired`, stok dilepas, invoice `cancelled`, Snap baru ditolak, checkout keranjang bisa lagi | pass |
+| 14 | Snap ditinggal tanpa memilih metode → refresh `200 pending` → setelah lewat batas `expired`, stok dilepas, invoice `cancelled`, Snap baru ditolak, checkout keranjang bisa lagi | pass |
 | 15 | Sweeper hanya membatalkan order yang lewat batas + grace; client tidak bisa memanggil sweeper | pass |
 | 16 | Settlement BCA VA mencatat `bank_transfer`/`bca`; notifikasi berikutnya tidak menimpanya | pass |
 | 17 | Invoice lengkap untuk pemilik (item, subtotal + ongkir = total, metode bayar). User lain mendapat `INVOICE_NOT_FOUND`, anon ditolak, invoice order batal berstatus `cancelled` | pass |
@@ -117,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File supabase\verification\checkout_e2e_smok
 ```
 Alurnya sama seperti runbook 02 (kartu Sandbox 4811 1111 1111 1114, exp 12/30, CVV 123, OTP 112233). Ada 4 cek baru:
 - `8c order has payment_expires_at`
-- `8d refresh before paying -> 202 awaiting_payment`. Jalankan cek ini **sebelum** membuka URL Snap. Kalau URL sudah dibuka dan metode bayar dipilih, hasilnya bisa 200 `pending` dan cek ini FAIL tanpa ada masalah.
+- `8d refresh before paying -> pending`. Dijalankan otomatis sebelum skrip menampilkan URL Snap.
 - `10e get_my_invoice_v2 -> paid invoice document`
 - `10f payment method recorded` → harus `credit_card` untuk kartu simulator.
 
@@ -196,7 +196,7 @@ Response 200:
 | 200 | `applied` / `already_paid` / `duplicate` | Cek ulang order; kalau `payment_status = paid`, tampilkan lunas |
 | 200 | `ignored` + `provider_status: pending` | Menunggu pembayaran (misalnya VA sudah dibuat) |
 | 200 | `ignored` + `provider_status: deny/cancel/failure` | Pembayaran gagal, boleh coba bayar lagi di Snap yang sama |
-| 202 | `awaiting_payment` | Pembeli belum memilih metode bayar di Snap |
+| 200 | `pending` | Pembeli belum memilih metode bayar di Snap; masih boleh membayar |
 | 200 | `expired` | Batas waktu habis; order dibatalkan, stok kembali |
 | 200 | `not_payable` | Order sudah tidak bisa dibayar (sudah dibatalkan) |
 | 409 | `review_required` | Butuh pengecekan manual; tampilkan "Pembayaran sedang diverifikasi" |

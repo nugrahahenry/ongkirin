@@ -84,7 +84,7 @@ order v2. Function belum dideploy.
 - Order v2 mendapat `payment_expires_at = now() + 24 jam` (trigger). `create-payment-v2`
   mengirim Snap `expiry` yang sama dan menjawab `409 ORDER_EXPIRED` setelah batas lewat.
 - `refresh-payment-status-v2`: Midtrans `status_code "404"` (belum memilih metode)
-  → `202 awaiting_payment`; jika batas lewat → `expire_unpaid_order_v2` → `200 expired`.
+  → `200 pending`; jika batas lewat → `expire_unpaid_order_v2` → `200 expired`.
 - Webhook dan refresh memanggil `record_payment_method_v2` setelah settlement/capture.
 - Sweeper `expire_stale_orders_v2(grace, limit)` untuk pg_cron (runbook 03).
 - Invoice untuk client: RPC `get_my_invoice_v2(p_order_id)` (authenticated, pemilik saja).
