@@ -140,6 +140,11 @@ duplicate notification, and idempotent checkout replay.
 
 ## Local verification
 
+Latest local backend contract results on this handoff are 4/4 payment lifecycle
+tests, 3/3 payment reconciliation tests, 3/3 Edge Function contract tests, and
+`node --check proxy/server.mjs` passed. These are source and contract checks,
+not remote integration proof.
+
 ```powershell
 dart analyze lib test
 flutter test --no-pub
