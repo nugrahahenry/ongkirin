@@ -25,3 +25,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/hero/
+    - assets/category_icons/

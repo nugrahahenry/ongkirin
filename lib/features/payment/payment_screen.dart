@@ -44,6 +44,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: ListView(
               padding: const EdgeInsets.all(AppSpacing.lg),
               children: [
+                _buildPaymentIntro(),
+                const SizedBox(height: AppSpacing.md),
                 _buildSummary(),
                 const SizedBox(height: AppSpacing.lg),
                 _buildState(),
@@ -55,25 +57,68 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  Widget _buildPaymentIntro() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.lock_outline_rounded, color: AppColors.teal700, size: 28),
+          SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Midtrans Sandbox',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Metode pembayaran dipilih di halaman penyedia setelah sesi order terverifikasi.',
+                  style: TextStyle(color: AppColors.slate500, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSummary() {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
-              child: Text(
-                'Total pesanan',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+            const Text(
+              'Rincian pembayaran',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
-            Text(
-              OngkirinFormatters.idr(widget.total),
-              style: const TextStyle(
-                color: AppColors.teal700,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Total pesanan',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Text(
+                  OngkirinFormatters.idr(widget.total),
+                  style: const TextStyle(
+                    color: AppColors.teal700,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

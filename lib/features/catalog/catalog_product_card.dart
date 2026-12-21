@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/product.dart';
 
 class CatalogProductCard extends StatelessWidget {
@@ -187,17 +188,6 @@ class CatalogProductCard extends StatelessWidget {
   }
 
   Widget _imagePlaceholder() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.mint,
-        borderRadius: BorderRadius.circular(AppRadii.input),
-      ),
-      alignment: Alignment.center,
-      child: const Icon(
-        Icons.inventory_2_outlined,
-        color: AppColors.teal700,
-        size: 34,
-      ),
-    );
+    return ProductArtworkPlaceholder(productName: product.name, iconSize: 34);
   }
 }

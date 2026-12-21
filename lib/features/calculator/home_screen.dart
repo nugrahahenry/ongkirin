@@ -92,7 +92,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (controller.status == CalculationStatus.success ||
         controller.status == CalculationStatus.empty) {
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => ResultScreen(controller: controller)),
+        MaterialPageRoute(
+          builder: (_) => ResultScreen(
+            controller: controller,
+            snapshot: controller.snapshot,
+          ),
+        ),
       );
     }
   }
@@ -288,6 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildWeightCard() {
+    final validDraft = controller.weightInGrams != null;
     return _FormCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,7 +302,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.scale_rounded,
             title: 'Berat paket',
             trailing: TextButton.icon(
-              onPressed: () => controller.setWeight('1'),
+              onPressed: () => controller.setWeightPreset(1000),
               icon: const Icon(Icons.refresh_rounded, size: 17),
               label: const Text('Reset berat'),
             ),
@@ -325,54 +331,110 @@ class _HomeScreenState extends State<HomeScreen> {
                   ButtonSegment(value: 'kg', label: Text('kg')),
                 ],
                 selected: {controller.weightUnit},
-                onSelectionChanged: (selection) {
-                  controller.setWeightUnit(selection.first);
-                },
+                onSelectionChanged: validDraft
+                    ? (selection) => controller.setWeightUnit(selection.first)
+                    : null,
                 showSelectedIcon: false,
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          _buildWeightPresets(),
+          _buildWeightPresets(enabled: validDraft),
         ],
       ),
     );
   }
 
   Widget _buildCourierCard() {
+    final selected = controller.selectedCourier;
     return _FormCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SectionLabel(
-            icon: Icons.local_shipping_rounded,
-            title: 'Pilih kurir',
+      child: Semantics(
+        button: true,
+        label: 'Kurir ${selected.label}. Ubah pilihan kurir.',
+        child: InkWell(
+          onTap: _openCourierSelection,
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.mint,
+                    borderRadius: BorderRadius.circular(AppRadii.input),
+                  ),
+                  child: const SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(
+                      Icons.local_shipping_outlined,
+                      color: AppColors.teal700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Pilih kurir',
+                        style: TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        selected.label,
+                        style: const TextStyle(
+                          color: AppColors.navy900,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        selected.code == AppConfig.allCouriers
+                            ? 'Bandingkan layanan kurir yang dikonfigurasi.'
+                            : 'Tarif dihitung untuk layanan kurir ini.',
+                        style: const TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.slate500,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: AppConfig.courierOptions.map((courier) {
-              final available = controller.isCourierAvailable(courier);
-              return ChoiceChip(
-                label: Text(courier.label),
-                selected: controller.selectedCourier.code == courier.code,
-                onSelected: available
-                    ? (_) => controller.setCourier(courier)
-                    : null,
-              );
-            }).toList(),
-          ),
-          if (controller.hasAvailabilitySnapshot) ...[
-            const SizedBox(height: AppSpacing.sm),
-            _buildCourierAvailabilityHint(),
-          ],
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildWeightPresets() {
+  Future<void> _openCourierSelection() async {
+    final selected = await showModalBottomSheet<CourierChoice>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CourierSelectionSheet(
+        choices: AppConfig.courierOptions,
+        selectedCode: controller.selectedCourier.code,
+        isAvailable: controller.isCourierAvailable,
+      ),
+    );
+    if (selected == null || !mounted) return;
+    controller.setCourier(selected);
+  }
+
+  Widget _buildWeightPresets({required bool enabled}) {
     const presets = <({String label, int grams})>[
       (label: '250 g', grams: 250),
       (label: '500 g', grams: 500),
@@ -385,38 +447,14 @@ class _HomeScreenState extends State<HomeScreen> {
       children: presets
           .map(
             (preset) => OutlinedButton.icon(
-              onPressed: () => controller.addWeight(preset.grams),
+              onPressed: enabled
+                  ? () => controller.addWeight(preset.grams)
+                  : null,
               icon: const Icon(Icons.add_rounded, size: 17),
               label: Text(preset.label),
             ),
           )
           .toList(),
-    );
-  }
-
-  Widget _buildCourierAvailabilityHint() {
-    final availableCount = AppConfig.courierOptions
-        .where(
-          (courier) =>
-              courier.code == AppConfig.allCouriers ||
-              controller.isCourierAvailable(courier),
-        )
-        .length;
-    return Row(
-      children: [
-        const Icon(
-          Icons.info_outline_rounded,
-          size: 15,
-          color: AppColors.slate500,
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            '$availableCount pilihan kurir tersedia untuk rute dan berat ini.',
-            style: const TextStyle(color: AppColors.slate500, fontSize: 11),
-          ),
-        ),
-      ],
     );
   }
 
@@ -491,13 +529,35 @@ class _HomeScreenState extends State<HomeScreen> {
             prefixIcon: Icon(icon, color: accent ?? AppColors.teal700),
             suffixIcon: const Icon(Icons.keyboard_arrow_down_rounded),
           ),
-          child: Text(
-            value?.name ?? 'Pilih kota / kecamatan',
-            style: TextStyle(
-              color: value == null ? AppColors.slate500 : AppColors.navy900,
-              fontWeight: value == null ? FontWeight.w400 : FontWeight.w600,
-            ),
-          ),
+          child: value == null
+              ? const Text(
+                  'Pilih kota / kecamatan',
+                  style: TextStyle(color: AppColors.slate500),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value.name,
+                      style: const TextStyle(
+                        color: AppColors.navy900,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (value.hierarchyLabel != value.name) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        value.hierarchyLabel,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
         ),
       ),
     );
@@ -612,6 +672,135 @@ class _SectionLabel extends StatelessWidget {
         ),
         ?trailing,
       ],
+    );
+  }
+}
+
+class _CourierSelectionSheet extends StatelessWidget {
+  final List<CourierChoice> choices;
+  final String selectedCode;
+  final bool Function(CourierChoice) isAvailable;
+
+  const _CourierSelectionSheet({
+    required this.choices,
+    required this.selectedCode,
+    required this.isAvailable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.slate50,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(AppRadii.sheet),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.slate200,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            const Row(
+              children: [
+                Icon(Icons.local_shipping_outlined, color: AppColors.teal700),
+                SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'Pilih kurir',
+                    style: TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'Pilih satu kurir atau Semua kurir yang didukung provider.',
+              style: TextStyle(color: AppColors.slate500),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: choices.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.sm),
+                itemBuilder: (context, index) {
+                  final choice = choices[index];
+                  final available = isAvailable(choice);
+                  final selected = choice.code == selectedCode;
+                  return Semantics(
+                    selected: selected,
+                    button: true,
+                    label: choice.label,
+                    child: ListTile(
+                      minTileHeight: AppSizes.minTouch,
+                      enabled: available,
+                      onTap: available
+                          ? () => Navigator.of(context).pop(choice)
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.input),
+                        side: BorderSide(
+                          color: selected
+                              ? AppColors.teal700
+                              : AppColors.slate200,
+                          width: selected ? 1.5 : 1,
+                        ),
+                      ),
+                      tileColor: selected ? AppColors.mint : Colors.white,
+                      leading: const Icon(
+                        Icons.local_shipping_outlined,
+                        color: AppColors.teal700,
+                      ),
+                      title: Text(choice.label),
+                      subtitle: available
+                          ? null
+                          : const Text('Belum tersedia untuk rute ini.'),
+                      trailing: Icon(
+                        selected
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        color: available
+                            ? AppColors.teal700
+                            : AppColors.slate500,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Tarif tetap berasal dari respons RajaOngkir. Logo kurir belum ditampilkan karena aset resmi runtime belum tersedia.',
+              style: const TextStyle(
+                color: AppColors.slate500,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -294,7 +294,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   bool _showPaymentAction(OrderDetail detail) {
     return SupabaseConfig.e7PaymentSandboxEnabled &&
-        detail.statusKind == OrderStatusKind.pending;
+        (detail.statusKind == OrderStatusKind.pending ||
+            detail.statusKind == OrderStatusKind.attemptFailed);
   }
 
   Widget _buildPaymentAction(OrderDetail detail) {

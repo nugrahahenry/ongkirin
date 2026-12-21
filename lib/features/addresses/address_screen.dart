@@ -165,6 +165,18 @@ class _AddressScreenState extends State<AddressScreen> {
                   .join(', '),
               style: const TextStyle(color: AppColors.slate500, height: 1.4),
             ),
+            if (address.rajaOngkirLocationId == null ||
+                address.rajaOngkirLocationId! <= 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Wilayah perlu diperbarui sebelum alamat dapat dipakai checkout.',
+                style: TextStyle(
+                  color: AppColors.warning,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
@@ -309,9 +321,20 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
             AppSpacing.xxl,
           ),
           children: [
+            const Text(
+              'Informasi penerima',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             _field(_label, 'Label alamat'),
             _field(_recipient, 'Nama penerima'),
             _field(_phone, 'Nomor telepon', keyboardType: TextInputType.phone),
+            const SizedBox(height: AppSpacing.xs),
+            const Text(
+              'Wilayah dan detail alamat',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpacing.sm),
             _field(_address, 'Alamat jalan', maxLines: 3),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(

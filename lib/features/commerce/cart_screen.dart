@@ -5,6 +5,7 @@ import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/cart_item.dart';
 import 'commerce_controller.dart';
 
@@ -316,19 +317,17 @@ class _CartScreenState extends State<CartScreen> {
             ? Image.network(
                 uri.toString(),
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _cartArtworkPlaceholder(),
+                errorBuilder: (_, _, _) => _cartArtworkPlaceholder(item),
               )
-            : _cartArtworkPlaceholder(),
+            : _cartArtworkPlaceholder(item),
       ),
     );
   }
 
-  Widget _cartArtworkPlaceholder() {
-    return ColoredBox(
-      color: AppColors.mint,
-      child: const Center(
-        child: Icon(Icons.inventory_2_outlined, color: AppColors.teal700),
-      ),
+  Widget _cartArtworkPlaceholder(CartItem item) {
+    return ProductArtworkPlaceholder(
+      productName: item.product?.name ?? 'Produk',
+      iconSize: 28,
     );
   }
 
