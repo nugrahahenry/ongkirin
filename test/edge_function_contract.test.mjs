@@ -32,3 +32,10 @@ test('payment refresh exposes retryable provider observations', () => {
   assert.match(source, /\["pending", "deny", "cancel", "failure"\]\.includes\(observedStatus\)/);
   assert.match(source, /provider_status: observedStatus/);
 });
+
+test('quote provider calls have a bounded timeout and retryable failure response', () => {
+  const source = functionSources.get('create-checkout-quote-v2');
+  assert.match(source, /AbortController/);
+  assert.match(source, /PROVIDER_TIMEOUT_MS = 15_000/);
+  assert.match(source, /RAJAONGKIR_UNAVAILABLE/);
+});

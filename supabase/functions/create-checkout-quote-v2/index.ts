@@ -15,6 +15,7 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_LINES = 50;
 const MAX_QUANTITY = 100000;
 const QUOTE_TTL_MS = 5 * 60 * 1000;
+const PROVIDER_TIMEOUT_MS = 15_000;
 
 function responseBody(request: Request, status: number, body: JsonObject) {
   const configuredOrigin = Deno.env.get("ONGKIRIN_APP_ORIGIN")?.trim() ?? "";
@@ -166,6 +167,20 @@ async function sha256(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
+}
+
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function createQuote(request: Request): Promise<Response> {
@@ -343,17 +358,26 @@ async function createQuote(request: Request): Promise<Response> {
   if (!Number.isSafeInteger(shippingWeight) || shippingWeight <= 0) {
     return fail(request, 422, "INVALID_WEIGHT", "Berat pengiriman tidak valid.");
   }
-  const rajaResponse = await fetch("https://rajaongkir.komerce.id/api/v1/calculate/domestic-cost", {
-    method: "POST",
-    headers: { key: rajaOngkirKey, "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      origin: `${store.rajaongkir_location_id}`,
-      destination: `${address.rajaongkir_location_id}`,
-      weight: `${shippingWeight}`,
-      courier: courierCode,
-      price: "lowest",
-    }),
-  });
+  let rajaResponse: Response;
+  try {
+    rajaResponse = await fetchWithTimeout(
+      "https://rajaongkir.komerce.id/api/v1/calculate/domestic-cost",
+      {
+        method: "POST",
+        headers: { key: rajaOngkirKey, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          origin: `${store.rajaongkir_location_id}`,
+          destination: `${address.rajaongkir_location_id}`,
+          weight: `${shippingWeight}`,
+          courier: courierCode,
+          price: "lowest",
+        }),
+      },
+      PROVIDER_TIMEOUT_MS,
+    );
+  } catch (_) {
+    return fail(request, 503, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
+  }
   const rajaPayload = await rajaResponse.json().catch(() => null);
   if (!rajaResponse.ok) {
     return fail(request, 502, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
