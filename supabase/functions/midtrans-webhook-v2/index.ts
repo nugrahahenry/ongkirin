@@ -122,6 +122,21 @@ async function handleWebhook(request: Request): Promise<Response> {
     return reply(503, { code: "RECONCILIATION_UNAVAILABLE", retryable: true });
   }
 
+  if (reconciliation.result === "applied" && (observedStatus === "settlement" || observedStatus === "capture")) {
+    // Display-only data for the invoice; a failure here must not fail the ack.
+    const va = Array.isArray(body.va_numbers) ? body.va_numbers[0] : null;
+    const bank = isObject(va) && asString(va.bank)
+      ? asString(va.bank)
+      : asString(body.permata_va_number) ? "permata"
+      : asString(body.bank) || asString(body.issuer) || asString(body.store);
+    const { error: methodError } = await supabase.rpc("record_payment_method_v2", {
+      p_order_id: order.id,
+      p_payment_type: asString(body.payment_type),
+      p_bank: bank,
+    });
+    if (methodError) console.error("midtrans-webhook-v2 payment method not recorded");
+  }
+
   // The event is durably recorded even for review_required or duplicate. Ack
   // those responses so Midtrans does not create an unbounded retry storm.
   return reply(200, {

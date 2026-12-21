@@ -41,6 +41,14 @@ function isAllowedMidtransUrl(value: string): boolean {
   return /^https:\/\/app\.sandbox\.midtrans\.com(\/|$)/i.test(value);
 }
 
+// Midtrans wants "YYYY-MM-DD HH:MM:SS +0700" for expiry.start_time.
+function formatMidtransTime(date: Date): string {
+  const wib = new Date(date.getTime() + 7 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${wib.getUTCFullYear()}-${pad(wib.getUTCMonth() + 1)}-${pad(wib.getUTCDate())} ` +
+    `${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}:${pad(wib.getUTCSeconds())} +0700`;
+}
+
 function parseProviderExpiry(value: unknown): string | null {
   const text = asString(value);
   if (!text) return null;
@@ -157,7 +165,7 @@ async function handleCreatePayment(request: Request): Promise<Response> {
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id,invoice_number,total,shipping_cost,recipient_name,recipient_phone,shipping_address,checkout_version,status,payment_status")
+    .select("id,invoice_number,total,shipping_cost,recipient_name,recipient_phone,shipping_address,checkout_version,status,payment_status,payment_expires_at")
     .eq("id", orderId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -169,6 +177,23 @@ async function handleCreatePayment(request: Request): Promise<Response> {
       p_provider_status: "order_not_payable",
     });
     return fail(request, 409, "ORDER_NOT_PAYABLE", "Order tidak berada dalam status pembayaran.", false);
+  }
+
+  // The payment window is owned by the order (payment_expires_at). Snap gets
+  // the same deadline so Midtrans refuses payment once the order can expire.
+  const now = new Date();
+  const expiresAt = order.payment_expires_at ? new Date(String(order.payment_expires_at)) : null;
+  const remainingMinutes = expiresAt && !Number.isNaN(expiresAt.getTime())
+    ? Math.floor((expiresAt.getTime() - now.getTime()) / 60000)
+    : 24 * 60;
+  if (remainingMinutes < 1) {
+    await supabase.rpc("mark_payment_session_unknown", {
+      p_user_id: userId,
+      p_order_id: orderId,
+      p_generation: generation,
+      p_provider_status: "order_payment_window_closed",
+    });
+    return fail(request, 409, "ORDER_EXPIRED", "Batas waktu pembayaran order sudah lewat.", false);
   }
 
   const { data: orderItems, error: itemError } = await supabase
@@ -240,6 +265,7 @@ async function handleCreatePayment(request: Request): Promise<Response> {
       body: JSON.stringify({
         transaction_details: { order_id: merchantOrderId, gross_amount: grossAmount },
         item_details: itemDetails,
+        expiry: { start_time: formatMidtransTime(now), unit: "minutes", duration: remainingMinutes },
         ...(callbacks ? { callbacks } : {}),
         customer_details: {
           first_name: asString(order.recipient_name),

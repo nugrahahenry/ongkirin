@@ -1,0 +1,11 @@
+{
+  "name": "ongkirin-backend-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings --import ./edge/register.mjs --test"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.16"
+  }
+}

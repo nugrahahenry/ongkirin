@@ -79,6 +79,16 @@ duplicate atau `review_required` di-acknowledge setelah tercatat supaya provider
 tidak membuat retry tanpa batas. Legacy `midtrans-webhook` tidak digunakan untuk
 order v2. Function belum dideploy.
 
+### Batas waktu bayar & invoice (migration 025)
+
+- Order v2 mendapat `payment_expires_at = now() + 24 jam` (trigger). `create-payment-v2`
+  mengirim Snap `expiry` yang sama dan menjawab `409 ORDER_EXPIRED` setelah batas lewat.
+- `refresh-payment-status-v2`: Midtrans `status_code "404"` (belum memilih metode)
+  → `202 awaiting_payment`; jika batas lewat → `expire_unpaid_order_v2` → `200 expired`.
+- Webhook dan refresh memanggil `record_payment_method_v2` setelah settlement/capture.
+- Sweeper `expire_stale_orders_v2(grace, limit)` untuk pg_cron (runbook 03).
+- Invoice untuk client: RPC `get_my_invoice_v2(p_order_id)` (authenticated, pemilik saja).
+
 ## `midtrans-webhook`
 
 Pasang URL berikut pada pengaturan notification Midtrans:
@@ -134,3 +144,28 @@ session dan tidak memakai flag tersebut.
 
 The complete approval sequence is recorded in
 `supabase/verification/e10_remote_checkout_approval.md`.
+
+## `admin-products`
+
+CRUD barang untuk admin (GET list/detail, POST, PATCH, DELETE arsip atau
+`?hard=true`). Function memverifikasi bearer session, lalu memanggil RPC
+service-only `admin_*_product` dari migration `20261222002300`. Setiap RPC
+mengecek ulang bahwa actor adalah admin dengan email terkonfirmasi. Logika
+handler ada di `handler.mjs` supaya bisa dites di Node (`supabase/tests`).
+Deploy tanpa `--no-verify-jwt`. Langkah lengkap ada di
+`HENRY-RUNBOOK-01-CRUD-BARANG.md`.
+
+## `admin-orders`
+
+Pengiriman pesanan oleh admin (migration 026). Deploy dengan JWT aktif (tanpa
+`--no-verify-jwt`). Function memverifikasi bearer token, lalu memanggil RPC
+service-only yang mengecek `admin_assert_actor`.
+
+- `GET /admin-orders?status=processing|shipped|completed|cancelled|pending|all&limit=&offset=`
+  → `admin_list_orders` (termasuk data penerima untuk pengiriman).
+- `POST /admin-orders/:id/ship` body `{"tracking_number": "..."}` → `admin_mark_order_shipped`
+  (`processing` + `paid` → `shipped`; resi sama = replay aman).
+
+Sisi pembeli langsung lewat PostgREST: RPC `confirm_order_received(p_order_id)`
+dan tabel `order_status_events` (timeline, RLS pemilik). Sweeper
+`complete_stale_shipments_v2` menyelesaikan otomatis pengiriman > 7 hari.

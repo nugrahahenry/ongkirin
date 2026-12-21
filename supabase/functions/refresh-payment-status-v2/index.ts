@@ -3,6 +3,22 @@ import { isTerminalNonpayable } from "../_shared/payment_status.mjs";
 
 type JsonObject = Record<string, unknown>;
 
+function isPaidStatus(status: string): boolean {
+  return status === "settlement" || status === "capture";
+}
+
+function paymentBank(payload: Record<string, unknown>): string {
+  const va = Array.isArray(payload.va_numbers) ? payload.va_numbers[0] : null;
+  if (va && typeof va === "object" && typeof (va as Record<string, unknown>).bank === "string") {
+    return String((va as Record<string, unknown>).bank);
+  }
+  if (typeof payload.permata_va_number === "string") return "permata";
+  for (const key of ["bank", "issuer", "store"]) {
+    if (typeof payload[key] === "string") return String(payload[key]);
+  }
+  return "";
+}
+
 function responseBody(request: Request, status: number, body: JsonObject) {
   const configuredOrigin = Deno.env.get("ONGKIRIN_APP_ORIGIN")?.trim() ?? "";
   const requestOrigin = request.headers.get("origin") ?? "";
@@ -120,7 +136,7 @@ async function handleRefresh(request: Request): Promise<Response> {
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id,invoice_number,total,checkout_version,status,payment_status")
+    .select("id,invoice_number,total,checkout_version,status,payment_status,payment_expires_at")
     .eq("id", orderId)
     .eq("user_id", userData.user.id)
     .maybeSingle();
@@ -155,6 +171,34 @@ async function handleRefresh(request: Request): Promise<Response> {
     return fail(request, 503, "PROVIDER_UNAVAILABLE", "Status Midtrans belum dapat diambil.");
   }
   const providerPayload = await providerResponse.json().catch(() => null);
+  // Midtrans answers status_code "404" ("Transaction doesn't exist.") while the
+  // buyer has not chosen a payment method in Snap. Nothing can be paid then,
+  // so an order past its payment window is expired locally.
+  if (isObject(providerPayload) && asString(providerPayload.status_code) === "404") {
+    const expiresAt = order.payment_expires_at ? new Date(String(order.payment_expires_at)).getTime() : NaN;
+    if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) {
+      const { data: expired, error: expireError } = await supabase.rpc("expire_unpaid_order_v2", {
+        p_order_id: orderId,
+        p_reason: "no_provider_transaction",
+      });
+      if (expireError || !isObject(expired)) {
+        return fail(request, 503, "RECONCILIATION_UNAVAILABLE", "Status pembayaran belum dapat direkonsiliasi.");
+      }
+      return responseBody(request, 200, {
+        order_id: orderId,
+        result: asString(expired.result) || "expired",
+        provider_status: "not_found",
+        retryable: false,
+      });
+    }
+    return responseBody(request, 202, {
+      order_id: orderId,
+      result: "awaiting_payment",
+      provider_status: "not_found",
+      payment_expires_at: order.payment_expires_at ?? null,
+      retryable: true,
+    });
+  }
   if (!providerResponse.ok || !isObject(providerPayload)) {
     return fail(request, 502, "PROVIDER_RESPONSE_INVALID", "Status Midtrans belum dapat diverifikasi.");
   }
@@ -192,6 +236,13 @@ async function handleRefresh(request: Request): Promise<Response> {
   }
 
   const result = asString(reconciliation.result);
+  if (result === "applied" && isPaidStatus(observedStatus)) {
+    await supabase.rpc("record_payment_method_v2", {
+      p_order_id: orderId,
+      p_payment_type: asString(providerPayload.payment_type),
+      p_bank: paymentBank(providerPayload),
+    });
+  }
   if (result === "review_required") {
     return responseBody(request, 409, {
       order_id: orderId,
