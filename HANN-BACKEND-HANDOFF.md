@@ -13,7 +13,8 @@ release.
 
 - Repository: `nugrahahenry/ongkirin`
 - Project reference: `ayqkjvvlsyblpekmencd`
-- Current HEAD: `4076396`
+- Current HEAD: `487f82b`
+- Backend code baseline: `4076396`
 - Previous checkout fix: `3f3a568`
 - Previous Supabase secret wiring fix: `12e69c5`
 - Web target: `http://localhost:51987`
