@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/theme/app_theme.dart';
+import '../data/services/supabase_rest_service.dart';
 import '../features/api_setup/api_setup_screen.dart';
 import '../features/payment/payment_success_screen.dart';
 import 'app_dependencies.dart';
@@ -88,6 +89,13 @@ class _OngkirinAppState extends State<OngkirinApp> {
                 ? 'Pembayaran berhasil dikonfirmasi oleh Midtrans Sandbox.'
                 : 'Callback pembayaran diterima. Status masih ${result.providerStatus ?? transactionStatus}.',
           ),
+        ),
+      );
+    } on SupabaseRestException catch (error) {
+      if (!mounted) return;
+      _scaffoldMessengerKey.currentState?.showSnackBar(
+        SnackBar(
+          content: Text('Pembayaran ditinjau backend: ${error.message}'),
         ),
       );
     } on Object {

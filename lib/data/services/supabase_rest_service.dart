@@ -1238,7 +1238,7 @@ class SupabaseRestService {
     final payload = _decodeJson(response);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final message = payload is Map<String, dynamic>
-          ? payload['msg'] ?? payload['message']
+          ? payload['msg'] ?? payload['message'] ?? payload['reason']
           : null;
       throw SupabaseRestException(
         '${message ?? 'Permintaan Supabase gagal.'}',
