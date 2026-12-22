@@ -1,11 +1,11 @@
 {
-    "name": "ongkirin",
-    "short_name": "ongkirin",
+    "name": "Ongkirin",
+    "short_name": "Ongkirin",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Ongkirin shipping calculator.",
+    "background_color": "#F8FAFC",
+    "theme_color": "#0F766E",
+    "description": "Ongkirin — Shipping & Seller Companion.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

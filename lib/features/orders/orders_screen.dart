@@ -21,6 +21,7 @@ class OrdersScreen extends StatefulWidget {
   final PaymentController paymentController;
   final CommerceController commerceController;
   final VoidCallback onOpenAccount;
+  final OrderStatusGroup? initialFilter;
 
   const OrdersScreen({
     super.key,
@@ -29,6 +30,7 @@ class OrdersScreen extends StatefulWidget {
     required this.paymentController,
     required this.commerceController,
     required this.onOpenAccount,
+    this.initialFilter,
   });
 
   @override
@@ -42,6 +44,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void initState() {
     super.initState();
+    _filter = widget.initialFilter;
     _sessionSubscription = widget.service.sessionChanges.listen((_) {
       if (!mounted) return;
       widget.controller.clearForAccountChange();
@@ -68,8 +71,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
       animation: widget.controller,
       builder: (context, _) {
         return Scaffold(
-          appBar: const OngkirinHeader(title: 'Pesanan', light: true),
-          body: SafeArea(child: _buildBody()),
+          appBar: const OngkirinHeader(
+            title: 'Riwayat Pesanan',
+            titleWidget: OngkirinBrandMark(compact: true),
+            light: true,
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: _buildBody(),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -80,6 +94,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          _buildOrdersIntro(),
+          const SizedBox(height: AppSpacing.md),
           AuthRequiredPanel(
             title: 'Masuk untuk melihat pesanan',
             message:
@@ -92,8 +108,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (!SupabaseConfig.e7OrdersEnabled) {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: const [
-          FeatureUnavailablePanel(
+        children: [
+          _buildOrdersIntro(),
+          const SizedBox(height: AppSpacing.md),
+          const FeatureUnavailablePanel(
             title: 'Riwayat pesanan belum diaktifkan',
             message:
                 'Fitur ini menunggu verifikasi owner-scoped history dan status pembayaran E7.',
@@ -135,6 +153,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
           AppSpacing.xxl,
         ),
         children: [
+          _buildOrdersIntro(),
+          const SizedBox(height: AppSpacing.md),
           _buildFilters(),
           const SizedBox(height: AppSpacing.md),
           if (filtered.isEmpty)
@@ -145,6 +165,42 @@ class _OrdersScreenState extends State<OrdersScreen> {
             )
           else
             ...filtered.map(_buildOrderCard),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrdersIntro() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        image: const DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: .22,
+        ),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Riwayat Pesanan',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: AppSpacing.xs),
+          Text(
+            'Lihat status dan ringkasan pesanan dari akun yang sedang aktif.',
+            style: TextStyle(color: AppColors.slate500, height: 1.35),
+          ),
         ],
       ),
     );
@@ -177,6 +233,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Widget _buildOrderCard(OrderSummary order) {
     final label = orderStatusLabel(order.statusKind);
+    final createdAt = order.createdAt?.toLocal();
+    final createdLabel = createdAt == null
+        ? 'Tanggal belum tersedia'
+        : 'Dibuat ${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
+    final courier = [
+      order.courierName,
+      order.courierService,
+    ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: InkWell(
@@ -199,10 +263,39 @@ class _OrdersScreenState extends State<OrdersScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.mint,
+                      borderRadius: BorderRadius.circular(AppRadii.input),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.inventory_2_outlined,
+                      color: AppColors.teal700,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: Text(
-                      order.invoiceNumber,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          order.invoiceNumber.trim().isEmpty
+                              ? 'Nomor pesanan belum tersedia'
+                              : order.invoiceNumber,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          createdLabel,
+                          style: const TextStyle(
+                            color: AppColors.slate500,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   _StatusLabel(label: label, kind: order.statusKind),
@@ -220,6 +313,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: AppColors.slate500),
               ),
+              if (courier.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  courier,
+                  style: const TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: [

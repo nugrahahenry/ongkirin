@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -64,30 +65,77 @@ class _AccountScreenState extends State<AccountScreen> {
       animation: widget.controller,
       builder: (context, _) {
         return Scaffold(
-          appBar: const OngkirinHeader(title: 'Akun Ongkirin', light: true),
+          appBar: const OngkirinHeader(
+            title: 'Akun Ongkirin',
+            titleWidget: OngkirinBrandMark(compact: true),
+            light: true,
+          ),
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.xxl,
-              ),
-              children: [
-                _buildProfileCard(),
-                const SizedBox(height: AppSpacing.lg),
-                _buildMenu(),
-                const SizedBox(height: AppSpacing.lg),
-                OutlinedButton.icon(
-                  onPressed: widget.service.signOut,
-                  icon: const Icon(Icons.logout_rounded),
-                  label: const Text('Keluar'),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.xxl,
+                  ),
+                  children: [
+                    _buildAccountIntro(),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildProfileCard(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildMenu(),
+                    const SizedBox(height: AppSpacing.lg),
+                    OutlinedButton.icon(
+                      onPressed: _confirmSignOut,
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Keluar'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildAccountIntro() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        image: const DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: .22,
+        ),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Akun Saya',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: AppSpacing.xs),
+          Text(
+            'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
+            style: TextStyle(color: AppColors.slate500, height: 1.4),
+          ),
+        ],
+      ),
     );
   }
 
@@ -275,6 +323,14 @@ class _AccountScreenState extends State<AccountScreen> {
         fullName: name.text,
         phone: phone.text,
       );
+      if (mounted) {
+        final error = widget.controller.errorMessage;
+        if (error == null) {
+          OngkirinFeedback.showSuccess(context, 'Profil berhasil diperbarui.');
+        } else {
+          OngkirinFeedback.showError(context, error);
+        }
+      }
     }
     name.dispose();
     phone.dispose();
@@ -294,6 +350,32 @@ class _AccountScreenState extends State<AccountScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text(
+          'Sesi akun akan ditutup dan data privat di layar ini akan dibersihkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await widget.service.signOut();
+      if (mounted) OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
+    }
   }
 
   void _showInfo() {

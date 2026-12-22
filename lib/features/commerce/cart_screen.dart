@@ -5,6 +5,7 @@ import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/cart_item.dart';
 import 'commerce_controller.dart';
 
@@ -255,6 +256,8 @@ class _CartScreenState extends State<CartScreen> {
                 });
               },
             ),
+            _buildProductArtwork(item),
+            const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,6 +300,34 @@ class _CartScreenState extends State<CartScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildProductArtwork(CartItem item) {
+    final imageUrl = item.product?.imageUrl?.trim();
+    final uri = imageUrl == null ? null : Uri.tryParse(imageUrl);
+    final hasRemoteImage =
+        uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.input),
+        child: hasRemoteImage
+            ? Image.network(
+                uri.toString(),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _cartArtworkPlaceholder(item),
+              )
+            : _cartArtworkPlaceholder(item),
+      ),
+    );
+  }
+
+  Widget _cartArtworkPlaceholder(CartItem item) {
+    return ProductArtworkPlaceholder(
+      productName: item.product?.name ?? 'Produk',
+      iconSize: 28,
     );
   }
 

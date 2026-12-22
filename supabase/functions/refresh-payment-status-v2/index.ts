@@ -155,6 +155,23 @@ async function handleRefresh(request: Request): Promise<Response> {
     return fail(request, 503, "PROVIDER_UNAVAILABLE", "Status Midtrans belum dapat diambil.");
   }
   const providerPayload = await providerResponse.json().catch(() => null);
+  // Snap can return 404 briefly after a session is created, before the
+  // transaction is visible to the status API. Keep the order payable and the
+  // inventory reservation held while the provider catches up.
+  const providerNotFound =
+    providerResponse.status === 404 ||
+    (isObject(providerPayload) &&
+      asString(providerPayload.status_code) === "404" &&
+      /transaction doesn't exist/i.test(asString(providerPayload.status_message)));
+  if (providerNotFound) {
+    return responseBody(request, 200, {
+      order_id: orderId,
+      result: "pending",
+      provider_status: "pending",
+      retryable: true,
+      cart_preserved: true,
+    });
+  }
   if (!providerResponse.ok || !isObject(providerPayload)) {
     return fail(request, 502, "PROVIDER_RESPONSE_INVALID", "Status Midtrans belum dapat diverifikasi.");
   }

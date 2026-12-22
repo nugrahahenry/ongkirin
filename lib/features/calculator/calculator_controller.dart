@@ -176,9 +176,8 @@ class CalculatorController extends ChangeNotifier {
     }
     if (origin == null) return 'Pilih kota asal pengiriman.';
     if (destination == null) return 'Pilih kota tujuan pengiriman.';
-    if (weightInGrams == null) {
-      return 'Masukkan berat paket yang lebih besar dari nol.';
-    }
+    final weight = WeightParser.parse(weightText, weightUnit);
+    if (!weight.isValid) return weight.errorMessage;
     return null;
   }
 

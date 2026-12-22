@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ongkirin/core/config/supabase_config.dart';
@@ -7,8 +8,31 @@ import 'package:ongkirin/data/models/product.dart';
 import 'package:ongkirin/data/models/user_address.dart';
 import 'package:ongkirin/data/services/supabase_rest_service.dart';
 import 'package:ongkirin/features/commerce/commerce_controller.dart';
+import 'package:ongkirin/features/auth/auth_screen.dart';
 
 void main() {
+  testWidgets('auth screen switches login and registration safely', (
+    tester,
+  ) async {
+    final service = SupabaseRestService();
+    addTearDown(service.close);
+    await tester.pumpWidget(MaterialApp(home: AuthScreen(service: service)));
+
+    expect(find.text('Masuk ke Ongkirin'), findsOneWidget);
+    expect(find.text('Lanjutkan dengan Google'), findsNothing);
+    expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
+
+    await tester.tap(find.text('Belum punya akun? Daftar'));
+    await tester.pump();
+
+    expect(find.text('Nama lengkap'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Buat akun'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Buat akun'));
+    await tester.pump();
+    expect(find.text('Nama belum diisi.'), findsOneWidget);
+  });
+
   group('Supabase auth redirect gate', () {
     test('accepts approved HTTP redirect and removes callback state', () {
       final redirect = SupabaseConfig.parseAuthRedirect(
