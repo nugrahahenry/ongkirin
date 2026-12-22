@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/theme/app_theme.dart';
 import '../features/api_setup/api_setup_screen.dart';
+import '../features/payment/payment_success_screen.dart';
 import 'app_dependencies.dart';
 import 'app_shell.dart';
 
@@ -21,6 +22,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
   late final AppDependencies _dependencies;
   late final StreamSubscription _sessionSubscription;
   final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -60,6 +62,21 @@ class _OngkirinAppState extends State<OngkirinApp> {
         order.id,
       );
       if (!mounted) return;
+      if (result.isConfirmed) {
+        final navigator = _navigatorKey.currentState;
+        if (navigator != null) {
+          await navigator.push(
+            MaterialPageRoute(
+              builder: (_) => PaymentSuccessScreen(
+                total: order.total,
+                onBackToOrder: () => navigator.pop(),
+                onBackToHome: () => navigator.pop(),
+              ),
+            ),
+          );
+          return;
+        }
+      }
       _scaffoldMessengerKey.currentState?.showSnackBar(
         SnackBar(
           content: Text(
@@ -93,6 +110,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
     return MaterialApp(
       title: 'Ongkirin',
       debugShowCheckedModeBanner: false,
+      navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _scaffoldMessengerKey,
       theme: AppTheme.light,
       home: AppShell(
