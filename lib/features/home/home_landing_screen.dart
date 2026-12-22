@@ -1085,13 +1085,14 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                     ],
                   );
                 }
+                final isNarrow = constraints.maxWidth < 600;
                 return Stack(
                   children: [
                     Positioned(
                       right: 0,
                       top: 0,
                       bottom: 0,
-                      width: constraints.maxWidth * .62,
+                      width: constraints.maxWidth * (isNarrow ? .58 : .62),
                       child: Image.asset(
                         _sellerEssentialsCampaign,
                         fit: BoxFit.cover,
@@ -1099,16 +1100,18 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
-                    const Positioned.fill(
+                    Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [
+                            colors: const [
                               Color(0xFFF6F2E9),
-                              Color(0xF5F6F2E9),
+                              Color(0xFAF6F2E9),
                               Color(0x00F6F2E9),
                             ],
-                            stops: [0, .42, .68],
+                            stops: isNarrow
+                                ? const [0, .50, .78]
+                                : const [0, .42, .66],
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
                           ),
@@ -1120,9 +1123,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: SizedBox(
-                          width: constraints.maxWidth >= 600
-                              ? constraints.maxWidth * .48
-                              : constraints.maxWidth * .54,
+                          width: constraints.maxWidth * (isNarrow ? .52 : .48),
                           child: copy,
                         ),
                       ),

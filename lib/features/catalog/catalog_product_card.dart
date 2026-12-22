@@ -146,26 +146,55 @@ class CatalogProductCard extends StatelessWidget {
   Widget _buildAction(bool canAdd) {
     if (!isSignedIn) {
       return OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          minimumSize: const Size(0, AppSizes.minTouch),
+          textStyle: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         onPressed: onOpenAccount,
-        icon: const Icon(Icons.login_rounded, size: 18),
-        label: const Text('Masuk untuk beli'),
+        icon: const Icon(Icons.login_rounded, size: 16),
+        label: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('Masuk untuk beli', maxLines: 1, softWrap: false),
+        ),
       );
     }
     if (pending) {
       return FilledButton.tonalIcon(
+        style: FilledButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          minimumSize: const Size(0, AppSizes.minTouch),
+        ),
         onPressed: null,
         icon: const SizedBox(
-          width: 18,
-          height: 18,
+          width: 16,
+          height: 16,
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
-        label: const Text('Menambahkan...'),
+        label: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text('Menambahkan...', maxLines: 1, softWrap: false),
+        ),
       );
     }
     return FilledButton.tonalIcon(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        minimumSize: const Size(0, AppSizes.minTouch),
+      ),
       onPressed: canAdd ? onAdd : null,
-      icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-      label: Text(canAdd ? 'Tambah' : 'Tidak tersedia'),
+      icon: const Icon(Icons.add_shopping_cart_rounded, size: 16),
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          canAdd ? 'Tambah' : 'Tidak tersedia',
+          maxLines: 1,
+          softWrap: false,
+        ),
+      ),
     );
   }
 
