@@ -267,10 +267,14 @@ class _HomeScreenState extends State<HomeScreen> {
             borderRadius: BorderRadius.circular(AppRadii.card + 4),
             child: Stack(
               children: [
-                Positioned.fill(
+                Positioned(
+                  right: -12,
+                  top: 0,
+                  bottom: 0,
+                  width: constraints.maxWidth * .58,
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: .28,
+                      opacity: .24,
                       child: Image.asset(
                         'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
                         fit: BoxFit.cover,
@@ -286,11 +290,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          Color(0xE8D8F2E8),
-                          Color(0xB8EAF6F0),
-                          Color(0x10FFF8EC),
+                          Color(0xF5D8F2E8),
+                          Color(0xDDEAF6F0),
+                          Color(0x00FFF8EC),
                         ],
-                        stops: [0, .5, .86],
+                        stops: [0, .54, .88],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ),

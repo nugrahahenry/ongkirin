@@ -37,6 +37,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
   final _scrollController = ScrollController();
   final _pendingProductIds = <String>{};
   bool _showAll = false;
+  bool _campaignsPrecached = false;
+
+  static const _campaignAssets = <String>[
+    'assets/campaigns/campaign-seller-essentials-512-opt.webp',
+    'assets/campaigns/campaign-koleksi-hadiah-512-opt.webp',
+    'assets/campaigns/campaign-bundling-pilihan-512-opt.webp',
+    'assets/campaigns/campaign-saatnya-restock-512-opt.webp',
+  ];
 
   CatalogController get catalog => widget.catalogController;
   CommerceController get commerce => widget.commerceController;
@@ -49,6 +57,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) catalog.initialize();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_campaignsPrecached) {
+      _campaignsPrecached = true;
+      for (final asset in _campaignAssets) {
+        precacheImage(AssetImage(asset), context);
+      }
+    }
   }
 
   void _syncExternalSearchQuery() {
@@ -678,6 +697,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                                     campaignAsset,
                                     fit: BoxFit.cover,
                                     alignment: Alignment.bottomCenter,
+                                    gaplessPlayback: true,
                                     errorBuilder: (_, _, _) => _editorialIcon(
                                       icon,
                                       assetPath: assetPath,
@@ -721,6 +741,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             campaignAsset,
                             fit: BoxFit.cover,
                             alignment: Alignment.bottomCenter,
+                            gaplessPlayback: true,
                             errorBuilder: (_, _, _) => Center(
                               child: _editorialIcon(
                                 icon,
@@ -946,6 +967,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           'assets/campaigns/campaign-saatnya-restock-512-opt.webp',
                           fit: BoxFit.cover,
                           alignment: Alignment.bottomCenter,
+                          gaplessPlayback: true,
                           errorBuilder: (_, _, _) => const Center(
                             child: Icon(
                               Icons.inventory_2_rounded,

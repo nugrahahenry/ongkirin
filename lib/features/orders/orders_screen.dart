@@ -202,15 +202,27 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.mint,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(16),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
         image: const DecorationImage(
           image: AssetImage(
             'assets/brand/motifs/brand-bg-header-wave-mint.png',
           ),
           fit: BoxFit.cover,
           alignment: Alignment.topRight,
-          opacity: .22,
+          opacity: .24,
         ),
       ),
       child: const Column(
@@ -222,12 +234,17 @@ class _OrdersScreenState extends State<OrdersScreen> {
               color: AppColors.navy900,
               fontSize: 24,
               fontWeight: FontWeight.w800,
+              letterSpacing: -.4,
             ),
           ),
           SizedBox(height: AppSpacing.xs),
           Text(
             'Lihat status dan ringkasan pesanan dari akun yang sedang aktif.',
-            style: TextStyle(color: AppColors.slate500, height: 1.35),
+            style: TextStyle(
+              color: AppColors.slate500,
+              height: 1.38,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -269,136 +286,160 @@ class _OrdersScreenState extends State<OrdersScreen> {
       order.courierName,
       order.courierService,
     ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => OrderDetailScreen(
-              orderId: order.id,
-              controller: widget.controller,
-              paymentController: widget.paymentController,
-              commerceController: widget.commerceController,
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => OrderDetailScreen(
+                orderId: order.id,
+                controller: widget.controller,
+                paymentController: widget.paymentController,
+                commerceController: widget.commerceController,
+              ),
             ),
           ),
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final textScale =
-                      MediaQuery.textScalerOf(context).scale(14) / 14;
-                  final stackStatus =
-                      constraints.maxWidth < 340 || textScale >= 1.4;
-                  final statusChip = _StatusLabel(
-                    label: label,
-                    kind: order.statusKind,
-                  );
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: AppColors.mint,
-                          borderRadius: BorderRadius.circular(AppRadii.input),
-                        ),
-                        alignment: Alignment.center,
-                        child: const Icon(
-                          Icons.inventory_2_outlined,
-                          color: AppColors.teal700,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              order.invoiceNumber.trim().isEmpty
-                                  ? 'Nomor pesanan belum tersedia'
-                                  : order.invoiceNumber,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    final stackStatus =
+                        constraints.maxWidth < 340 || textScale >= 1.4;
+                    final statusChip = _StatusLabel(
+                      label: label,
+                      kind: order.statusKind,
+                    );
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [AppColors.mint, Color(0xFFCCEBE0)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              createdLabel,
-                              style: const TextStyle(
-                                color: AppColors.slate500,
-                                fontSize: 12,
+                            borderRadius: BorderRadius.circular(AppRadii.input),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.inventory_2_outlined,
+                            color: AppColors.teal700,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                order.invoiceNumber.trim().isEmpty
+                                    ? 'Nomor pesanan belum tersedia'
+                                    : order.invoiceNumber,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                            if (stackStatus) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              statusChip,
+                              const SizedBox(height: 4),
+                              Text(
+                                createdLabel,
+                                style: const TextStyle(
+                                  color: AppColors.slate500,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              if (stackStatus) ...[
+                                const SizedBox(height: AppSpacing.sm),
+                                statusChip,
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      if (!stackStatus) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        statusChip,
+                        if (!stackStatus) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          statusChip,
+                        ],
                       ],
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                order.recipientName,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                order.shippingAddress,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.slate500),
-              ),
-              if (courier.isNotEmpty) ...[
+                    );
+                  },
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  courier,
-                  style: const TextStyle(
-                    color: AppColors.slate500,
-                    fontSize: 12,
-                  ),
+                  order.recipientName,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-              ],
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Total',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
+                const SizedBox(height: 4),
+                Text(
+                  order.shippingAddress,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.slate500),
+                ),
+                if (courier.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
-                    OngkirinFormatters.idr(order.total),
+                    courier,
                     style: const TextStyle(
-                      color: AppColors.teal700,
-                      fontWeight: FontWeight.w800,
+                      color: AppColors.slate500,
+                      fontSize: 12,
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Lihat detail',
-                  style: TextStyle(color: AppColors.teal700, fontSize: 12),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Total',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text(
+                      OngkirinFormatters.idr(order.total),
+                      style: const TextStyle(
+                        color: AppColors.teal700,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                const Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Lihat detail',
+                    style: TextStyle(
+                      color: AppColors.teal700,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -421,12 +462,32 @@ class _StatusLabel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: color.withAlpha(24),
+          color: color.withAlpha(22),
           borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color.withAlpha(55)),
         ),
-        child: Text(
-          label,
-          style: TextStyle(color: color, fontWeight: FontWeight.w700),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
