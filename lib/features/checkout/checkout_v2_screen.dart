@@ -8,12 +8,14 @@ import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/checkout_store.dart';
 import '../../data/models/checkout_v2.dart';
 import '../../data/models/user_address.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
+import '../tools/tools_availability_panel.dart';
 import 'active_cart_checkout_panel.dart';
 import 'checkout_v2_controller.dart';
 
@@ -202,6 +204,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       appBar: OngkirinHeader(
         title: 'Checkout',
         light: true,
+        backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
@@ -215,15 +218,21 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
 
   Widget _buildBody() {
     if (!service.isSignedIn) {
-      return ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          AuthRequiredPanel(
-            title: 'Masuk untuk checkout',
-            message: 'Alamat, stok, quote, dan pembayaran terikat pada akun.',
-            onSignIn: widget.onOpenAccount,
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              AuthRequiredPanel(
+                title: 'Masuk untuk checkout',
+                message:
+                    'Alamat, stok, quote, dan pembayaran terikat pada akun.',
+                onSignIn: widget.onOpenAccount,
+              ),
+            ],
           ),
-        ],
+        ),
       );
     }
     if (!SupabaseConfig.e3TransactionsEnabled) {
@@ -232,19 +241,24 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         'Build ini tetap memakai cart yang aman. Aktifkan hanya setelah function, store demo, dan bukti remote terverifikasi.',
       );
     }
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return const OngkirinOrderDetailSkeleton();
     if (_loadError != null) {
-      return ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          EmptyState(
-            title: 'Konteks checkout belum siap',
-            message: _loadError!,
-            icon: Icons.error_outline_rounded,
-            onAction: _loadContext,
-            actionLabel: 'Coba lagi',
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            children: [
+              EmptyState(
+                title: 'Konteks checkout belum siap',
+                message: _loadError!,
+                icon: Icons.error_outline_rounded,
+                onAction: _loadContext,
+                actionLabel: 'Coba lagi',
+              ),
+            ],
           ),
-        ],
+        ),
       );
     }
     if (_stores.isEmpty) {
@@ -261,38 +275,111 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         onAction: widget.onOpenAccount,
       );
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xxl,
-      ),
-      children: [
-        _buildCheckoutProgress(_orderId == null ? 1 : 2),
-        if (_activeCartCheckoutBlocked) ...[
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final isSplit = constraints.maxWidth >= 900 && textScale < 1.7;
+        final formChildren = <Widget>[
+          _buildAddressPicker(),
           const SizedBox(height: AppSpacing.md),
-          _buildActiveCartCheckoutPanel(),
-        ],
-        const SizedBox(height: AppSpacing.lg),
-        _buildAddressPicker(),
-        const SizedBox(height: AppSpacing.md),
-        _buildStorePicker(),
-        const SizedBox(height: AppSpacing.md),
-        _buildWeightCard(),
-        const SizedBox(height: AppSpacing.md),
-        _buildItemPreview(),
-        const SizedBox(height: AppSpacing.lg),
-        _buildCourierSection(),
-        if (checkout.canReview) ...[
+          _buildStorePicker(),
+          const SizedBox(height: AppSpacing.md),
+          _buildWeightCard(),
+          const SizedBox(height: AppSpacing.md),
+          _buildItemPreview(),
           const SizedBox(height: AppSpacing.lg),
-          _buildReview(),
-        ],
-        if (_orderId != null) ...[
-          const SizedBox(height: AppSpacing.lg),
-          _buildPaymentSection(),
-        ],
-      ],
+          _buildCourierSection(),
+        ];
+        final summaryChildren = <Widget>[
+          if (checkout.canReview) _buildReview(),
+          if (checkout.canReview && _orderId != null)
+            const SizedBox(height: AppSpacing.lg),
+          if (_orderId != null) _buildPaymentSection(),
+        ];
+        if (!isSplit) {
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.xxl,
+                ),
+                children: [
+                  _buildCheckoutProgress(_orderId == null ? 1 : 2),
+                  if (_activeCartCheckoutBlocked) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _buildActiveCartCheckoutPanel(),
+                  ],
+                  const SizedBox(height: AppSpacing.lg),
+                  ...formChildren,
+                  if (summaryChildren.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    ...summaryChildren,
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              children: [
+                _buildCheckoutProgress(_orderId == null ? 1 : 2),
+                if (_activeCartCheckoutBlocked) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _buildActiveCartCheckoutPanel(),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: formChildren,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      flex: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: summaryChildren.isNotEmpty
+                            ? summaryChildren
+                            : [
+                                _sectionCard(
+                                  title: 'Ringkasan total',
+                                  icon: Icons.receipt_long_outlined,
+                                  child: const Text(
+                                    'Pilih layanan kurir terlebih dahulu untuk memuat rincian total terpercaya dari server.',
+                                    style: TextStyle(
+                                      color: AppColors.slate500,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -316,35 +403,92 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
   Widget _buildCheckoutProgress(int step) {
     return Semantics(
       label: 'Tahap $step dari 2 checkout',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Tahap $step dari 2',
-            style: const TextStyle(
-              color: AppColors.slate500,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(AppRadii.card + 4),
+          border: Border.all(color: const Color(0xFFC8E7DC)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.teal700.withAlpha(16),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(child: _progressSegment(active: step >= 1)),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(child: _progressSegment(active: step >= 2)),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            step == 1 ? 'Pengiriman' : 'Konfirmasi pesanan',
-            style: const TextStyle(
-              color: AppColors.navy900,
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
+          ],
+          image: const DecorationImage(
+            image: AssetImage(
+              'assets/brand/motifs/brand-bg-header-wave-mint.png',
             ),
+            fit: BoxFit.cover,
+            alignment: Alignment.topRight,
+            opacity: .24,
           ),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.teal700.withAlpha(24),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.teal700.withAlpha(45)),
+                  ),
+                  child: Text(
+                    'Tahap $step dari 2',
+                    style: const TextStyle(
+                      color: AppColors.teal700,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm + 2),
+            Row(
+              children: [
+                Expanded(child: _progressSegment(active: step >= 1)),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: _progressSegment(active: step >= 2)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              step == 1 ? 'Pengiriman' : 'Konfirmasi pesanan',
+              style: const TextStyle(
+                color: AppColors.navy900,
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -.4,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              step == 1
+                  ? 'Pilih alamat, asal pengiriman, dan layanan kurir.'
+                  : 'Periksa ringkasan server sebelum melanjutkan pembayaran.',
+              style: const TextStyle(
+                color: AppColors.slate500,
+                fontSize: 13,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -352,10 +496,10 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
   Widget _progressSegment({required bool active}) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: active ? AppColors.teal700 : AppColors.slate200,
-        borderRadius: BorderRadius.circular(AppRadii.input),
+        color: active ? AppColors.teal700 : Colors.white.withAlpha(180),
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: const SizedBox(height: 4),
+      child: const SizedBox(height: 5),
     );
   }
 
@@ -419,15 +563,14 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
 
   Widget _buildWeightCard() {
     final quote = checkout.quote;
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.scale_outlined, color: AppColors.teal700),
-        title: const Text('Berat terpercaya server'),
-        subtitle: Text(
-          quote == null
-              ? 'Berat dihitung dari SKU aktif dan packing store setelah quote.'
-              : '${quote.weightGrams} g · produk ${quote.productWeightGrams} g + packing ${quote.packingWeightGrams} g',
-        ),
+    return _sectionCard(
+      title: 'Berat terpercaya server',
+      icon: Icons.scale_outlined,
+      child: Text(
+        quote == null
+            ? 'Berat dihitung dari SKU aktif dan packing store setelah quote.'
+            : '${quote.weightGrams} g · produk ${quote.productWeightGrams} g + packing ${quote.packingWeightGrams} g',
+        style: const TextStyle(color: AppColors.slate500, height: 1.4),
       ),
     );
   }
@@ -467,10 +610,21 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
 
   Widget _buildCourierSection() {
     if (checkout.state == CheckoutV2State.discoveringServices) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.lg),
-          child: LinearProgressIndicator(),
+      return _sectionCard(
+        title: 'Layanan kurir',
+        icon: Icons.local_shipping_outlined,
+        child: const OngkirinShimmer(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SkeletonBox(height: 46, radius: 12),
+              SizedBox(height: AppSpacing.sm),
+              FractionallySizedBox(
+                widthFactor: 0.62,
+                child: SkeletonBox(height: 11, radius: 99),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -497,98 +651,182 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         ),
       );
     }
+    final selectedService = _service;
     return _sectionCard(
       title: 'Layanan kurir',
       icon: Icons.local_shipping_outlined,
-      child: DropdownButtonFormField<String>(
-        initialValue: _service == null
-            ? null
-            : '${_service!.code}|${_service!.service}',
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Pilih layanan'),
-        items: checkout.services
-            .map(
-              (item) => DropdownMenuItem<String>(
-                value: '${item.code}|${item.service}',
-                child: Text(
-                  '${item.name} ${item.service} · ${OngkirinFormatters.idr(item.cost ?? 0)}',
-                  overflow: TextOverflow.ellipsis,
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: selectedService == null
+                ? null
+                : '${selectedService.code}|${selectedService.service}',
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Pilih layanan'),
+            items: checkout.services
+                .map(
+                  (item) => DropdownMenuItem<String>(
+                    value: '${item.code}|${item.service}',
+                    child: Text(
+                      '${item.name} ${item.service} · ${item.cost == null ? 'Tarif belum tersedia' : OngkirinFormatters.idr(item.cost!)}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                )
+                .toList(growable: false),
+            onChanged: (value) {
+              final next = checkout.services
+                  .where((item) => '${item.code}|${item.service}' == value)
+                  .firstOrNull;
+              if (next != null) _selectService(next);
+            },
+          ),
+          if (selectedService != null) ...[
+            const SizedBox(height: AppSpacing.sm + 2),
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.sm + 2),
+              decoration: BoxDecoration(
+                color: AppColors.mint,
+                borderRadius: BorderRadius.circular(AppRadii.input),
+                border: Border.all(color: const Color(0xFFC8E7DC)),
               ),
-            )
-            .toList(growable: false),
-        onChanged: (value) {
-          final next = checkout.services
-              .where((item) => '${item.code}|${item.service}' == value)
-              .firstOrNull;
-          if (next != null) _selectService(next);
-        },
+              child: Row(
+                children: [
+                  NeutralCourierBadge(
+                    courierName: selectedService.name,
+                    courierCode: selectedService.code,
+                    size: 36,
+                  ),
+                  const SizedBox(width: AppSpacing.sm + 2),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${selectedService.name} · ${selectedService.service}',
+                          style: const TextStyle(
+                            color: AppColors.navy900,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          selectedService.etd?.trim().isNotEmpty == true
+                              ? 'ETD ${selectedService.etd}'
+                              : 'Estimasi belum tersedia',
+                          style: const TextStyle(
+                            color: AppColors.slate500,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 
   Widget _buildReview() {
     final quote = checkout.quote!;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Review total server',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(14),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Review total server',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(height: AppSpacing.md),
-            ...quote.items.map(
-              (item) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${item.productName} × ${item.quantity}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ...quote.items.map(
+            (item) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${item.productName} × ${item.quantity}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Text(
+                    OngkirinFormatters.idr(item.subtotal),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: AppSpacing.xl),
+          _reviewRow('Subtotal', quote.subtotal),
+          _reviewRow('Ongkir ${quote.courier.service}', quote.shippingCost),
+          const SizedBox(height: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 2,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(AppRadii.input),
+            ),
+            child: _reviewRow('Total', quote.total, emphasized: true),
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
+          Text(
+            'Tarif berlaku sampai ${quote.expiresAt.toLocal()}',
+            style: const TextStyle(color: AppColors.slate500, fontSize: 12),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: AppSizes.primaryActionMinHeight,
+            ),
+            child: FilledButton(
+              onPressed: _committing ? null : _commit,
+              child: _committing
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
                       ),
+                    )
+                  : const Text(
+                      'Konfirmasi dan lanjut pembayaran',
+                      textAlign: TextAlign.center,
                     ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      OngkirinFormatters.idr(item.subtotal),
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
             ),
-            const Divider(height: AppSpacing.xl),
-            _reviewRow('Subtotal', quote.subtotal),
-            _reviewRow('Ongkir ${quote.courier.service}', quote.shippingCost),
-            const Divider(height: AppSpacing.xl),
-            _reviewRow('Total', quote.total, emphasized: true),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Tarif berlaku sampai ${quote.expiresAt.toLocal()}',
-              style: const TextStyle(color: AppColors.slate500, fontSize: 12),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: double.infinity,
-              height: AppSizes.primaryActionMinHeight,
-              child: FilledButton(
-                onPressed: _committing ? null : _commit,
-                child: _committing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Konfirmasi dan lanjut pembayaran'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -658,14 +896,24 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
 
   Widget _reviewRow(String label, int value, {bool emphasized = false}) {
     final style = TextStyle(
-      fontWeight: emphasized ? FontWeight.w900 : FontWeight.w600,
+      color: emphasized ? AppColors.teal700 : AppColors.navy900,
+      fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
       fontSize: emphasized ? 18 : null,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Expanded(child: Text(label)),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: emphasized ? AppColors.navy900 : AppColors.slate500,
+                fontWeight: emphasized ? FontWeight.w800 : FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           Text(OngkirinFormatters.idr(value), style: style),
         ],
       ),
@@ -677,26 +925,55 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     required IconData icon,
     required Widget child,
   }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: AppColors.teal700),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.mint, Color(0xFFCCEBE0)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            child,
-          ],
-        ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: AppColors.teal700, size: 19),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          child,
+        ],
       ),
     );
   }
@@ -707,40 +984,77 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     String? actionLabel,
     VoidCallback? onAction,
   }) {
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        Card(
-          color: AppColors.warningSurface,
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.lock_outline_rounded,
-                  color: AppColors.warning,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.warningSurface, Color(0xFFFFF8E8)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  title,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(message, style: const TextStyle(color: Color(0xFF854D0E))),
-                if (actionLabel != null && onAction != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  OutlinedButton.icon(
-                    onPressed: onAction,
-                    icon: const Icon(Icons.manage_accounts_outlined),
-                    label: Text(actionLabel),
+                borderRadius: BorderRadius.circular(AppRadii.card + 2),
+                border: Border.all(color: AppColors.amber500.withAlpha(110)),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.amber500.withAlpha(20),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
                   ),
                 ],
-              ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.amber500.withAlpha(42),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.lock_outline_rounded,
+                      color: Color(0xFFA16207),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Color(0xFF78350F),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    message,
+                    style: const TextStyle(
+                      color: Color(0xFF854D0E),
+                      height: 1.45,
+                    ),
+                  ),
+                  if (actionLabel != null && onAction != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton.icon(
+                      onPressed: onAction,
+                      icon: const Icon(Icons.manage_accounts_outlined),
+                      label: Text(actionLabel),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

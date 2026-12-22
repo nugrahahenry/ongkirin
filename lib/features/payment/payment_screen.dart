@@ -38,18 +38,30 @@ class _PaymentScreenState extends State<PaymentScreen> {
           appBar: OngkirinHeader(
             title: 'Pembayaran',
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
             onBack: () => Navigator.of(context).pop(),
           ),
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              children: [
-                _buildPaymentIntro(),
-                const SizedBox(height: AppSpacing.md),
-                _buildSummary(),
-                const SizedBox(height: AppSpacing.lg),
-                _buildState(),
-              ],
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.xxl,
+                  ),
+                  children: [
+                    _buildPaymentIntro(),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildSummary(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildState(),
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -57,30 +69,102 @@ class _PaymentScreenState extends State<PaymentScreen> {
     );
   }
 
+  Widget _panel(Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _statusIcon(IconData icon, {required Color color, required Color bg}) {
+    return Container(
+      width: 60,
+      height: 60,
+      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: Icon(icon, color: color, size: 30),
+    );
+  }
+
   Widget _buildPaymentIntro() {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.mint,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(16),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+        image: const DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: .24,
+        ),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.lock_outline_rounded, color: AppColors.teal700, size: 28),
-          SizedBox(width: AppSpacing.md),
-          Expanded(
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white.withAlpha(220),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: const Color(0xFFC8E7DC)),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.lock_outline_rounded,
+              color: AppColors.teal700,
+              size: 24,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          const Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Midtrans Sandbox',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.3,
+                  ),
                 ),
                 SizedBox(height: AppSpacing.xs),
                 Text(
                   'Metode pembayaran dipilih di halaman penyedia setelah sesi order terverifikasi.',
-                  style: TextStyle(color: AppColors.slate500, height: 1.4),
+                  style: TextStyle(
+                    color: AppColors.slate500,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                  ),
                 ),
               ],
             ),
@@ -91,37 +175,55 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Widget _buildSummary() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Rincian pembayaran',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+    return _panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Rincian pembayaran',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm + 4,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(AppRadii.input),
+              border: Border.all(color: const Color(0xFFC8E7DC)),
+            ),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
               children: [
-                const Expanded(
-                  child: Text(
-                    'Total pesanan',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                const Text(
+                  'Total pesanan',
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   OngkirinFormatters.idr(widget.total),
                   style: const TextStyle(
                     color: AppColors.teal700,
-                    fontSize: 20,
+                    fontSize: 21,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -.3,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -131,88 +233,120 @@ class _PaymentScreenState extends State<PaymentScreen> {
     switch (controller.state) {
       case PaymentControllerState.idle:
       case PaymentControllerState.creating:
-        return const Card(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
+        return _panel(
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
             child: Column(
               children: [
-                CircularProgressIndicator(),
+                SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    color: AppColors.teal700,
+                  ),
+                ),
                 SizedBox(height: AppSpacing.md),
-                Text('Menyiapkan sesi pembayaran Sandbox...'),
+                Text(
+                  'Menyiapkan sesi pembayaran Sandbox...',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Jangan tutup halaman ini sampai sesi terverifikasi.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.slate500, fontSize: 12.5),
+                ),
               ],
             ),
           ),
         );
       case PaymentControllerState.ready:
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.lock_outline_rounded,
-                  color: AppColors.teal700,
-                  size: 42,
+        return _panel(
+          Column(
+            children: [
+              _statusIcon(
+                Icons.lock_outline_rounded,
+                color: AppColors.teal700,
+                bg: AppColors.mint,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Sesi pembayaran siap',
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
                 ),
-                const SizedBox(height: AppSpacing.md),
-                const Text(
-                  'Sesi pembayaran siap',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Midtrans Sandbox akan dibuka hanya setelah backend mengonfirmasi redirect yang aman.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.slate500, height: 1.4),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              PrimaryAction(
+                label: 'Buka Midtrans Sandbox',
+                icon: Icons.open_in_new_rounded,
+                onPressed: controller.launchSandboxRedirect,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: AppSizes.minTouch,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                const Text(
-                  'Midtrans Sandbox akan dibuka hanya setelah backend mengonfirmasi redirect yang aman.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.slate500, height: 1.4),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                PrimaryAction(
-                  label: 'Buka Midtrans Sandbox',
-                  icon: Icons.open_in_new_rounded,
-                  onPressed: controller.launchSandboxRedirect,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                OutlinedButton(
+                child: OutlinedButton(
                   onPressed: () => controller.refreshStatus(),
                   child: const Text('Cek status'),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       case PaymentControllerState.verifying:
-        return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.sync_rounded,
-                  color: AppColors.warning,
-                  size: 42,
+        return _panel(
+          Column(
+            children: [
+              _statusIcon(
+                Icons.sync_rounded,
+                color: const Color(0xFFA16207),
+                bg: AppColors.warningSurface,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Memeriksa status pembayaran',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
                 ),
-                const SizedBox(height: AppSpacing.md),
-                const Text(
-                  'Memeriksa status pembayaran',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                controller.errorMessage ??
+                    'Status terakhir dipertahankan sampai backend memberi hasil baru.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.slate500, height: 1.4),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: AppSizes.minTouch,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  controller.errorMessage ??
-                      'Status terakhir dipertahankan sampai backend memberi hasil baru.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.slate500,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                OutlinedButton(
+                child: OutlinedButton(
                   onPressed: () => controller.refreshStatus(),
                   child: const Text('Cek status lagi'),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       case PaymentControllerState.unavailable:
