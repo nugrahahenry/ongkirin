@@ -6,11 +6,13 @@ import '../../core/maps/route_map_preview.dart';
 import '../../core/navigation/route_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
 import '../../data/models/shipping_result_tools.dart';
 import '../calculator/calculator_controller.dart';
+import '../tools/tools_availability_panel.dart';
 
 enum _ResultFocus { all, cheapest, fastest }
 
@@ -133,11 +135,37 @@ class _ResultScreenState extends State<ResultScreen> {
       decimalDigits: 0,
     );
     final visibleOptions = _visibleOptions;
+    final isWide = MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Hasil Ongkos Kirim',
-        titleWidget: const OngkirinBrandMark(compact: true),
+        titleWidget: isWide
+            ? const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Hasil Ongkos Kirim',
+                    style: TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    'Perbandingan layanan & estimasi provider',
+                    style: TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              )
+            : const OngkirinBrandMark(compact: true),
         light: true,
+        backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).maybePop(),
       ),
       body: SafeArea(
@@ -233,22 +261,52 @@ class _ResultScreenState extends State<ResultScreen> {
               );
         return Container(
           margin: const EdgeInsets.only(bottom: AppSpacing.md),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.mint, Color(0xFFF8FAFC)],
+              colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.teal500.withAlpha(35)),
+            borderRadius: BorderRadius.circular(AppRadii.card + 4),
+            border: Border.all(color: const Color(0xFFC8E7DC)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.teal700.withAlpha(18),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
-          child: content,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.card + 4),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: .24,
+                      child: Image.asset(
+                        'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.bottomRight,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  child: content,
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -259,8 +317,15 @@ class _ResultScreenState extends State<ResultScreen> {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(8),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,20 +346,38 @@ class _ResultScreenState extends State<ResultScreen> {
             color: AppColors.amber500,
           ),
           const Divider(height: AppSpacing.xl),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.xs,
             children: [
-              const Icon(Icons.scale_outlined, color: AppColors.teal700),
-              const SizedBox(width: AppSpacing.md),
-              const Text(
-                'Berat paket',
-                style: TextStyle(color: AppColors.slate500),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.scale_outlined, color: AppColors.teal700),
+                  SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Berat paket',
+                    style: TextStyle(color: AppColors.slate500),
+                  ),
+                ],
               ),
-              const Spacer(),
-              Text(
-                '${_weightGrams ?? 0} g',
-                style: const TextStyle(
-                  color: AppColors.navy900,
-                  fontWeight: FontWeight.w800,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.mint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${_weightGrams ?? 0} g',
+                  style: const TextStyle(
+                    color: AppColors.teal700,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -353,8 +436,12 @@ class _ResultScreenState extends State<ResultScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFEFF6FF), Color(0xFFF8FBFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
         border: Border.all(color: const Color(0xFFBFDBFE)),
       ),
       child: Column(
@@ -518,46 +605,50 @@ class _ResultScreenState extends State<ResultScreen> {
         eta.upperMinutes == fastestEta.upperMinutes;
     final labels = _labelsFor(isCheapest: isCheapest, isFastest: isFastest);
     final highlighted = isFastest || isCheapest;
-    final highlightColor = isFastest
-        ? const Color(0xFF0F766E)
-        : const Color(0xFFF59E0B);
+    final highlightColor = isFastest ? AppColors.teal700 : AppColors.amber500;
     return Semantics(
       button: true,
       label: '${option.courierName} ${option.service}. Buka detail layanan.',
       child: InkWell(
         onTap: () => _showServiceDetail(option, formatter),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isFastest
-                ? const Color(0xFFF0FDFA)
+            gradient: isFastest
+                ? const LinearGradient(
+                    colors: [Color(0xFFE8FAF4), Color(0xFFF6FDFA)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
                 : highlighted
-                ? const Color(0xFFFFFBEB)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(16),
+                ? const LinearGradient(
+                    colors: [Color(0xFFFFF8E6), Color(0xFFFFFCF3)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            color: highlighted ? null : Colors.white,
+            borderRadius: BorderRadius.circular(AppRadii.card + 2),
             border: Border.all(
-              color: highlighted ? highlightColor : const Color(0xFFE2E8F0),
+              color: highlighted ? highlightColor : const Color(0xFFE2ECE8),
               width: highlighted ? 1.5 : 1,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy900.withAlpha(highlighted ? 12 : 7),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                backgroundColor: isFastest
-                    ? const Color(0xFFCCFBF1)
-                    : highlighted
-                    ? const Color(0xFFFFEDD5)
-                    : const Color(0xFFE6FFFB),
-                child: Icon(
-                  Icons.local_shipping_rounded,
-                  color: isFastest
-                      ? const Color(0xFF0F766E)
-                      : highlighted
-                      ? const Color(0xFFB45309)
-                      : const Color(0xFF0F766E),
-                ),
+              NeutralCourierBadge(
+                courierName: option.courierName,
+                courierCode: option.courierCode,
+                size: 44,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -656,12 +747,10 @@ class _ResultScreenState extends State<ResultScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
-                    const CircleAvatar(
-                      backgroundColor: AppColors.mint,
-                      child: Icon(
-                        Icons.local_shipping_outlined,
-                        color: AppColors.teal700,
-                      ),
+                    NeutralCourierBadge(
+                      courierName: option.courierName,
+                      courierCode: option.courierCode,
+                      size: 44,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -811,15 +900,17 @@ class _ResultScreenState extends State<ResultScreen> {
         const Icon(
           Icons.check_circle_outline_rounded,
           size: 17,
-          color: Color(0xFF0F766E),
+          color: AppColors.teal700,
         ),
         const SizedBox(width: 6),
-        Text(
-          '$count layanan · $courierText',
-          style: const TextStyle(
-            color: Color(0xFF475569),
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+        Expanded(
+          child: Text(
+            '$count layanan · $courierText',
+            style: const TextStyle(
+              color: UiPalette.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
