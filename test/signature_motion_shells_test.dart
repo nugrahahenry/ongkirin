@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ongkirin/core/theme/app_theme.dart';
+import 'package:ongkirin/features/motion/signature_experience_gallery.dart';
 import 'package:ongkirin/features/motion/signature_experience_shell.dart';
 import 'package:ongkirin/features/tools/tools_availability_panel.dart';
 
@@ -146,5 +147,46 @@ void main() {
       expect(find.byIcon(Icons.local_shipping_outlined), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'SignatureExperienceGallery switches all tabs and reduced motion cleanly',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: const SignatureExperienceGallery(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('SESI AKTIF'), findsOneWidget);
+
+        await tester.tap(find.text('See You Again'));
+        await tester.pumpAndSettle();
+        expect(find.text('SESI DITUTUP'), findsOneWidget);
+
+        await tester.tap(find.text('Transaction Confirmed'));
+        await tester.pumpAndSettle();
+        expect(find.text('TERVERIFIKASI'), findsOneWidget);
+        expect(find.text('INV-FIXTURE-001'), findsOneWidget);
+
+        await tester.tap(find.text('Reduced motion'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('reduced motion'), findsOneWidget);
+
+        await tester.tap(find.text('Panel Fitur E8'));
+        await tester.pumpAndSettle();
+        expect(find.text('Peta Rute'), findsOneWidget);
+        expect(find.text('Lacak Resi'), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, -500));
+        await tester.pumpAndSettle();
+        expect(find.text('Asisten Packing'), findsOneWidget);
+        expect(find.text('Lokasi Toko'), findsOneWidget);
+        expect(find.text('Belum aktif'), findsAtLeastNWidgets(2));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

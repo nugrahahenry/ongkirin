@@ -150,7 +150,20 @@ class SignatureExperienceShell extends StatelessWidget {
               constraints: const BoxConstraints(
                 maxWidth: AppSizes.formMaxWidth,
               ),
-              child: Card(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(AppRadii.card + 6),
+                  border: Border.all(color: const Color(0xFFE2ECE8)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy900.withAlpha(12),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Column(
@@ -179,15 +192,36 @@ class SignatureExperienceShell extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: viewModel.accentSurface,
                             borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            viewModel.badgeLabel,
-                            style: TextStyle(
-                              color: viewModel.accentColor,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: .4,
+                            border: Border.all(
+                              color: viewModel.accentColor.withAlpha(55),
                             ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: viewModel.accentColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  viewModel.badgeLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: viewModel.accentColor,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: .55,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -200,8 +234,9 @@ class SignatureExperienceShell extends StatelessWidget {
                           style: const TextStyle(
                             color: AppColors.navy900,
                             fontSize: 24,
-                            height: 1.25,
-                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.4,
                           ),
                         ),
                       ),
@@ -299,11 +334,21 @@ class _MediaStage extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: viewModel.stageSurface,
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              border: Border.all(color: AppColors.slate200),
+              borderRadius: BorderRadius.circular(AppRadii.card + 4),
+              border: Border.all(
+                color: viewModel.accentColor.withAlpha(42),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: viewModel.accentColor.withAlpha(16),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadii.card),
+              borderRadius: BorderRadius.circular(AppRadii.card + 4),
               child: showStaticPoster
                   ? AssetArtwork(
                       assetPath: posterPath,
@@ -454,6 +499,7 @@ class _MotionStatusNote extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.infoSurface,
         borderRadius: BorderRadius.circular(AppRadii.input),
+        border: Border.all(color: AppColors.info.withAlpha(45)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

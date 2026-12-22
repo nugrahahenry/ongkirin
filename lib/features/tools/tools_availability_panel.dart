@@ -32,9 +32,13 @@ class NeutralCourierBadge extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: AppColors.mint,
+          gradient: const LinearGradient(
+            colors: [AppColors.mint, Color(0xFFD5F0E6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           borderRadius: BorderRadius.circular(AppRadii.input),
-          border: Border.all(color: AppColors.slate200),
+          border: Border.all(color: const Color(0xFFC8E7DC)),
         ),
         alignment: Alignment.center,
         child: Icon(
@@ -129,97 +133,151 @@ class ShippingToolStatusCard extends StatelessWidget {
     final active = enabled && onOpen != null;
     final badgeColor = active ? AppColors.success : AppColors.slate500;
     final badgeSurface = active ? AppColors.successSurface : AppColors.slate200;
-    return Card(
-      child: InkWell(
-        onTap: active ? onOpen : null,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: active ? AppColors.mint : AppColors.slate200,
-                      borderRadius: BorderRadius.circular(AppRadii.input),
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(
+          color: active ? const Color(0xFFC8E7DC) : const Color(0xFFE2ECE8),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(9),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        child: InkWell(
+          onTap: active ? onOpen : null,
+          borderRadius: BorderRadius.circular(AppRadii.card + 2),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: active
+                            ? const LinearGradient(
+                                colors: [AppColors.mint, Color(0xFFCCEBE0)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              )
+                            : null,
+                        color: active ? null : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(AppRadii.input),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        icon,
+                        color: active ? AppColors.teal700 : AppColors.slate500,
+                        size: 24,
+                      ),
                     ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      icon,
-                      color: active ? AppColors.teal700 : AppColors.slate500,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: AppSpacing.sm,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              title,
-                              style: const TextStyle(
-                                color: AppColors.navy900,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: badgeSurface,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                active ? 'Tersedia' : 'Belum aktif',
-                                style: TextStyle(
-                                  color: badgeColor,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: AppSpacing.sm,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  color: AppColors.navy900,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          active ? description : disabledReason,
-                          style: const TextStyle(
-                            color: AppColors.slate500,
-                            fontSize: 13,
-                            height: 1.4,
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badgeSurface,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: badgeColor.withAlpha(45),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: badgeColor,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      active ? 'Tersedia' : 'Belum aktif',
+                                      style: TextStyle(
+                                        color: badgeColor,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Text(
+                            active ? description : disabledReason,
+                            style: const TextStyle(
+                              color: AppColors.slate500,
+                              fontSize: 13,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (disclaimer != null && disclaimer!.trim().isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm + 2),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.slate50,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFE2ECE8)),
+                    ),
+                    child: Text(
+                      disclaimer!,
+                      style: const TextStyle(
+                        color: AppColors.slate500,
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],
-              ),
-              if (disclaimer != null && disclaimer!.trim().isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  disclaimer!,
-                  style: const TextStyle(
-                    color: AppColors.slate500,
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic,
-                    height: 1.35,
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
