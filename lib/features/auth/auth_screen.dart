@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../core/feedback/ongkirin_feedback.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/ongkirin_components.dart';
+import '../../data/models/supabase_session.dart';
 import '../../data/services/supabase_rest_service.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -45,7 +49,7 @@ class _AuthScreenState extends State<AuthScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _sessionSubscription?.cancel();
+    unawaited(_sessionSubscription?.cancel());
     super.dispose();
   }
 
@@ -73,11 +77,22 @@ class _AuthScreenState extends State<AuthScreen> {
         _message = 'Login berhasil.';
         _messageTone = OngkirinFeedbackTone.success;
       }
+      _clearPasswordFields();
       if (mounted) OngkirinFeedback.showSuccess(context, _message!);
     } on SupabaseRestException catch (error) {
+      final verificationNotice =
+          _registerMode &&
+          error.message.toLowerCase().startsWith('registrasi berhasil');
       _message = error.message;
-      _messageTone = OngkirinFeedbackTone.error;
-      if (mounted) OngkirinFeedback.showError(context, error.message);
+      _messageTone = verificationNotice
+          ? OngkirinFeedbackTone.info
+          : OngkirinFeedbackTone.error;
+      if (verificationNotice) {
+        _clearPasswordFields();
+        if (mounted) OngkirinFeedback.showInfo(context, error.message);
+      } else if (mounted) {
+        OngkirinFeedback.showError(context, error.message);
+      }
     } catch (_) {
       _message =
           'Koneksi ke Supabase gagal. Periksa internet dan konfigurasi aplikasi.';
@@ -90,7 +105,25 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _signOut() async {
     await service.signOut();
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
+    }
+  }
+
+  void _toggleAuthMode() {
+    if (_loading) return;
+    _clearPasswordFields();
+    setState(() {
+      _registerMode = !_registerMode;
+      _message = null;
+      _messageTone = OngkirinFeedbackTone.info;
+    });
+  }
+
+  void _clearPasswordFields() {
+    _passwordController.clear();
+    _confirmPasswordController.clear();
   }
 
   Future<void> _signInWithGoogle() async {
@@ -110,9 +143,10 @@ class _AuthScreenState extends State<AuthScreen> {
       });
       return;
     }
-    final redirectTo = redirectUri.toString();
     try {
-      final launched = await service.signInWithGoogle(redirectTo: redirectTo);
+      final launched = await service.signInWithGoogle(
+        redirectTo: redirectUri.toString(),
+      );
       if (!launched && mounted) {
         setState(() {
           _message = 'Halaman Google tidak dapat dibuka.';
@@ -165,62 +199,147 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final session = service.session;
     return Scaffold(
-      appBar: AppBar(title: const Text('Akun Ongkirin')),
+      appBar: const OngkirinHeader(
+        title: 'Akun Ongkirin',
+        titleWidget: OngkirinBrandMark(compact: true),
+        light: true,
+      ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              children: [
+                _buildAuthIntro(),
+                const SizedBox(height: AppSpacing.md),
+                if (session != null)
+                  _buildConnectedState(session)
+                else
+                  _buildAuthForm(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAuthIntro() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        image: const DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: .22,
+          onError: _ignoreAuthImageError,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Masuk ke Ongkirin',
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
+                  style: TextStyle(color: AppColors.slate500, height: 1.35),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          const OngkirinParcelIllustration(compact: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConnectedState(SupabaseSession session) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.account_circle_rounded,
-              size: 64,
-              color: Color(0xFF0F766E),
+            const Text(
+              'Akun sudah terhubung',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.xs),
             Text(
-              session == null ? 'Masuk ke Ongkirin' : 'Akun sudah terhubung',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              session.email ?? 'Sesi Supabase aktif',
+              style: const TextStyle(color: AppColors.slate500),
             ),
-            const SizedBox(height: 8),
-            Text(
-              session == null
-                  ? 'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.'
-                  : session.email ?? 'Sesi Supabase aktif',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 24),
-            if (session != null)
-              FilledButton.icon(
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
                 onPressed: _signOut,
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text('Keluar'),
-              )
-            else ...[
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAuthForm() {
+    final googleReady =
+        service.usesSdkAuth && SupabaseConfig.configuredAuthRedirect != null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          children: [
+            if (googleReady) ...[
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: OutlinedButton.icon(
-                  onPressed: _loading || !service.usesSdkAuth
-                      ? null
-                      : _signInWithGoogle,
-                  icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
+                  onPressed: _loading ? null : _signInWithGoogle,
+                  icon: const Icon(Icons.login_rounded),
                   label: const Text('Lanjutkan dengan Google'),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: AppSpacing.md),
               const Row(
                 children: [
                   Expanded(child: Divider()),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
                     child: Text('atau'),
                   ),
                   Expanded(child: Divider()),
                 ],
               ),
-              const SizedBox(height: 18),
-              Form(
+              const SizedBox(height: AppSpacing.md),
+            ],
+            AutofillGroup(
+              child: Form(
                 key: _formKey,
                 child: Column(
                   children: [
@@ -228,6 +347,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       TextFormField(
                         controller: _nameController,
                         textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'Nama lengkap',
                           prefixIcon: Icon(Icons.person_outline_rounded),
@@ -241,71 +361,47 @@ class _AuthScreenState extends State<AuthScreen> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                     ],
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
                         labelText: 'Email',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (value) {
                         final email = value?.trim() ?? '';
-                        return email.contains('@')
-                            ? null
-                            : 'Masukkan email yang valid.';
+                        final valid = RegExp(
+                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                        ).hasMatch(email);
+                        return valid ? null : 'Masukkan email yang valid.';
                       },
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
+                    const SizedBox(height: AppSpacing.md),
+                    _buildPasswordField(
                       controller: _passwordController,
-                      obscureText: !_passwordVisible,
-                      decoration:
-                          const InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: Icon(Icons.lock_outline_rounded),
-                          ).copyWith(
-                            suffixIcon: IconButton(
-                              tooltip: _passwordVisible
-                                  ? 'Sembunyikan password'
-                                  : 'Tampilkan password',
-                              onPressed: () => setState(
-                                () => _passwordVisible = !_passwordVisible,
-                              ),
-                              icon: Icon(
-                                _passwordVisible
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                              ),
-                            ),
-                          ),
+                      label: 'Password',
+                      visible: _passwordVisible,
+                      autofillHints: const [AutofillHints.password],
+                      onToggle: () =>
+                          setState(() => _passwordVisible = !_passwordVisible),
                       validator: (value) => value == null || value.length < 6
                           ? 'Password minimal 6 karakter.'
                           : null,
                     ),
                     if (_registerMode) ...[
-                      const SizedBox(height: 12),
-                      TextFormField(
+                      const SizedBox(height: AppSpacing.md),
+                      _buildPasswordField(
                         controller: _confirmPasswordController,
-                        obscureText: !_confirmPasswordVisible,
-                        decoration: InputDecoration(
-                          labelText: 'Konfirmasi password',
-                          prefixIcon: const Icon(Icons.lock_reset_outlined),
-                          suffixIcon: IconButton(
-                            tooltip: _confirmPasswordVisible
-                                ? 'Sembunyikan password'
-                                : 'Tampilkan password',
-                            onPressed: () => setState(
-                              () => _confirmPasswordVisible =
-                                  !_confirmPasswordVisible,
-                            ),
-                            icon: Icon(
-                              _confirmPasswordVisible
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
-                          ),
+                        label: 'Konfirmasi password',
+                        visible: _confirmPasswordVisible,
+                        autofillHints: const [AutofillHints.newPassword],
+                        onToggle: () => setState(
+                          () => _confirmPasswordVisible =
+                              !_confirmPasswordVisible,
                         ),
                         validator: (value) => value != _passwordController.text
                             ? 'Konfirmasi password tidak sama.'
@@ -320,7 +416,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           child: const Text('Lupa password?'),
                         ),
                       ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: AppSpacing.md),
                     SizedBox(
                       width: double.infinity,
                       height: 52,
@@ -328,8 +424,8 @@ class _AuthScreenState extends State<AuthScreen> {
                         onPressed: _loading ? null : _submit,
                         child: _loading
                             ? const SizedBox(
-                                height: 20,
                                 width: 20,
+                                height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
                                 ),
@@ -340,27 +436,50 @@ class _AuthScreenState extends State<AuthScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: _loading
-                    ? null
-                    : () => setState(() {
-                        _registerMode = !_registerMode;
-                        _message = null;
-                        _messageTone = OngkirinFeedbackTone.info;
-                      }),
-                child: Text(
-                  _registerMode
-                      ? 'Sudah punya akun? Masuk'
-                      : 'Belum punya akun? Daftar',
-                ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(
+              onPressed: _toggleAuthMode,
+              child: Text(
+                _registerMode
+                    ? 'Sudah punya akun? Masuk'
+                    : 'Belum punya akun? Daftar',
               ),
-            ],
-            const SizedBox(height: 16),
+            ),
             OngkirinAnimatedFeedback(message: _message, tone: _messageTone),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildPasswordField({
+    required TextEditingController controller,
+    required String label,
+    required bool visible,
+    required Iterable<String> autofillHints,
+    required VoidCallback onToggle,
+    required FormFieldValidator<String> validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      obscureText: !visible,
+      autofillHints: autofillHints,
+      textInputAction: TextInputAction.done,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.lock_outline_rounded),
+        suffixIcon: IconButton(
+          tooltip: visible ? 'Sembunyikan password' : 'Tampilkan password',
+          onPressed: onToggle,
+          icon: Icon(
+            visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          ),
+        ),
+      ),
+      validator: validator,
+    );
+  }
 }
+
+void _ignoreAuthImageError(Object error, StackTrace? stackTrace) {}
