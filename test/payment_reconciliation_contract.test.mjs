@@ -9,6 +9,13 @@ const migration = fs.readFileSync(
   ),
   'utf8',
 );
+const rotationMigration = fs.readFileSync(
+  new URL(
+    '../supabase/migrations/20261222054800_e3_payment_transaction_rotation.sql',
+    import.meta.url,
+  ),
+  'utf8',
+);
 const retryMigration = fs.readFileSync(
   new URL(
     '../supabase/migrations/20261221002200_e3_payment_session_retry.sql',
@@ -49,4 +56,33 @@ test('unknown payment sessions acquire a fresh lease for a retry', () => {
   );
   assert.match(retryMigration, /next_check_at = null/s);
   assert.match(retryMigration, /'lease_acquired', true/s);
+});
+
+test('a retry may rotate provider transaction IDs before payment is paid', () => {
+  assert.match(
+    rotationMigration,
+    /current_order\.payment_status = 'paid'[\s\S]*current_session\.provider_transaction_id/s,
+  );
+  assert.match(
+    rotationMigration,
+    /current_payment\.status = 'paid'[\s\S]*current_payment\.transaction_id/s,
+  );
+  assert.match(
+    rotationMigration,
+    /transaction_id = coalesce\(excluded\.transaction_id, public\.payments\.transaction_id\)/s,
+  );
+  assert.match(
+    rotationMigration,
+    /provider_transaction_id = coalesce\(normalized_transaction_id, provider_transaction_id\)/s,
+  );
+});
+
+test('a previously reviewed capture can be replayed after a verified retry', () => {
+  assert.match(rotationMigration, /current_event\.result = 'review_required'/s);
+  assert.match(
+    rotationMigration,
+    /current_event\.observed_status in \('capture', 'settlement'\)/s,
+  );
+  assert.match(rotationMigration, /normalized_fraud_status = 'accept'/s);
+  assert.match(rotationMigration, /else\s+return jsonb_build_object\(\s*'result', 'duplicate'/s);
 });
