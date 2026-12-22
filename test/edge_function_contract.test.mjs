@@ -56,4 +56,10 @@ test('quote provider calls have a bounded timeout and retryable failure response
   assert.match(source, /AbortController/);
   assert.match(source, /PROVIDER_TIMEOUT_MS = 15_000/);
   assert.match(source, /RAJAONGKIR_UNAVAILABLE/);
+  assert.match(source, /providerErrorContext/);
+  assert.match(source, /RajaOngkir rejected request/);
+  assert.match(source, /RajaOngkir request failed/);
+  assert.match(source, /PROVIDER_MAX_ATTEMPTS = 2/);
+  assert.match(source, /shouldRetryProviderStatus/);
+  assert.match(source, /Accept: "application\/json"/);
 });
