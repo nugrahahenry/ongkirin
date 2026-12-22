@@ -79,6 +79,16 @@ duplicate atau `review_required` di-acknowledge setelah tercatat supaya provider
 tidak membuat retry tanpa batas. Legacy `midtrans-webhook` tidak digunakan untuk
 order v2. Function belum dideploy.
 
+## `admin-audit-v2`
+
+Authenticated read-only admin audit. The function checks the bearer session and
+server-managed `profiles.role`, then returns aggregate catalog, order,
+reservation, payment-session, invoice, and cart-claim integrity evidence.
+It does not return recipient data and does not mutate any table.
+
+The academic-demo implementation loads bounded demo data in the Edge Function.
+Production-scale use should move these aggregates into a server-side SQL RPC.
+
 ## `midtrans-webhook`
 
 Pasang URL berikut pada pengaturan notification Midtrans:
@@ -122,6 +132,7 @@ supabase functions deploy commit-checkout-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy create-payment-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy refresh-payment-status-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd --no-verify-jwt
+supabase functions deploy admin-audit-v2 --project-ref ayqkjvvlsyblpekmencd
 ```
 
 The Supabase runtime provides `SUPABASE_URL` automatically. Keep the service
