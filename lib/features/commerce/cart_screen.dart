@@ -4,6 +4,7 @@ import '../../core/formatting/formatters.dart';
 import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/cart_item.dart';
@@ -57,6 +58,8 @@ class _CartScreenState extends State<CartScreen> {
             appBar: OngkirinHeader(
               title: 'Keranjang',
               light: true,
+              backgroundAsset:
+                  'assets/brand/motifs/brand-bg-header-wave-mint.png',
               onBack: () => Navigator.of(context).pop(),
             ),
             body: SafeArea(
@@ -78,6 +81,8 @@ class _CartScreenState extends State<CartScreen> {
           appBar: OngkirinHeader(
             title: 'Keranjang',
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
             onBack: () => Navigator.of(context).pop(),
           ),
           body: SafeArea(child: _buildBody()),
@@ -163,64 +168,85 @@ class _CartScreenState extends State<CartScreen> {
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.md,
-                  runSpacing: 4,
-                  children: [
-                    const Text('Subtotal'),
-                    Text(
-                      subtotal,
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                const Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: AppSpacing.md,
-                  runSpacing: 4,
-                  children: [
-                    Text('Ongkir'),
-                    Text(
-                      'Dihitung saat checkout',
-                      style: TextStyle(color: AppColors.slate500),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: double.infinity,
-                    minHeight: AppSizes.primaryActionMinHeight,
-                  ),
-                  child: FilledButton(
-                    onPressed: checkoutEnabled ? widget.onOpenCheckout : null,
-                    child: Text(
-                      checkoutEnabled
-                          ? 'Lanjut checkout'
-                          : 'Checkout v2 belum aktif',
-                      textAlign: TextAlign.center,
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(AppRadii.card + 2),
+            border: Border.all(color: const Color(0xFFE2ECE8)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy900.withAlpha(10),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: 4,
+                children: [
+                  const Text(
+                    'Subtotal',
+                    style: TextStyle(
+                      color: UiPalette.textSecondary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  Text(
+                    subtotal,
+                    style: const TextStyle(
+                      color: AppColors.teal700,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.2,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: 4,
+                children: [
+                  Text('Ongkir', style: TextStyle(color: AppColors.slate500)),
+                  Text(
+                    'Dihitung saat checkout',
+                    style: TextStyle(color: AppColors.slate500),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: double.infinity,
+                  minHeight: AppSizes.primaryActionMinHeight,
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  checkoutEnabled
-                      ? 'Total ongkir dan berat akan dihitung ulang oleh server saat checkout.'
-                      : 'Checkout v2 menunggu verifikasi quote E3, alamat, toko, dan pembayaran Sandbox.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.slate500, fontSize: 12),
+                child: FilledButton(
+                  onPressed: checkoutEnabled ? widget.onOpenCheckout : null,
+                  child: Text(
+                    checkoutEnabled
+                        ? 'Lanjut checkout'
+                        : 'Checkout v2 belum aktif',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                checkoutEnabled
+                    ? 'Total ongkir dan berat akan dihitung ulang oleh server saat checkout.'
+                    : 'Checkout v2 menunggu verifikasi quote E3, alamat, toko, dan pembayaran Sandbox.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.slate500, fontSize: 12),
+              ),
+            ],
           ),
         ),
         if (_selectedIds.isNotEmpty) ...[

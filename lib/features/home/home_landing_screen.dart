@@ -344,20 +344,21 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
               'Kemas. Kirim. Tenang.',
               style: TextStyle(
                 color: AppColors.navy900,
-                fontSize: 23,
-                height: 1.14,
-                fontWeight: FontWeight.w700,
+                fontSize: 25,
+                height: 1.08,
+                fontWeight: FontWeight.w800,
                 fontStyle: FontStyle.italic,
-                letterSpacing: -.5,
+                letterSpacing: -.7,
               ),
             ),
             const SizedBox(height: AppSpacing.xs + 2),
             const Text(
               'Semua kebutuhan paketmu dalam satu aplikasi.',
               style: TextStyle(
-                color: AppColors.navy900,
-                height: 1.32,
+                color: UiPalette.textSecondary,
+                height: 1.38,
                 fontSize: 13.5,
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -511,7 +512,13 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
       children: [
         const Text(
           'Aksi cepat',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            color: AppColors.navy900,
+            fontSize: 18.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.3,
+            height: 1.2,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         LayoutBuilder(
@@ -622,24 +629,21 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Row(
                 children: [
-                  Container(
+                  SizedBox(
                     width: 42,
                     height: 42,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(220),
-                      borderRadius: BorderRadius.circular(13),
+                    child: Center(
+                      child: assetPath == null
+                          ? Icon(icon, color: iconColor, size: 28)
+                          : Image.asset(
+                              assetPath,
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) =>
+                                  Icon(icon, color: iconColor, size: 28),
+                            ),
                     ),
-                    alignment: Alignment.center,
-                    child: assetPath == null
-                        ? Icon(icon, color: iconColor, size: 23)
-                        : Image.asset(
-                            assetPath,
-                            width: 30,
-                            height: 30,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) =>
-                                Icon(icon, color: iconColor, size: 23),
-                          ),
                   ),
                   const SizedBox(width: AppSpacing.sm + 2),
                   Expanded(
@@ -654,7 +658,9 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                           style: const TextStyle(
                             color: AppColors.navy900,
                             fontWeight: FontWeight.w800,
-                            fontSize: 13.5,
+                            fontSize: 14,
+                            letterSpacing: -.2,
+                            height: 1.18,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -665,7 +671,8 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                           style: const TextStyle(
                             color: UiPalette.textSecondary,
                             fontSize: 11.5,
-                            height: 1.3,
+                            fontWeight: FontWeight.w500,
+                            height: 1.28,
                           ),
                         ),
                       ],
@@ -738,12 +745,21 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             const Expanded(
               child: Text(
                 'Jelajahi kategori',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                  height: 1.2,
+                ),
               ),
             ),
             TextButton(
               onPressed: () => widget.onOpenCommerce(null),
-              child: const Text('Lihat semua'),
+              child: const Text(
+                'Lihat semua',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
             ),
           ],
         ),
@@ -894,12 +910,21 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
               const Expanded(
                 child: Text(
                   'Bundling Pilihan',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.3,
+                    height: 1.2,
+                  ),
                 ),
               ),
               TextButton(
                 onPressed: () => widget.onOpenCommerce('bundling-pilihan'),
-                child: const Text('Lihat semua'),
+                child: const Text(
+                  'Lihat semua',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                ),
               ),
             ],
           ),
@@ -934,42 +959,72 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: AppColors.teal700.withAlpha(28),
+            color: AppColors.teal700.withAlpha(24),
             borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppColors.teal700.withAlpha(42)),
           ),
-          child: const Text(
-            'SELLER ESSENTIALS',
-            style: TextStyle(
-              color: AppColors.teal700,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: .6,
-            ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AppColors.teal700,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(width: 6, height: 6),
+              ),
+              SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'SELLER ESSENTIALS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.teal700,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .7,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm + 2),
+        const Text(
+          'Siap jualan,\nsiap tumbuh.',
+          style: TextStyle(
+            color: AppColors.navy900,
+            fontSize: 24,
+            height: 1.08,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.65,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
         const Text(
-          'Siap jualan, siap tumbuh.',
+          'Perlengkapan pilihan untuk bisnis yang terus berkembang.',
           style: TextStyle(
-            color: AppColors.navy900,
-            fontSize: 21,
-            height: 1.15,
-            fontWeight: FontWeight.w800,
+            color: UiPalette.textSecondary,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            height: 1.4,
           ),
         ),
-        const SizedBox(height: AppSpacing.xs + 2),
-        const Text(
-          'Perlengkapan pilihan untuk bisnis yang terus berkembang.',
-          style: TextStyle(color: UiPalette.textSecondary, height: 1.35),
-        ),
-        const SizedBox(height: AppSpacing.md),
+        const SizedBox(height: AppSpacing.md + 2),
         FilledButton.icon(
           style: FilledButton.styleFrom(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: 10,
+              horizontal: AppSpacing.md + 2,
+              vertical: 11,
+            ),
+            textStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+              letterSpacing: -.1,
             ),
           ),
           onPressed: () => widget.onOpenCommerce(collection.id),
@@ -1166,12 +1221,21 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             const Expanded(
               child: Text(
                 'Produk unggulan',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.3,
+                  height: 1.2,
+                ),
               ),
             ),
             TextButton(
               onPressed: () => widget.onOpenCommerce(null),
-              child: const Text('Lihat semua'),
+              child: const Text(
+                'Lihat semua',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              ),
             ),
           ],
         ),

@@ -58,6 +58,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           appBar: OngkirinHeader(
             title: 'Detail Produk',
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
             onBack: () => Navigator.of(context).pop(),
           ),
           body: SafeArea(child: _buildBody()),
@@ -96,7 +98,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       children: [
         Text(
           product.name,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            color: AppColors.navy900,
+            fontSize: 25,
+            height: 1.16,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.45,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -105,8 +113,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               : 'Harga belum tersedia',
           style: const TextStyle(
             color: AppColors.teal700,
-            fontSize: 20,
+            fontSize: 22,
+            height: 1.2,
             fontWeight: FontWeight.w800,
+            letterSpacing: -.3,
           ),
         ),
         const SizedBox(height: AppSpacing.md),
@@ -251,23 +261,43 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         : available == 0
         ? 'Habis'
         : '$available tersedia';
-    return Row(
-      children: [
-        Icon(
-          unknown
-              ? Icons.help_outline_rounded
-              : available == 0
-              ? Icons.remove_circle_outline
-              : Icons.check_circle_outline,
-          color: unknown
-              ? AppColors.slate500
-              : available == 0
-              ? AppColors.error
-              : AppColors.success,
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-      ],
+    final fg = unknown
+        ? AppColors.slate500
+        : available == 0
+        ? AppColors.error
+        : AppColors.success;
+    final bg = unknown
+        ? AppColors.slate200
+        : available == 0
+        ? UiPalette.errorSurface
+        : AppColors.successSurface;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            unknown
+                ? Icons.help_outline_rounded
+                : available == 0
+                ? Icons.remove_circle_outline
+                : Icons.check_circle_outline,
+            size: 18,
+            color: fg,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -282,35 +312,45 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.mint,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.slate200),
+        gradient: const LinearGradient(
+          colors: [AppColors.mint, Color(0xFFF3FAF7)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFCDE7DD)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Spesifikasi',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.2,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           ...specs.entries.map(
             (entry) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-              child: Row(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 1),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.md,
+                runSpacing: 2,
                 children: [
-                  Expanded(
-                    child: Text(
-                      entry.key,
-                      style: const TextStyle(color: AppColors.slate500),
-                    ),
+                  Text(
+                    entry.key,
+                    style: const TextStyle(color: UiPalette.textSecondary),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Flexible(
-                    child: Text(
-                      entry.value,
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                  Text(
+                    entry.value,
+                    style: const TextStyle(
+                      color: AppColors.navy900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -362,81 +402,91 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _buildPurchaseArea(Product product) {
     final canAdd =
         _controller.canAddToCart && !_controller.bundleDataUnavailable;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Jumlah',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Jumlah',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-                IconButton(
-                  tooltip: 'Kurangi jumlah',
-                  onPressed: _quantity <= 1
-                      ? null
-                      : () => setState(() => _quantity--),
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                Text(
-                  '$_quantity',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                IconButton(
-                  tooltip: 'Tambah jumlah',
-                  onPressed:
-                      product.availableQuantity == null ||
-                          _quantity >= product.availableQuantity!
-                      ? null
-                      : () => setState(() => _quantity++),
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ConstrainedBox(
-              constraints: const BoxConstraints(
-                minWidth: double.infinity,
-                minHeight: AppSizes.primaryActionMinHeight,
               ),
-              child: FilledButton.icon(
-                onPressed: _adding
+              IconButton(
+                tooltip: 'Kurangi jumlah',
+                onPressed: _quantity <= 1
                     ? null
-                    : !widget.service.isSignedIn
-                    ? widget.onOpenAccount
-                    : canAdd
-                    ? () => _addToCart(product)
-                    : null,
-                icon: _adding
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.add_shopping_cart_rounded),
-                label: Text(
-                  !widget.service.isSignedIn
-                      ? 'Masuk untuk tambah'
-                      : canAdd
-                      ? 'Tambah ke keranjang'
-                      : 'Tidak tersedia',
-                ),
+                    : () => setState(() => _quantity--),
+                icon: const Icon(Icons.remove_circle_outline),
               ),
-            ),
-            if (!canAdd && widget.service.isSignedIn) ...[
-              const SizedBox(height: AppSpacing.sm),
-              const Text(
-                'Pembelian ditahan sampai harga, stok, dan paket terverifikasi.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.slate500, fontSize: 12),
+              Text(
+                '$_quantity',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              IconButton(
+                tooltip: 'Tambah jumlah',
+                onPressed:
+                    product.availableQuantity == null ||
+                        _quantity >= product.availableQuantity!
+                    ? null
+                    : () => setState(() => _quantity++),
+                icon: const Icon(Icons.add_circle_outline),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: AppSizes.primaryActionMinHeight,
+            ),
+            child: FilledButton.icon(
+              onPressed: _adding
+                  ? null
+                  : !widget.service.isSignedIn
+                  ? widget.onOpenAccount
+                  : canAdd
+                  ? () => _addToCart(product)
+                  : null,
+              icon: _adding
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add_shopping_cart_rounded),
+              label: Text(
+                !widget.service.isSignedIn
+                    ? 'Masuk untuk tambah'
+                    : canAdd
+                    ? 'Tambah ke keranjang'
+                    : 'Tidak tersedia',
+              ),
+            ),
+          ),
+          if (!canAdd && widget.service.isSignedIn) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const Text(
+              'Pembelian ditahan sampai harga, stok, dan paket terverifikasi.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.slate500, fontSize: 12),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
