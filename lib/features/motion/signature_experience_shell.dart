@@ -95,6 +95,44 @@ class SignatureExperienceViewModel {
     SignatureExperienceKind.transactionConfirmed => AppColors.successSurface,
   };
 
+  String get stageBackgroundAsset => switch (kind) {
+    SignatureExperienceKind.seeYouAgain =>
+      'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
+    SignatureExperienceKind.welcomeAboard ||
+    SignatureExperienceKind.transactionConfirmed =>
+      'assets/brand/motifs/brand-bg-header-wave-mint.png',
+  };
+
+  String get stageTag => switch (kind) {
+    SignatureExperienceKind.welcomeAboard => 'WELCOME ABOARD',
+    SignatureExperienceKind.seeYouAgain => 'SEE YOU AGAIN',
+    SignatureExperienceKind.transactionConfirmed => 'PAYMENT VERIFIED',
+  };
+
+  String get stageTitle => switch (kind) {
+    SignatureExperienceKind.welcomeAboard => 'Siap beraktivitas',
+    SignatureExperienceKind.seeYouAgain => 'Sampai bertemu lagi',
+    SignatureExperienceKind.transactionConfirmed => 'Terkonfirmasi server',
+  };
+
+  List<String> get storyboardBeats => switch (kind) {
+    SignatureExperienceKind.welcomeAboard => const [
+      'Arrival',
+      'Reveal',
+      'Hold',
+    ],
+    SignatureExperienceKind.seeYouAgain => const [
+      'Warm turn',
+      'Farewell wave',
+      'Hold',
+    ],
+    SignatureExperienceKind.transactionConfirmed => const [
+      'Verify',
+      'Confirm',
+      'Hold',
+    ],
+  };
+
   Color get accentSurface => switch (kind) {
     SignatureExperienceKind.welcomeAboard => AppColors.mint,
     SignatureExperienceKind.seeYouAgain => UiPalette.studio,
@@ -123,7 +161,7 @@ class SignatureExperienceViewModel {
 /// media (e.g. sealed Kardus Rin + separate parcel prop) is delivered and
 /// approved. This widget never simulates 3D with CSS or 2D image tweens and
 /// never blocks navigation on animation completion.
-class SignatureExperienceShell extends StatelessWidget {
+class SignatureExperienceShell extends StatefulWidget {
   final SignatureExperienceViewModel viewModel;
   final VoidCallback onPrimaryAction;
   final VoidCallback? onSecondaryAction;
@@ -138,10 +176,233 @@ class SignatureExperienceShell extends StatelessWidget {
   });
 
   @override
+  State<SignatureExperienceShell> createState() =>
+      _SignatureExperienceShellState();
+}
+
+class _SignatureExperienceShellState extends State<SignatureExperienceShell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final Animation<double> _fade;
+  late final Animation<Offset> _slide;
+  late final Animation<double> _badgeScale;
+  int _activeBeat = 2;
+
+  SignatureExperienceViewModel get viewModel => widget.viewModel;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+    final curved = CurvedAnimation(
+      parent: _entranceController,
+      curve: Curves.easeOutCubic,
+    );
+    _fade = curved;
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.035),
+      end: Offset.zero,
+    ).animate(curved);
+    _badgeScale = Tween<double>(begin: 0.88, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.2, 1.0, curve: Curves.easeOutBack),
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entranceController.value = 1.0;
+    } else if (!_entranceController.isCompleted &&
+        !_entranceController.isAnimating) {
+      _entranceController.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SignatureExperienceShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel.kind != widget.viewModel.kind) {
+      _activeBeat = 2;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _entranceController.value = 1.0;
+      } else {
+        _entranceController.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final card = Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 6),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(12),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(
+              child: BrandLogo(
+                variant: BrandLogoVariant.horizontal,
+                width: 148,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            _MediaStage(
+              viewModel: viewModel,
+              reduceMotion: reduceMotion,
+              activeBeat: _activeBeat,
+              onSelectBeat: (index) => setState(() => _activeBeat = index),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ScaleTransition(
+              scale: reduceMotion
+                  ? const AlwaysStoppedAnimation(1.0)
+                  : _badgeScale,
+              child: Align(
+                alignment: Alignment.center,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: viewModel.accentSurface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: viewModel.accentColor.withAlpha(55),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: viewModel.accentColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          viewModel.badgeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: viewModel.accentColor,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .55,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Semantics(
+              header: true,
+              child: Text(
+                viewModel.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 24,
+                  height: 1.2,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.4,
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              viewModel.message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.slate500,
+                fontSize: 14,
+                height: 1.5,
+              ),
+            ),
+            if (_hasSummaryDetails) ...[
+              const SizedBox(height: AppSpacing.lg),
+              _SummaryBox(
+                referenceLabel: viewModel.referenceLabel,
+                amountLabel: viewModel.amountLabel,
+              ),
+            ],
+            if (widget.showProductionMetadata) ...[
+              const SizedBox(height: AppSpacing.md),
+              _MotionStatusNote(
+                storyboardTitle: viewModel.storyboardTitle,
+                propNote: viewModel.propNote,
+                reduceMotion: reduceMotion,
+                hasApproved3dMedia: viewModel.hasApproved3dMedia,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.xl),
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.primaryActionMinHeight,
+              ),
+              child: FilledButton(
+                onPressed: widget.onPrimaryAction,
+                child: Text(
+                  viewModel.primaryActionLabel,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+            if (viewModel.secondaryActionLabel != null &&
+                widget.onSecondaryAction != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
+                child: OutlinedButton(
+                  onPressed: widget.onSecondaryAction,
+                  child: Text(
+                    viewModel.secondaryActionLabel!,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
     return Scaffold(
-      backgroundColor: AppColors.slate50,
+      backgroundColor: viewModel.stageSurface.withAlpha(110),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -150,155 +411,12 @@ class SignatureExperienceShell extends StatelessWidget {
               constraints: const BoxConstraints(
                 maxWidth: AppSizes.formMaxWidth,
               ),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(AppRadii.card + 6),
-                  border: Border.all(color: const Color(0xFFE2ECE8)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.navy900.withAlpha(12),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
+              child: reduceMotion
+                  ? card
+                  : FadeTransition(
+                      opacity: _fade,
+                      child: SlideTransition(position: _slide, child: card),
                     ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Center(
-                        child: BrandLogo(
-                          variant: BrandLogoVariant.horizontal,
-                          width: 148,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      _MediaStage(
-                        viewModel: viewModel,
-                        reduceMotion: reduceMotion,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                      Align(
-                        alignment: Alignment.center,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: viewModel.accentSurface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: viewModel.accentColor.withAlpha(55),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: viewModel.accentColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  viewModel.badgeLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: viewModel.accentColor,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: .55,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          viewModel.title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.navy900,
-                            fontSize: 24,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.4,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        viewModel.message,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppColors.slate500,
-                          fontSize: 14,
-                          height: 1.5,
-                        ),
-                      ),
-                      if (_hasSummaryDetails) ...[
-                        const SizedBox(height: AppSpacing.lg),
-                        _SummaryBox(
-                          referenceLabel: viewModel.referenceLabel,
-                          amountLabel: viewModel.amountLabel,
-                        ),
-                      ],
-                      if (showProductionMetadata) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        _MotionStatusNote(
-                          storyboardTitle: viewModel.storyboardTitle,
-                          propNote: viewModel.propNote,
-                          reduceMotion: reduceMotion,
-                          hasApproved3dMedia: viewModel.hasApproved3dMedia,
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xl),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: AppSizes.primaryActionMinHeight,
-                        ),
-                        child: FilledButton(
-                          onPressed: onPrimaryAction,
-                          child: Text(
-                            viewModel.primaryActionLabel,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                      if (viewModel.secondaryActionLabel != null &&
-                          onSecondaryAction != null) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: AppSizes.minTouch,
-                          ),
-                          child: OutlinedButton(
-                            onPressed: onSecondaryAction,
-                            child: Text(
-                              viewModel.secondaryActionLabel!,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
             ),
           ),
         ),
@@ -314,8 +432,15 @@ class SignatureExperienceShell extends StatelessWidget {
 class _MediaStage extends StatelessWidget {
   final SignatureExperienceViewModel viewModel;
   final bool reduceMotion;
+  final int activeBeat;
+  final ValueChanged<int> onSelectBeat;
 
-  const _MediaStage({required this.viewModel, required this.reduceMotion});
+  const _MediaStage({
+    required this.viewModel,
+    required this.reduceMotion,
+    required this.activeBeat,
+    required this.onSelectBeat,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -354,10 +479,17 @@ class _MediaStage extends StatelessWidget {
                       assetPath: posterPath,
                       semanticLabel: viewModel.storyboardTitle,
                       fit: BoxFit.contain,
-                      fallbackBuilder: (_) =>
-                          _FallbackPoster(viewModel: viewModel),
+                      fallbackBuilder: (_) => _FallbackPoster(
+                        viewModel: viewModel,
+                        activeBeat: activeBeat,
+                        onSelectBeat: onSelectBeat,
+                      ),
                     )
-                  : _FallbackPoster(viewModel: viewModel),
+                  : _FallbackPoster(
+                      viewModel: viewModel,
+                      activeBeat: activeBeat,
+                      onSelectBeat: onSelectBeat,
+                    ),
             ),
           ),
         ),
@@ -368,44 +500,142 @@ class _MediaStage extends StatelessWidget {
 
 class _FallbackPoster extends StatelessWidget {
   final SignatureExperienceViewModel viewModel;
+  final int activeBeat;
+  final ValueChanged<int> onSelectBeat;
 
-  const _FallbackPoster({required this.viewModel});
+  const _FallbackPoster({
+    required this.viewModel,
+    required this.activeBeat,
+    required this.onSelectBeat,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
+    final beats = viewModel.storyboardBeats;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        IgnorePointer(
+          child: Opacity(
+            opacity: .34,
+            child: Image.asset(
+              viewModel.stageBackgroundAsset,
+              fit: BoxFit.cover,
+              alignment: Alignment.bottomRight,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              const OngkirinParcelIllustration(compact: true),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    viewModel.fallbackIcon,
-                    size: 18,
-                    color: viewModel.accentColor,
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Fallback statis · aset 3D belum terpasang',
-                    style: TextStyle(
-                      color: viewModel.accentColor,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(225),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: viewModel.accentColor.withAlpha(42),
                     ),
                   ),
-                ],
+                  child: Text(
+                    viewModel.stageTag,
+                    style: TextStyle(
+                      color: viewModel.accentColor,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .6,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const OngkirinParcelIllustration(compact: true),
+                        const SizedBox(height: 6),
+                        Text(
+                          viewModel.stageTitle,
+                          style: const TextStyle(
+                            color: AppColors.navy900,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (var i = 0; i < beats.length; i++)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                child: InkWell(
+                                  onTap: () => onSelectBeat(i),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Tooltip(
+                                    message: beats[i],
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 180,
+                                      ),
+                                      width: i == activeBeat ? 18 : 7,
+                                      height: 7,
+                                      decoration: BoxDecoration(
+                                        color: i == activeBeat
+                                            ? viewModel.accentColor
+                                            : AppColors.slate200,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              viewModel.fallbackIcon,
+                              size: 16,
+                              color: viewModel.accentColor,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Fallback statis · aset 3D belum terpasang',
+                              style: TextStyle(
+                                color: viewModel.accentColor,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -6,12 +6,15 @@ import '../../core/config/supabase_config.dart';
 import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/validation/content_filter.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
 import '../auth/auth_screen.dart';
 import '../calculator/calculator_controller.dart';
+import '../info/about_ongkirin_screen.dart';
+import '../info/info_help_screen.dart';
 import 'account_controller.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -391,17 +394,32 @@ class _AccountScreenState extends State<AccountScreen> {
           const Divider(height: 1, indent: 68),
           ListTile(
             leading: _menuIcon(
+              Icons.help_outline_rounded,
+              tint: const Color(0xFFE8F6FC),
+              fg: const Color(0xFF0284C7),
+            ),
+            title: const Text(
+              'Info & Bantuan',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Panduan cek ongkir, belanja, dan FAQ'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openInfoHelp,
+          ),
+          const Divider(height: 1, indent: 68),
+          ListTile(
+            leading: _menuIcon(
               Icons.info_outline_rounded,
               tint: const Color(0xFFF5ECFF),
               fg: const Color(0xFF7C3AED),
             ),
             title: const Text(
-              'Info Ongkirin',
+              'Tentang Ongkirin',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Kalkulator RajaOngkir dan commerce demo'),
+            subtitle: const Text('Brand story, karakter, dan lisensi'),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => _showInfo(),
+            onTap: _openAbout,
           ),
         ],
       ),
@@ -423,24 +441,29 @@ class _AccountScreenState extends State<AccountScreen> {
     final profile = widget.controller.profile;
     final name = TextEditingController(text: profile?.fullName ?? '');
     final phone = TextEditingController(text: profile?.phone ?? '');
+    final formKey = GlobalKey<FormState>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Edit profil'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'Nama lengkap'),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Nomor telepon'),
-            ),
-          ],
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Nama lengkap'),
+                validator: ContentFilter.validateDisplayName,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Nomor telepon'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -448,7 +471,11 @@ class _AccountScreenState extends State<AccountScreen> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(context, true);
+              }
+            },
             child: const Text('Simpan'),
           ),
         ],
@@ -514,17 +541,16 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  void _showInfo() {
-    showAboutDialog(
-      context: context,
-      applicationName: 'Ongkirin',
-      applicationVersion: 'Demo R2',
-      children: const [
-        Text(
-          'Kalkulator ongkir RajaOngkir dan commerce demo terisolasi. Pembayaran hanya Midtrans Sandbox saat gate dinyalakan.',
-        ),
-      ],
-    );
+  void _openInfoHelp() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const InfoHelpScreen()));
+  }
+
+  void _openAbout() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AboutOngkirinScreen()));
   }
 
   String _initials(String value) {

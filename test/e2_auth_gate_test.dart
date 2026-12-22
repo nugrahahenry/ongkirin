@@ -14,23 +14,84 @@ void main() {
   testWidgets('auth screen switches login and registration safely', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 960));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     final service = SupabaseRestService();
     addTearDown(service.close);
     await tester.pumpWidget(MaterialApp(home: AuthScreen(service: service)));
 
     expect(find.text('Masuk ke Ongkirin'), findsOneWidget);
-    expect(find.text('Lanjutkan dengan Google'), findsNothing);
+    expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
+    expect(find.text('UI saja'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
 
-    await tester.tap(find.text('Belum punya akun? Daftar'));
+    await tester.tap(find.text('Lanjutkan dengan Google'));
     await tester.pump();
+    expect(
+      find.text('Login Google belum dikonfigurasi untuk aplikasi ini.'),
+      findsOneWidget,
+    );
 
+    // Trigger validation errors in Login mode, then switch to Register and confirm
+    // no stale error text migrates onto the wrong field.
+    final loginBtn = find.widgetWithText(FilledButton, 'Masuk');
+    await tester.ensureVisible(loginBtn);
+    await tester.tap(loginBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan email yang valid.'), findsOneWidget);
+
+    final switchToRegister = find.text('Belum punya akun? Daftar');
+    await tester.ensureVisible(switchToRegister);
+    await tester.pumpAndSettle();
+    await tester.tap(switchToRegister);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masukkan email yang valid.'), findsNothing);
+    expect(find.text('Password minimal 6 karakter.'), findsNothing);
     expect(find.text('Nama lengkap'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Buat akun'), findsOneWidget);
+    expect(find.text('Info & Bantuan'), findsOneWidget);
+    expect(find.text('Tentang Ongkirin'), findsOneWidget);
+    expect(find.text('Kekuatan password'), findsOneWidget);
+    expect(find.text('Belum diisi'), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Buat akun'));
-    await tester.pump();
+    final createBtn = find.widgetWithText(FilledButton, 'Buat akun');
+    await tester.scrollUntilVisible(
+      createBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
     expect(find.text('Nama belum diisi.'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.widgetWithText(TextFormField, 'Nama lengkap'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nama lengkap'),
+      'b@ngs4t test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'Aman!2026',
+    );
+    await tester.pump();
+    expect(find.text('Sangat kuat'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      createBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(createBtn);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Gunakan nama yang sopan tanpa kata kasar.'),
+      findsOneWidget,
+    );
   });
 
   group('Supabase auth redirect gate', () {

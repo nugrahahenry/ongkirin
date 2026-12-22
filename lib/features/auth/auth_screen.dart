@@ -6,7 +6,10 @@ import '../../core/config/supabase_config.dart';
 import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/validation/content_filter.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../info/about_ongkirin_screen.dart';
+import '../info/info_help_screen.dart';
 import '../../data/models/supabase_session.dart';
 import '../../data/services/supabase_rest_service.dart';
 
@@ -38,13 +41,19 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    _passwordController.addListener(_onPasswordDraftChanged);
     _sessionSubscription = service.sessionChanges.listen((_) {
       if (mounted) setState(() {});
     });
   }
 
+  void _onPasswordDraftChanged() {
+    if (_registerMode && mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _passwordController.removeListener(_onPasswordDraftChanged);
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -114,6 +123,7 @@ class _AuthScreenState extends State<AuthScreen> {
   void _toggleAuthMode() {
     if (_loading) return;
     _clearPasswordFields();
+    _formKey.currentState?.reset();
     setState(() {
       _registerMode = !_registerMode;
       _message = null;
@@ -214,7 +224,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 AppSpacing.lg,
                 AppSpacing.lg,
                 AppSpacing.lg,
-                AppSpacing.xxl,
+                104,
               ),
               children: [
                 _buildAuthIntro(),
@@ -223,6 +233,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   _buildConnectedState(session)
                 else
                   _buildAuthForm(),
+                const SizedBox(height: AppSpacing.md),
+                _buildPublicInfoLinks(),
               ],
             ),
           ),
@@ -357,29 +369,22 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
       child: Column(
         children: [
-          if (googleReady) ...[
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: OutlinedButton.icon(
-                onPressed: _loading ? null : _signInWithGoogle,
-                icon: const Icon(Icons.login_rounded),
-                label: const Text('Lanjutkan dengan Google'),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            const Row(
-              children: [
-                Expanded(child: Divider()),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: Text('atau'),
+          _buildGoogleButton(googleReady: googleReady),
+          const SizedBox(height: AppSpacing.md),
+          const Row(
+            children: [
+              Expanded(child: Divider()),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Text(
+                  'atau',
+                  style: TextStyle(color: AppColors.slate500, fontSize: 12.5),
                 ),
-                Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-          ],
+              ),
+              Expanded(child: Divider()),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
           AutofillGroup(
             child: Form(
               key: _formKey,
@@ -387,6 +392,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 children: [
                   if (_registerMode) ...[
                     TextFormField(
+                      key: const ValueKey('auth-name'),
                       controller: _nameController,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
@@ -394,18 +400,12 @@ class _AuthScreenState extends State<AuthScreen> {
                         labelText: 'Nama lengkap',
                         prefixIcon: Icon(Icons.person_outline_rounded),
                       ),
-                      validator: (value) {
-                        final name = value?.trim() ?? '';
-                        if (name.isEmpty) return 'Nama belum diisi.';
-                        if (name.length > 100) {
-                          return 'Nama maksimal 100 karakter.';
-                        }
-                        return null;
-                      },
+                      validator: ContentFilter.validateDisplayName,
                     ),
                     const SizedBox(height: AppSpacing.md),
                   ],
                   TextFormField(
+                    key: const ValueKey('auth-email'),
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -424,6 +424,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   _buildPasswordField(
+                    fieldKey: const ValueKey('auth-password'),
                     controller: _passwordController,
                     label: 'Password',
                     visible: _passwordVisible,
@@ -435,8 +436,11 @@ class _AuthScreenState extends State<AuthScreen> {
                         : null,
                   ),
                   if (_registerMode) ...[
-                    const SizedBox(height: AppSpacing.md + 4),
+                    const SizedBox(height: AppSpacing.sm + 2),
+                    _PasswordStrengthMeter(password: _passwordController.text),
+                    const SizedBox(height: AppSpacing.md),
                     _buildPasswordField(
+                      fieldKey: const ValueKey('auth-confirm-password'),
                       controller: _confirmPasswordController,
                       label: 'Konfirmasi password',
                       visible: _confirmPasswordVisible,
@@ -492,7 +496,143 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  Widget _buildGoogleButton({required bool googleReady}) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: 50,
+      ),
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: Color(0xFFD5E1DD), width: 1.2),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+        onPressed: _loading ? null : _signInWithGoogle,
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 4,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: AppColors.slate50,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFD5E1DD)),
+              ),
+              alignment: Alignment.center,
+              child: const Text(
+                'G',
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const Text(
+              'Lanjutkan dengan Google',
+              style: TextStyle(
+                color: AppColors.navy900,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (!googleReady)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.slate50,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.slate200),
+                ),
+                child: const Text(
+                  'UI saja',
+                  style: TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPublicInfoLinks() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F6FC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.help_outline_rounded,
+                color: Color(0xFF0284C7),
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Info & Bantuan',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+            subtitle: const Text('Panduan cek ongkir, belanja, dan FAQ'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const InfoHelpScreen()),
+            ),
+          ),
+          const Divider(height: 1, indent: 64),
+          ListTile(
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5ECFF),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.info_outline_rounded,
+                color: Color(0xFF7C3AED),
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Tentang Ongkirin',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+            subtitle: const Text('Brand story, karakter, dan lisensi'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AboutOngkirinScreen(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPasswordField({
+    Key? fieldKey,
     required TextEditingController controller,
     required String label,
     required bool visible,
@@ -501,6 +641,7 @@ class _AuthScreenState extends State<AuthScreen> {
     required FormFieldValidator<String> validator,
   }) {
     return TextFormField(
+      key: fieldKey,
       controller: controller,
       obscureText: !visible,
       autofillHints: autofillHints,
@@ -522,3 +663,108 @@ class _AuthScreenState extends State<AuthScreen> {
 }
 
 void _ignoreAuthImageError(Object error, StackTrace? stackTrace) {}
+
+class _PasswordStrengthMeter extends StatelessWidget {
+  final String password;
+
+  const _PasswordStrengthMeter({required this.password});
+
+  @override
+  Widget build(BuildContext context) {
+    final result = PasswordStrengthEvaluator.evaluate(password);
+    return Semantics(
+      label: 'Kekuatan password: ${result.label}',
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm + 4),
+        decoration: BoxDecoration(
+          color: AppColors.slate50,
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          border: Border.all(color: const Color(0xFFE2ECE8)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Kekuatan password',
+                    style: TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  result.label,
+                  style: TextStyle(
+                    color: result.score == 0
+                        ? AppColors.slate500
+                        : result.color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 1; i <= 4; i++) ...[
+                  if (i > 1) const SizedBox(width: 6),
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i <= result.score
+                            ? result.color
+                            : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                _checkItem('8+ karakter', result.hasMinLength),
+                _checkItem('Huruf besar & kecil', result.hasUpperAndLower),
+                _checkItem('Angka', result.hasDigit),
+                _checkItem('Simbol', result.hasSymbol),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _checkItem(String label, bool met) {
+    final color = met ? AppColors.teal700 : AppColors.slate500;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          met ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 13.5,
+          color: color,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: met ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
