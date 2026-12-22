@@ -128,9 +128,11 @@ class CatalogProductCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                SizedBox(
-                  width: double.infinity,
-                  height: AppSizes.minTouch,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: double.infinity,
+                    minHeight: AppSizes.minTouch,
+                  ),
                   child: _buildAction(canAdd),
                 ),
               ],

@@ -70,6 +70,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 title: 'Toko',
                 titleWidget: const OngkirinBrandMark(),
                 light: true,
+                backgroundAsset:
+                    'assets/brand/motifs/brand-bg-header-wave-mint.png',
                 actions: [
                   IconButton(
                     tooltip: 'Notifikasi',
@@ -371,7 +373,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
               );
             }
-            final columns = constraints.maxWidth >= 352 ? 3 : 2;
+            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final columns = textScale >= 1.35 || constraints.maxWidth < 312
+                ? 1
+                : textScale >= 1.2 || constraints.maxWidth < 352
+                ? 2
+                : 3;
             final cardWidth =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
@@ -643,7 +650,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final columns = constraints.maxWidth < 360 || textScale >= 1.7
+        final columns = constraints.maxWidth < 312 || textScale >= 1.7
             ? 1
             : constraints.maxWidth >= AppSizes.wideBreakpoint
             ? 4

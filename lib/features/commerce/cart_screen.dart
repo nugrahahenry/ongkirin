@@ -168,9 +168,13 @@ class _CartScreenState extends State<CartScreen> {
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               children: [
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.md,
+                  runSpacing: 4,
                   children: [
-                    const Expanded(child: Text('Subtotal')),
+                    const Text('Subtotal'),
                     Text(
                       subtotal,
                       style: const TextStyle(fontWeight: FontWeight.w800),
@@ -178,9 +182,13 @@ class _CartScreenState extends State<CartScreen> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                const Row(
+                const Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.md,
+                  runSpacing: 4,
                   children: [
-                    Expanded(child: Text('Ongkir')),
+                    Text('Ongkir'),
                     Text(
                       'Dihitung saat checkout',
                       style: TextStyle(color: AppColors.slate500),
@@ -188,15 +196,18 @@ class _CartScreenState extends State<CartScreen> {
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                SizedBox(
-                  width: double.infinity,
-                  height: AppSizes.primaryActionMinHeight,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: double.infinity,
+                    minHeight: AppSizes.primaryActionMinHeight,
+                  ),
                   child: FilledButton(
                     onPressed: checkoutEnabled ? widget.onOpenCheckout : null,
                     child: Text(
                       checkoutEnabled
                           ? 'Lanjut checkout'
                           : 'Checkout v2 belum aktif',
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
@@ -214,9 +225,11 @@ class _CartScreenState extends State<CartScreen> {
         ),
         if (_selectedIds.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
-          SizedBox(
-            width: double.infinity,
-            height: AppSizes.minTouch,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: AppSizes.minTouch,
+            ),
             child: OutlinedButton.icon(
               onPressed: _deleting ? null : _deleteSelected,
               icon: _deleting

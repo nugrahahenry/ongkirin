@@ -178,7 +178,10 @@ class _AddressScreenState extends State<AddressScreen> {
               ),
             ],
             const SizedBox(height: AppSpacing.sm),
-            Row(
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 TextButton.icon(
                   onPressed: () => _openForm(address),
@@ -192,7 +195,6 @@ class _AddressScreenState extends State<AddressScreen> {
                   icon: const Icon(Icons.star_outline_rounded),
                   label: const Text('Jadikan default'),
                 ),
-                const Spacer(),
                 IconButton(
                   tooltip: 'Hapus alamat',
                   onPressed: () => _delete(address),

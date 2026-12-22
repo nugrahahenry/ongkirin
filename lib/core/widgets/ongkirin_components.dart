@@ -10,6 +10,7 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget> actions;
   final VoidCallback? onBack;
   final bool light;
+  final String? backgroundAsset;
 
   const OngkirinHeader({
     super.key,
@@ -18,6 +19,7 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.onBack,
     this.light = false,
+    this.backgroundAsset,
   });
 
   @override
@@ -25,6 +27,7 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final motif = backgroundAsset;
     return AppBar(
       title: titleWidget ?? Text(title),
       leading: onBack == null
@@ -37,6 +40,20 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
       actions: actions,
       backgroundColor: light ? AppColors.mint : AppColors.navy900,
       foregroundColor: light ? AppColors.navy900 : Colors.white,
+      flexibleSpace: motif == null
+          ? null
+          : IgnorePointer(
+              child: Opacity(
+                opacity: .28,
+                child: Image.asset(
+                  motif,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topRight,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
     );
   }
 }
@@ -228,9 +245,11 @@ class PrimaryAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = SizedBox(
-      width: double.infinity,
-      height: AppSizes.primaryActionMinHeight,
+    final button = ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: AppSizes.primaryActionMinHeight,
+      ),
       child: FilledButton.icon(
         onPressed: busy ? null : onPressed,
         icon: busy
@@ -240,7 +259,7 @@ class PrimaryAction extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               )
             : Icon(icon ?? Icons.arrow_forward_rounded),
-        label: Text(busy ? '$label...' : label),
+        label: Text(busy ? '$label...' : label, textAlign: TextAlign.center),
       ),
     );
     if (disabledReason == null || onPressed != null) return button;
@@ -443,9 +462,11 @@ class OrderStatusChip extends StatelessWidget {
           children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(color: color, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),

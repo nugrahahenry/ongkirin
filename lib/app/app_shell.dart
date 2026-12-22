@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_colors.dart';
 import '../core/widgets/ongkirin_components.dart';
 import '../data/models/catalog_page.dart';
 import '../data/models/order_detail.dart';
@@ -207,17 +208,26 @@ class _AppShellState extends State<AppShell> {
                     child: FloatingActionButton(
                       onPressed: _openCalculator,
                       tooltip: 'Cek ongkir',
+                      backgroundColor: AppColors.teal700,
+                      foregroundColor: Colors.white,
                       shape: const CircleBorder(),
                       child: const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.calculate_rounded, size: 28),
-                          SizedBox(height: 2),
-                          Text(
-                            'Cek Ongkir',
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
+                          Icon(Icons.calculate_rounded, size: 24),
+                          SizedBox(height: 1),
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 4),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Cek Ongkir',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -295,7 +305,16 @@ class _AppShellState extends State<AppShell> {
               children: [
                 Icon(selected ? selectedIcon : icon),
                 const SizedBox(height: 2),
-                Text(label, style: const TextStyle(fontSize: 12)),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

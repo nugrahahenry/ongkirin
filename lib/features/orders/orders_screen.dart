@@ -260,46 +260,67 @@ class _OrdersScreenState extends State<OrdersScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.mint,
-                      borderRadius: BorderRadius.circular(AppRadii.input),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.inventory_2_outlined,
-                      color: AppColors.teal700,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          order.invoiceNumber.trim().isEmpty
-                              ? 'Nomor pesanan belum tersedia'
-                              : order.invoiceNumber,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final textScale =
+                      MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final stackStatus =
+                      constraints.maxWidth < 340 || textScale >= 1.4;
+                  final statusChip = _StatusLabel(
+                    label: label,
+                    kind: order.statusKind,
+                  );
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.mint,
+                          borderRadius: BorderRadius.circular(AppRadii.input),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          createdLabel,
-                          style: const TextStyle(
-                            color: AppColors.slate500,
-                            fontSize: 12,
-                          ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.inventory_2_outlined,
+                          color: AppColors.teal700,
                         ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              order.invoiceNumber.trim().isEmpty
+                                  ? 'Nomor pesanan belum tersedia'
+                                  : order.invoiceNumber,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              createdLabel,
+                              style: const TextStyle(
+                                color: AppColors.slate500,
+                                fontSize: 12,
+                              ),
+                            ),
+                            if (stackStatus) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              statusChip,
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (!stackStatus) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        statusChip,
                       ],
-                    ),
-                  ),
-                  _StatusLabel(label: label, kind: order.statusKind),
-                ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(

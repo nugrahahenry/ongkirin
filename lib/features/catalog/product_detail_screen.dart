@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/product.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
@@ -89,53 +91,82 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (maxQuantity != null && _quantity > maxQuantity) {
       _quantity = maxQuantity == 0 ? 1 : maxQuantity;
     }
-    return RefreshIndicator(
-      onRefresh: () => _controller.load(refresh: true),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          120,
+    final detailsColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          product.name,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
         ),
-        children: [
-          _buildGallery(product),
-          const SizedBox(height: AppSpacing.xl),
-          Text(
-            product.name,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          product.hasValidPrice
+              ? OngkirinFormatters.idr(product.price)
+              : 'Harga belum tersedia',
+          style: const TextStyle(
+            color: AppColors.teal700,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _buildAvailability(product),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSpecs(product),
+        if (product.description.trim().isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const Text(
+            'Deskripsi',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            product.hasValidPrice
-                ? OngkirinFormatters.idr(product.price)
-                : 'Harga belum tersedia',
-            style: const TextStyle(
-              color: AppColors.teal700,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _buildAvailability(product),
-          const SizedBox(height: AppSpacing.lg),
-          _buildSpecs(product),
-          if (product.description.trim().isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
-            const Text(
-              'Deskripsi',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(product.description, style: const TextStyle(height: 1.5)),
-          ],
-          if (product.isBundle) ...[
-            const SizedBox(height: AppSpacing.xl),
-            _buildBundle(product),
-          ],
-          const SizedBox(height: AppSpacing.xl),
-          _buildPurchaseArea(product),
+          Text(product.description, style: const TextStyle(height: 1.5)),
         ],
+        if (product.isBundle) ...[
+          const SizedBox(height: AppSpacing.xl),
+          _buildBundle(product),
+        ],
+        const SizedBox(height: AppSpacing.xl),
+        _buildPurchaseArea(product),
+      ],
+    );
+    return RefreshIndicator(
+      onRefresh: () => _controller.load(refresh: true),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final split = constraints.maxWidth >= 760;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppSizes.contentMaxWidth,
+              ),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  120,
+                ),
+                children: [
+                  if (split)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 5, child: _buildGallery(product)),
+                        const SizedBox(width: AppSpacing.xl),
+                        Expanded(flex: 6, child: detailsColumn),
+                      ],
+                    )
+                  else ...[
+                    _buildGallery(product),
+                    const SizedBox(height: AppSpacing.xl),
+                    detailsColumn,
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -148,17 +179,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           aspectRatio: 4 / 3,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: const Color(0xFFF5F3EE),
+              color: UiPalette.studio,
               borderRadius: BorderRadius.circular(AppRadii.card),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(AppRadii.card),
               child: image == null
-                  ? _placeholder()
+                  ? _placeholder(product.name)
                   : Image.network(
                       image.imageUrl,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => _placeholder(),
+                      errorBuilder: (_, _, _) => _placeholder(product.name),
                     ),
             ),
           ),
@@ -195,7 +226,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       child: Image.network(
                         _controller.gallery[index].imageUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => _placeholder(),
+                        errorBuilder: (_, _, _) => _placeholder(product.name),
                       ),
                     ),
                   ),
@@ -208,16 +239,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _placeholder() {
-    return Container(
-      color: AppColors.mint,
-      alignment: Alignment.center,
-      child: const Icon(
-        Icons.inventory_2_outlined,
-        size: 52,
-        color: AppColors.teal700,
-      ),
-    );
+  Widget _placeholder(String productName) {
+    return ProductArtworkPlaceholder(productName: productName, iconSize: 52);
   }
 
   Widget _buildAvailability(Product product) {
@@ -375,9 +398,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              height: AppSizes.primaryActionMinHeight,
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: double.infinity,
+                minHeight: AppSizes.primaryActionMinHeight,
+              ),
               child: FilledButton.icon(
                 onPressed: _adding
                     ? null
