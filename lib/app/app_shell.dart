@@ -11,6 +11,7 @@ import '../data/services/supabase_rest_service.dart';
 import '../features/account/account_screen.dart';
 import '../features/account/account_controller.dart';
 import '../features/addresses/address_controller.dart';
+import '../features/auth/auth_screen.dart';
 import '../features/calculator/calculator_controller.dart';
 import '../features/calculator/home_screen.dart';
 import '../features/catalog/catalog_controller.dart';
@@ -66,7 +67,7 @@ class _AppShellState extends State<AppShell> {
       commerceController: widget.commerceController,
       onOpenCommerce: _openCommerce,
       onSearchCommerce: _searchCommerce,
-      onOpenAccount: () => _selectRoot(3),
+      onOpenAccount: () => _openAuthOrAccount(returnToAccount: false),
       onOpenProduct: _openProduct,
       onOpenCalculator: _openCalculator,
       onOpenCart: _openCart,
@@ -74,7 +75,7 @@ class _AppShellState extends State<AppShell> {
     CommerceScreen(
       catalogController: widget.catalogController,
       controller: widget.commerceController,
-      onOpenAccount: () => _selectRoot(3),
+      onOpenAccount: () => _openAuthOrAccount(returnToAccount: false),
       onOpenProduct: _openProduct,
       onOpenCart: _openCart,
     ),
@@ -84,7 +85,7 @@ class _AppShellState extends State<AppShell> {
       service: widget.service,
       paymentController: widget.paymentController,
       commerceController: widget.commerceController,
-      onOpenAccount: () => _selectRoot(3),
+      onOpenAccount: () => _openAuthOrAccount(returnToAccount: false),
       initialFilter: _ordersFocusFilter,
     ),
     AccountScreen(
@@ -93,15 +94,52 @@ class _AppShellState extends State<AppShell> {
       addressController: widget.addressController,
       calculatorController: widget.calculatorController,
       onOpenOrders: () => _selectRoot(2),
+      onBackHome: () => _selectRoot(0),
     ),
   ];
 
   void _selectRoot(int index) {
     if (!mounted) return;
+    if (index == 3 && !widget.service.isSignedIn) {
+      _openAuthPage(returnToAccount: true);
+      return;
+    }
     setState(() {
       _selectedIndex = index;
       if (index != 2) _ordersFocusFilter = null;
     });
+  }
+
+  void _openAuthOrAccount({required bool returnToAccount}) {
+    if (!widget.service.isSignedIn) {
+      _openAuthPage(returnToAccount: returnToAccount);
+      return;
+    }
+    _selectRoot(3);
+  }
+
+  void _openAuthPage({required bool returnToAccount}) {
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: false,
+        builder: (routeContext) => AuthScreen(
+          service: widget.service,
+          onBack: () => Navigator.of(routeContext).pop(),
+          onAuthenticated: () {
+            if (Navigator.of(routeContext).canPop()) {
+              Navigator.of(routeContext).pop();
+            }
+            if (returnToAccount && mounted) {
+              setState(() {
+                _selectedIndex = 3;
+                _ordersFocusFilter = null;
+              });
+            }
+          },
+        ),
+      ),
+    );
   }
 
   void _openCalculator() {
@@ -110,7 +148,7 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => HomeScreen(
           controller: widget.calculatorController,
           onOpenApiSetup: widget.onOpenApiSetup,
-          onOpenAccount: () => _selectRoot(3),
+          onOpenAccount: _openAccountFromOverlay,
           onOpenCommerce: () => _selectRoot(1),
         ),
       ),
@@ -149,7 +187,7 @@ class _AppShellState extends State<AppShell> {
           productId: product.id,
           service: widget.service,
           commerceController: widget.commerceController,
-          onOpenAccount: () => _selectRoot(3),
+          onOpenAccount: _openAccountFromOverlay,
         ),
       ),
     );
@@ -183,6 +221,10 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openAccountFromOverlay() {
+    if (!widget.service.isSignedIn) {
+      _openAuthPage(returnToAccount: false);
+      return;
+    }
     Navigator.of(context).popUntil((route) => route.isFirst);
     _selectRoot(3);
   }
@@ -198,13 +240,14 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final hideChrome = _selectedIndex == 3 && !widget.service.isSignedIn;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppSizes.compactBreakpoint;
         final desktop = constraints.maxWidth >= AppSizes.wideBreakpoint;
         final content = IndexedStack(index: _selectedIndex, children: _roots);
         return Scaffold(
-          body: wide
+          body: wide && !hideChrome
               ? Row(
                   children: [
                     _buildSidebar(expanded: desktop),
@@ -212,8 +255,10 @@ class _AppShellState extends State<AppShell> {
                   ],
                 )
               : content,
-          bottomNavigationBar: wide ? null : _buildNavigationBar(),
-          floatingActionButton: wide
+          bottomNavigationBar: wide || hideChrome
+              ? null
+              : _buildNavigationBar(),
+          floatingActionButton: wide || hideChrome
               ? null
               : Semantics(
                   button: true,

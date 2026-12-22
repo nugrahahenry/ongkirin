@@ -23,6 +23,7 @@ class AccountScreen extends StatefulWidget {
   final AddressController addressController;
   final CalculatorController calculatorController;
   final VoidCallback onOpenOrders;
+  final VoidCallback? onBackHome;
 
   const AccountScreen({
     super.key,
@@ -31,6 +32,7 @@ class AccountScreen extends StatefulWidget {
     required this.addressController,
     required this.calculatorController,
     required this.onOpenOrders,
+    this.onBackHome,
   });
 
   @override
@@ -62,7 +64,7 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.service.isSignedIn) {
-      return AuthScreen(service: widget.service);
+      return AuthScreen(service: widget.service, onBack: widget.onBackHome);
     }
     return AnimatedBuilder(
       animation: widget.controller,

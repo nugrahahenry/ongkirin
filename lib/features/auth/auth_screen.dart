@@ -15,8 +15,15 @@ import '../../data/services/supabase_rest_service.dart';
 
 class AuthScreen extends StatefulWidget {
   final SupabaseRestService service;
+  final VoidCallback? onBack;
+  final VoidCallback? onAuthenticated;
 
-  const AuthScreen({super.key, required this.service});
+  const AuthScreen({
+    super.key,
+    required this.service,
+    this.onBack,
+    this.onAuthenticated,
+  });
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -88,6 +95,9 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       _clearPasswordFields();
       if (mounted) OngkirinFeedback.showSuccess(context, _message!);
+      if (mounted && service.isSignedIn && widget.onAuthenticated != null) {
+        widget.onAuthenticated!();
+      }
     } on SupabaseRestException catch (error) {
       final verificationNotice =
           _registerMode &&
@@ -208,12 +218,18 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final session = service.session;
+    final backAction =
+        widget.onBack ??
+        (Navigator.of(context).canPop()
+            ? () => Navigator.of(context).pop()
+            : null);
     return Scaffold(
-      appBar: const OngkirinHeader(
+      appBar: OngkirinHeader(
         title: 'Akun Ongkirin',
-        titleWidget: OngkirinBrandMark(compact: true),
+        titleWidget: const OngkirinBrandMark(compact: true),
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
+        onBack: backAction,
       ),
       body: SafeArea(
         child: Center(
@@ -515,23 +531,10 @@ class _AuthScreenState extends State<AuthScreen> {
           spacing: 10,
           runSpacing: 4,
           children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: AppColors.slate50,
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFD5E1DD)),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'G',
-                style: TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CustomPaint(painter: _GoogleGLogoPainter()),
             ),
             const Text(
               'Lanjutkan dengan Google',
@@ -663,6 +666,65 @@ class _AuthScreenState extends State<AuthScreen> {
 }
 
 void _ignoreAuthImageError(Object error, StackTrace? stackTrace) {}
+
+/// Crisp vector Google "G" mark (red/yellow/green/blue) so the button looks
+/// authentic at any DPI without relying on a raster asset or extra package.
+class _GoogleGLogoPainter extends CustomPainter {
+  const _GoogleGLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w / 2, h / 2);
+    final radius = w * 0.41;
+    final stroke = w * 0.19;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt
+      ..isAntiAlias = true;
+
+    const deg = 3.141592653589793 / 180;
+
+    // Blue right-bottom arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -8 * deg, 58 * deg, false, paint);
+
+    // Green bottom arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 48 * deg, 88 * deg, false, paint);
+
+    // Yellow left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 134 * deg, 92 * deg, false, paint);
+
+    // Red top arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, 224 * deg, 94 * deg, false, paint);
+
+    // Blue horizontal crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final barTop = center.dy - stroke * 0.46;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        center.dx - w * 0.02,
+        barTop,
+        radius + stroke * 0.50,
+        stroke * 0.94,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
 
 class _PasswordStrengthMeter extends StatelessWidget {
   final String password;
