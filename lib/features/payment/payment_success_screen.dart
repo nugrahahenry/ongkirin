@@ -7,12 +7,14 @@ import '../../core/widgets/ongkirin_components.dart';
 
 class PaymentSuccessScreen extends StatelessWidget {
   final int total;
+  final String? invoiceNumber;
   final VoidCallback onBackToOrder;
   final VoidCallback onBackToHome;
 
   const PaymentSuccessScreen({
     super.key,
     required this.total,
+    this.invoiceNumber,
     required this.onBackToOrder,
     required this.onBackToHome,
   });
@@ -117,6 +119,48 @@ class PaymentSuccessScreen extends StatelessWidget {
                             ],
                           ),
                         ),
+                        if (invoiceNumber?.trim().isNotEmpty == true) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withAlpha(180),
+                              borderRadius: BorderRadius.circular(
+                                AppRadii.card,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.confirmation_number_outlined,
+                                  color: AppColors.teal700,
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                const Expanded(
+                                  child: Text(
+                                    'Nomor pesanan',
+                                    style: TextStyle(
+                                      color: AppColors.slate500,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    invoiceNumber!,
+                                    textAlign: TextAlign.end,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: AppColors.navy900,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: AppSpacing.lg),
                         SizedBox(
                           width: double.infinity,

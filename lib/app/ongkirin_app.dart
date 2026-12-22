@@ -51,6 +51,9 @@ class _OngkirinAppState extends State<OngkirinApp> {
       return;
     }
     await WidgetsBinding.instance.endOfFrame;
+    _scaffoldMessengerKey.currentState?.showSnackBar(
+      const SnackBar(content: Text('Memeriksa settlement Midtrans Sandbox...')),
+    );
     try {
       await _dependencies.supabase.restoreSession();
       final orders = await _dependencies.supabase.fetchOrders();
@@ -69,6 +72,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
             MaterialPageRoute(
               builder: (_) => PaymentSuccessScreen(
                 total: order.total,
+                invoiceNumber: order.invoiceNumber,
                 onBackToOrder: () => navigator.pop(),
                 onBackToHome: () => navigator.pop(),
               ),
