@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/models/checkout_v2.dart';
 import '../../data/repositories/checkout_v2_repository.dart';
+import '../../data/services/supabase_rest_service.dart';
 
 enum CheckoutV2State {
   editing,
@@ -97,11 +98,14 @@ class CheckoutV2Controller extends ChangeNotifier {
       if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
       services = List.unmodifiable(result);
       state = CheckoutV2State.servicesReady;
-    } catch (_) {
+    } catch (error) {
       if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
       services = const [];
       state = CheckoutV2State.error;
-      errorMessage = 'Layanan kurir belum dapat dimuat. Coba lagi.';
+      errorMessage = friendlyCheckoutError(
+        error,
+        fallback: 'Layanan kurir belum dapat dimuat. Coba lagi.',
+      );
     }
     notifyListeners();
   }
@@ -156,10 +160,13 @@ class CheckoutV2Controller extends ChangeNotifier {
       if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
       state = CheckoutV2State.error;
       errorMessage = error.message;
-    } catch (_) {
+    } catch (error) {
       if (!_isCurrent(request, capturedOwner, capturedRevision)) return;
       state = CheckoutV2State.error;
-      errorMessage = 'Quote checkout belum dapat dibuat. Coba lagi.';
+      errorMessage = friendlyCheckoutError(
+        error,
+        fallback: 'Quote checkout belum dapat dibuat. Coba lagi.',
+      );
     }
     notifyListeners();
   }
@@ -177,6 +184,36 @@ class CheckoutV2Controller extends ChangeNotifier {
     _requestEpoch++;
     super.dispose();
   }
+}
+
+/// Maps backend and transport failures into actionable Indonesian UX copy
+/// without exposing secrets or raw stack traces.
+String friendlyCheckoutError(Object error, {required String fallback}) {
+  if (error is FormatException) return error.message;
+  if (error is SupabaseRestException) {
+    final code = error.statusCode;
+    final msg = error.message.trim();
+    final lower = msg.toLowerCase();
+    if (code == 429 ||
+        lower.contains('daily limit') ||
+        lower.contains('kuota harian')) {
+      return 'Kuota harian layanan ongkir sedang habis. Coba lagi nanti atau periksa API key backend.';
+    }
+    if (code == 401 || lower.contains('sesi login')) {
+      return 'Sesi login sudah berakhir. Silakan masuk kembali.';
+    }
+    if (code == 409 || lower.contains('cart berubah')) {
+      return 'Isi keranjang berubah. Muat ulang keranjang sebelum memuat layanan kurir.';
+    }
+    if (code == 422 && msg.isNotEmpty) {
+      return msg;
+    }
+    if (code == 502 || code == 503 || code == 504) {
+      return 'Layanan ongkir sedang sibuk atau belum merespons. Coba lagi dalam beberapa saat.';
+    }
+    if (msg.isNotEmpty) return msg;
+  }
+  return fallback;
 }
 
 extension<T> on Iterable<T> {

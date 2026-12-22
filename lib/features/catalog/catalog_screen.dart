@@ -7,6 +7,8 @@ import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/catalog_query.dart';
 import '../../data/models/catalog_page.dart';
 import '../../data/models/product.dart';
+import '../favorites/favorites_screen.dart';
+import '../info/notifications_screen.dart';
 import '../commerce/commerce_controller.dart';
 import '../commerce/cart_screen.dart';
 import 'catalog_controller.dart';
@@ -134,12 +136,20 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   HeaderPillAction(
                     tooltip: 'Notifikasi',
                     icon: Icons.notifications_none_rounded,
-                    onPressed: () => _showUnavailable('Notifikasi'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsScreen(),
+                      ),
+                    ),
                   ),
                   HeaderPillAction(
                     tooltip: 'Favorit',
                     icon: Icons.favorite_border_rounded,
-                    onPressed: widget.onOpenAccount,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const FavoritesScreen(),
+                      ),
+                    ),
                   ),
                   HeaderPillAction(
                     tooltip: 'Keranjang',
@@ -1222,12 +1232,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
           onOpenAccount: widget.onOpenAccount,
         ),
       ),
-    );
-  }
-
-  void _showUnavailable(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature belum tersedia di demo ini.')),
     );
   }
 }

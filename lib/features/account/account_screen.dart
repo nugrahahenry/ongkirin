@@ -13,8 +13,10 @@ import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
 import '../auth/auth_screen.dart';
 import '../calculator/calculator_controller.dart';
+import '../favorites/favorites_screen.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
+import '../info/notifications_screen.dart';
 import 'account_controller.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -356,10 +358,8 @@ class _AccountScreenState extends State<AccountScreen> {
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: const Text('Menunggu verifikasi favorites RLS'),
-            trailing: const Icon(Icons.lock_outline_rounded, size: 20),
-            onTap: () => _showUnavailable(
-              'Favorit belum diaktifkan sampai verifikasi ownership selesai.',
-            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openFavorites,
           ),
           const Divider(height: 1, indent: 68),
           ListTile(
@@ -387,11 +387,9 @@ class _AccountScreenState extends State<AccountScreen> {
               'Notifikasi',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Belum tersedia'),
-            trailing: const Icon(Icons.lock_outline_rounded, size: 20),
-            onTap: () => _showUnavailable(
-              'Notifikasi belum memiliki backend owner-bound.',
-            ),
+            subtitle: const Text('Menunggu backend owner-bound'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openNotifications,
           ),
           const Divider(height: 1, indent: 68),
           ListTile(
@@ -501,22 +499,6 @@ class _AccountScreenState extends State<AccountScreen> {
     phone.dispose();
   }
 
-  void _showUnavailable(String message) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Belum tersedia'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _confirmSignOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -541,6 +523,18 @@ class _AccountScreenState extends State<AccountScreen> {
       await widget.service.signOut();
       if (mounted) OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
     }
+  }
+
+  void _openFavorites() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const FavoritesScreen()));
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+    );
   }
 
   void _openInfoHelp() {
