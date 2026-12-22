@@ -107,7 +107,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     AppSpacing.lg,
                     AppSpacing.lg,
                     AppSpacing.lg,
-                    AppSpacing.xxl,
+                    120,
                   ),
                   children: [
                     _buildAccountIntro(),

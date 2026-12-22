@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/catalog_query.dart';
 import '../../data/models/catalog_page.dart';
 import '../../data/models/product.dart';
@@ -192,10 +193,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             catalog.products.isEmpty)
                           _buildErrorState()
                         else if (catalog.isLoading && catalog.products.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 56),
-                            child: Center(child: CircularProgressIndicator()),
-                          )
+                          const OngkirinProductGridSkeleton(count: 6)
                         else if (catalog.products.isEmpty)
                           _buildEmptyState()
                         else
@@ -356,10 +354,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _buildCategoryStrip() {
     if (catalog.isLoadingCategories && catalog.categories.isEmpty) {
-      return const SizedBox(
-        height: 48,
-        child: Center(child: LinearProgressIndicator()),
-      );
+      return const OngkirinCategoryStripSkeleton();
     }
     final categories = catalog.categories.isEmpty
         ? ongkirinDefaultCategoryShortcuts

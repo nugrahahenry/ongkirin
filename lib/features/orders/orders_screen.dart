@@ -7,6 +7,7 @@ import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/order_detail.dart';
 import '../../data/models/order_summary.dart';
 import '../../data/services/supabase_rest_service.dart';
@@ -148,7 +149,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       );
     }
     if (widget.controller.isLoading && widget.controller.orders.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const OngkirinOrdersSkeleton();
     }
     if (widget.controller.errorMessage != null &&
         widget.controller.orders.isEmpty) {
@@ -178,7 +179,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           AppSpacing.lg,
           AppSpacing.lg,
           AppSpacing.lg,
-          AppSpacing.xxl,
+          120,
         ),
         children: [
           _buildOrdersIntro(),

@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/catalog_page.dart';
@@ -1204,7 +1205,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
         .toList(growable: false);
     if (products.isEmpty) {
       if (catalog.isLoading) {
-        return const Center(child: CircularProgressIndicator());
+        return const OngkirinProductGridSkeleton(count: 4);
       }
       if (catalog.errorMessage != null) {
         return FeatureUnavailablePanel(

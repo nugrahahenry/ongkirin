@@ -435,7 +435,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         : null,
                   ),
                   if (_registerMode) ...[
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: AppSpacing.md + 4),
                     _buildPasswordField(
                       controller: _confirmPasswordController,
                       label: 'Konfirmasi password',
