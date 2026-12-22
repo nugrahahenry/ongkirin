@@ -293,7 +293,7 @@ class InfoHelpScreen extends StatelessWidget {
             children: [
               for (var i = 0; i < guides.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppSpacing.sm),
-                _guideCard(context, guides[i]),
+                _guideCard(context, guides[i], stacked: true),
               ],
             ],
           );
@@ -315,8 +315,11 @@ class InfoHelpScreen extends StatelessWidget {
 
   Widget _guideCard(
     BuildContext context,
-    ({IconData icon, String title, Color tint, Color fg, List<String> steps}) g,
-  ) {
+    ({IconData icon, String title, Color tint, Color fg, List<String> steps})
+    g, {
+    bool stacked = false,
+  }) {
+    final singleLineTitle = g.title.replaceAll('\n', ' ');
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -338,47 +341,79 @@ class InfoHelpScreen extends StatelessWidget {
           onTap: () => _showGuide(
             context,
             icon: g.icon,
-            title: g.title.replaceAll('\n', ' '),
+            title: singleLineTitle,
             steps: g.steps,
           ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: g.tint,
-                        borderRadius: BorderRadius.circular(11),
+            child: stacked
+                ? Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: g.tint,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(g.icon, color: g.fg, size: 21),
                       ),
-                      alignment: Alignment.center,
-                      child: Icon(g.icon, color: g.fg, size: 20),
-                    ),
-                    const Spacer(),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 18,
-                      color: AppColors.slate500,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm + 2),
-                Text(
-                  g.title,
-                  style: const TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    height: 1.25,
-                    letterSpacing: -.2,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          singleLineTitle,
+                          style: const TextStyle(
+                            color: AppColors.navy900,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: AppColors.slate500,
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: g.tint,
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(g.icon, color: g.fg, size: 20),
+                          ),
+                          const Spacer(),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: AppColors.slate500,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm + 2),
+                      Text(
+                        g.title,
+                        style: const TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.25,
+                          letterSpacing: -.2,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
