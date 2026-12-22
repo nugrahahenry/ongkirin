@@ -28,6 +28,12 @@ from public.e3_checkout_requests
 group by order_id
 having count(*) <> 1;
 
+-- The request ledger must retain the exact quote hash that was committed.
+select r.order_id, r.quote_id, r.request_hash, q.request_hash as quote_hash
+from public.e3_checkout_requests r
+join public.e3_checkout_quotes q on q.id = r.quote_id
+where r.request_hash is distinct from q.request_hash;
+
 -- Active cart claims must not coexist with another payable cart order.
 select r1.user_id, r1.order_id as first_order_id, r2.order_id as second_order_id
 from public.e3_checkout_requests r1
@@ -50,6 +56,15 @@ left join public.e3_payment_sessions s on s.order_id = o.id
 where o.checkout_version = 2
   and (s.order_id is null or s.merchant_order_id <> o.invoice_number);
 
+-- Paid orders must have a terminal payment session and a paid invoice.
+select o.id, o.invoice_number, s.state as session_state, i.status as invoice_status
+from public.orders o
+left join public.e3_payment_sessions s on s.order_id = o.id
+left join public.invoices i on i.order_id = o.id
+where o.checkout_version = 2
+  and o.payment_status = 'paid'
+  and (s.state is distinct from 'terminal' or i.status is distinct from 'paid');
+
 -- Paid, non-review orders must have consumed every held reservation.
 select o.id, o.invoice_number, r.product_id, r.status, r.quantity
 from public.orders o
@@ -69,6 +84,15 @@ where r.status in ('held', 'consumed')
 group by r.order_id, r.product_id, r.quantity
 having r.quantity <> coalesce(sum(i.quantity), 0)::integer;
 
+-- A paid cart claim must be consumed and an unpaid active claim must remain pending.
+select c.order_id, c.product_id, c.resolution, o.payment_status, r.active_cart_claim
+from public.e3_cart_claims c
+join public.orders o on o.id = c.order_id
+join public.e3_checkout_requests r on r.order_id = c.order_id
+where (o.payment_status = 'paid' and c.resolution <> 'consumed')
+   or (o.payment_status in ('pending', 'failed')
+       and r.active_cart_claim and c.resolution not in ('pending', 'preserved'));
+
 -- Same payment event hash must never occur more than once.
 select event_hash, count(*) as event_count
 from public.e3_payment_events
@@ -80,6 +104,12 @@ select id, order_id, event_hash, processed_at, result
 from public.e3_payment_events
 where (processed_at is null and result is not null)
    or (processed_at is not null and result is null);
+
+-- An applied payment event must correspond to an order that is paid.
+select e.id, e.order_id, e.event_hash, e.result, o.payment_status
+from public.e3_payment_events e
+join public.orders o on o.id = e.order_id
+where e.result = 'applied' and o.payment_status <> 'paid';
 
 -- Review stale holds manually. This is evidence only and does not release them.
 select order_id, min(review_after) as due_at,
