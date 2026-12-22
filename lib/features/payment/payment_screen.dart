@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../payment/payment_controller.dart';
+import 'payment_success_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
   final String orderId;
@@ -73,6 +74,15 @@ class _PaymentScreenState extends State<PaymentScreen>
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        if (widget.controller.isConfirmed) {
+          return PaymentSuccessScreen(
+            total: widget.total,
+            onBackToOrder: () => Navigator.of(context).pop(),
+            onBackToHome: () => Navigator.of(context).popUntil(
+              (route) => route.isFirst,
+            ),
+          );
+        }
         return Scaffold(
           appBar: OngkirinHeader(
             title: 'Pembayaran',

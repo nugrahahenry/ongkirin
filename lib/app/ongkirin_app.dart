@@ -48,6 +48,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
         .contains(transactionStatus)) {
       return;
     }
+    await WidgetsBinding.instance.endOfFrame;
     try {
       await _dependencies.supabase.restoreSession();
       final orders = await _dependencies.supabase.fetchOrders();
