@@ -35,6 +35,10 @@ use `--no-verify-jwt`.
    secret, token, or raw payment payload.
 6. Supabase logs show no database mutation from this function.
 
+The repository includes `admin_audit_v2_smoke.ps1`. Run it from PowerShell
+after deployment. It prompts for the two account credentials without writing
+them to disk and expects admin `200` plus user `403 ADMIN_REQUIRED`.
+
 Example request body:
 
 ```json
