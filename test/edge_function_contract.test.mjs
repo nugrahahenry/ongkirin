@@ -9,6 +9,7 @@ const functionSources = new Map(
     'create-payment-v2',
     'refresh-payment-status-v2',
     'midtrans-webhook-v2',
+    'admin-audit-v2',
   ].map((name) => [
     name,
     fs.readFileSync(
@@ -24,6 +25,7 @@ test('browser-facing v2 functions expose exact-origin CORS', () => {
     'commit-checkout-v2',
     'create-payment-v2',
     'refresh-payment-status-v2',
+    'admin-audit-v2',
   ]) {
     const source = functionSources.get(name);
     assert.match(source, /Access-Control-Allow-Origin/, name);
