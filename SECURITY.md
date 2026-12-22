@@ -1,7 +1,7 @@
 # Security scanning
 
-Pull requests run a diff-scoped Strix scan through
-`.github/workflows/security.yml`.
+Pushes to `main` and `backend/henry` run a diff-scoped Strix scan through
+`.github/workflows/security.yml`. The workflow can also be started manually.
 
 The workflow requires two GitHub Actions repository secrets.
 

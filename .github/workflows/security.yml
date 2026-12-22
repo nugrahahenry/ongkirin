@@ -1,7 +1,11 @@
 name: Security Scan
 
 on:
-  pull_request:
+  push:
+    branches:
+      - main
+      - backend/henry
+  workflow_dispatch:
 
 concurrency:
   group: strix-${{ github.event.pull_request.number || github.ref }}
@@ -30,7 +34,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base_ref="origin/${{ github.base_ref }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base_ref="origin/${{ github.base_ref }}"
+          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            base_ref="${{ github.event.before }}"
+          else
+            base_ref="origin/main"
+          fi
           if ! git rev-parse --verify --quiet "$base_ref" >/dev/null; then
             echo "Cannot resolve diff base '$base_ref'." >&2
             exit 1

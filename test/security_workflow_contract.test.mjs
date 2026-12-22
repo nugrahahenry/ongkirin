@@ -8,10 +8,13 @@ const workflow = fs.readFileSync(
 );
 
 test('Strix workflow is diff-scoped and has full history', () => {
-  assert.match(workflow, /pull_request/);
+  assert.match(workflow, /push:/);
+  assert.match(workflow, /backend\/henry/);
+  assert.match(workflow, /workflow_dispatch/);
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /--scope-mode diff/);
   assert.match(workflow, /--diff-base/);
+  assert.match(workflow, /github\.event\.before/);
   assert.match(workflow, /cancel-in-progress: true/);
   assert.match(workflow, /timeout-minutes: 20/);
   assert.match(workflow, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
