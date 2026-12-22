@@ -150,7 +150,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _buildHero() {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [AppColors.mint, Colors.white],
@@ -189,12 +189,12 @@ class _CatalogScreenState extends State<CatalogScreen> {
               ),
             ],
           );
-          if (constraints.maxWidth >= 520) {
+          if (constraints.maxWidth >= 352) {
             return Row(
               children: [
                 Expanded(child: copy),
                 const SizedBox(width: AppSpacing.md),
-                const OngkirinParcelIllustration(),
+                OngkirinParcelIllustration(compact: constraints.maxWidth < 600),
               ],
             );
           }
@@ -221,7 +221,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       onSubmitted: catalog.submitSearch,
       decoration: InputDecoration(
         labelText: 'Cari produk',
-        hintText: 'Cari berdasarkan nama atau SKU',
+        hintText: 'Cari perlengkapan packing, kemasan, atau hadiah…',
         prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: _searchController.text.isEmpty
             ? null
@@ -263,6 +263,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
         children: [
           _categoryChip(
             label: 'Semua',
+            assetPath: null,
+            icon: Icons.grid_view_rounded,
             selected:
                 catalog.query.categorySlug == null &&
                 catalog.query.collectionId == null,
@@ -271,6 +273,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
           ...categories.map(
             (category) => _categoryChip(
               label: category.label,
+              assetPath: _categoryAsset(category.slug),
+              icon: category.icon,
               selected: catalog.query.categorySlug == category.slug,
               onSelected: (_) => _selectCategory(category.slug),
             ),
@@ -282,12 +286,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
 
   Widget _categoryChip({
     required String label,
+    required String? assetPath,
+    required IconData icon,
     required bool selected,
     required ValueChanged<bool> onSelected,
   }) {
     return Padding(
       padding: const EdgeInsets.only(right: AppSpacing.sm),
       child: FilterChip(
+        avatar: assetPath == null
+            ? Icon(icon, size: 18)
+            : Image.asset(
+                assetPath,
+                width: 24,
+                height: 24,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Icon(icon, size: 18),
+              ),
         label: Text(label),
         selected: selected,
         onSelected: onSelected,
@@ -311,70 +326,181 @@ class _CatalogScreenState extends State<CatalogScreen> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: AppSpacing.sm),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: collections.asMap().entries.map((entry) {
-              final collection = entry.value;
-              final count = catalog.collectionProducts(collection.id).length;
-              final colors = [
-                AppColors.mint,
-                const Color(0xFFFFF2DF),
-                const Color(0xFFFFEDEF),
-              ];
-              return Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: SizedBox(
-                  width: 220,
-                  child: Card(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final gap = AppSpacing.sm;
+            final cards = collections
+                .asMap()
+                .entries
+                .map((entry) {
+                  final collection = entry.value;
+                  final count = catalog
+                      .collectionProducts(collection.id)
+                      .length;
+                  final colors = [
+                    AppColors.mint,
+                    const Color(0xFFFFF2DF),
+                    const Color(0xFFFFEDEF),
+                  ];
+                  return _EditorialCardData(
+                    collection: collection,
+                    count: count,
                     color: colors[entry.key % colors.length],
-                    child: InkWell(
-                      onTap: () => _selectCollection(collection.id),
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    collection.title,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    count > 0
-                                        ? '$count produk'
-                                        : 'Lihat pilihan koleksi',
-                                    style: const TextStyle(
-                                      color: AppColors.slate500,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: AppColors.teal700,
-                            ),
-                          ],
+                  );
+                })
+                .toList(growable: false);
+            if (constraints.maxWidth >= 600) {
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final card in cards)
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: SizedBox(
+                          width: 220,
+                          child: _editorialCard(
+                            collection: card.collection,
+                            count: card.count,
+                            color: card.color,
+                            compact: true,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
               );
-            }).toList(),
-          ),
+            }
+            final columns = constraints.maxWidth >= 352 ? 3 : 2;
+            final cardWidth =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final card in cards)
+                  SizedBox(
+                    width: cardWidth,
+                    child: _editorialCard(
+                      collection: card.collection,
+                      count: card.count,
+                      color: card.color,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ],
     );
+  }
+
+  Widget _editorialCard({
+    required EditorialCollection collection,
+    required int count,
+    required Color color,
+    bool compact = false,
+  }) {
+    final icon = switch (collection.id) {
+      'seller-essentials' => Icons.print_outlined,
+      'koleksi-hadiah' => Icons.redeem_outlined,
+      'bundling-pilihan' => Icons.all_inbox_outlined,
+      _ => Icons.collections_bookmark_outlined,
+    };
+    final assetPath = _collectionAsset(collection.id);
+    return Card(
+      color: color,
+      child: InkWell(
+        onTap: () => _selectCollection(collection.id),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: compact
+              ? Row(
+                  children: [
+                    _editorialIcon(icon, assetPath: assetPath, size: 40),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: _editorialCopy(collection, count)),
+                    const SizedBox(width: AppSpacing.xs),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: AppColors.teal700,
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _editorialIcon(icon, assetPath: assetPath),
+                    const SizedBox(height: AppSpacing.sm),
+                    _editorialCopy(collection, count),
+                    const SizedBox(height: AppSpacing.sm),
+                    const Align(
+                      alignment: Alignment.centerRight,
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        color: AppColors.teal700,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _editorialIcon(IconData icon, {String? assetPath, double size = 48}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(190),
+        borderRadius: BorderRadius.circular(AppRadii.input),
+      ),
+      alignment: Alignment.center,
+      child: assetPath == null
+          ? Icon(icon, color: AppColors.teal700, size: size * .54)
+          : Image.asset(
+              assetPath,
+              width: size * .78,
+              height: size * .78,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) =>
+                  Icon(icon, color: AppColors.teal700, size: size * .54),
+            ),
+    );
+  }
+
+  Widget _editorialCopy(EditorialCollection collection, int count) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          collection.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          count > 0 ? '$count produk' : 'Lihat koleksi',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: AppColors.slate500, fontSize: 12),
+        ),
+      ],
+    );
+  }
+
+  String? _collectionAsset(String id) {
+    return switch (id) {
+      'seller-essentials' =>
+        'assets/category_icons/ic-commerce-seller-tools-128.webp',
+      'koleksi-hadiah' => 'assets/category_icons/ic-commerce-gift-128.webp',
+      'bundling-pilihan' =>
+        'assets/category_icons/ic-commerce-bundles-128.webp',
+      _ => null,
+    };
   }
 
   Widget _buildContextBanner() {
@@ -692,11 +818,41 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
+  String? _categoryAsset(String slug) {
+    final normalized = slug.trim().toLowerCase().replaceAll('_', '-');
+    return switch (normalized) {
+      'kemasan' => 'assets/category_icons/ic-commerce-packaging-128.webp',
+      'pelindung' => 'assets/category_icons/ic-commerce-protection-128.webp',
+      'perekat' => 'assets/category_icons/ic-commerce-adhesives-128.webp',
+      'alat-seller' || 'alat seller' =>
+        'assets/category_icons/ic-commerce-seller-tools-128.webp',
+      'branding' ||
+      'label-branding' => 'assets/category_icons/ic-commerce-branding-128.webp',
+      'hadiah' ||
+      'gift-hampers' => 'assets/category_icons/ic-commerce-gift-128.webp',
+      'bundling' ||
+      'paket-bundling' => 'assets/category_icons/ic-commerce-bundles-128.webp',
+      _ => null,
+    };
+  }
+
   void _showUnavailable(String feature) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$feature belum tersedia di demo ini.')),
     );
   }
+}
+
+class _EditorialCardData {
+  final EditorialCollection collection;
+  final int count;
+  final Color color;
+
+  const _EditorialCardData({
+    required this.collection,
+    required this.count,
+    required this.color,
+  });
 }
 
 extension<T> on Iterable<T> {

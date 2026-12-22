@@ -53,6 +53,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const _centerActionSize = 56.0;
   int _selectedIndex = 0;
   OrderStatusGroup? _ordersFocusFilter;
 
@@ -199,10 +200,10 @@ class _AppShellState extends State<AppShell> {
               ? null
               : Semantics(
                   button: true,
-                  label: 'Cek Ongkir',
+                  label: 'Cek Ongkir. Buka kalkulator pengiriman.',
                   child: SizedBox(
-                    width: 64,
-                    height: 64,
+                    width: _centerActionSize,
+                    height: _centerActionSize,
                     child: FloatingActionButton(
                       onPressed: _openCalculator,
                       tooltip: 'Cek ongkir',
@@ -210,12 +211,12 @@ class _AppShellState extends State<AppShell> {
                       child: const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.route_rounded, size: 24),
+                          Icon(Icons.calculate_rounded, size: 28),
                           SizedBox(height: 2),
                           Text(
                             'Cek Ongkir',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 9,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -252,7 +253,7 @@ class _AppShellState extends State<AppShell> {
                 Icons.storefront_rounded,
                 'Toko',
               ),
-              const SizedBox(width: 64),
+              const SizedBox(width: _centerActionSize),
               _buildNavButton(
                 2,
                 Icons.receipt_long_outlined,
@@ -314,10 +315,14 @@ class _AppShellState extends State<AppShell> {
           children: [
             const OngkirinBrandMark(compact: true, showWordmark: false),
             const SizedBox(height: 8),
-            IconButton(
-              tooltip: 'Cek ongkir',
-              onPressed: _openCalculator,
-              icon: const Icon(Icons.route_rounded),
+            Semantics(
+              button: true,
+              label: 'Cek Ongkir. Buka kalkulator pengiriman.',
+              child: IconButton(
+                tooltip: 'Cek ongkir',
+                onPressed: _openCalculator,
+                icon: const Icon(Icons.calculate_rounded),
+              ),
             ),
           ],
         ),

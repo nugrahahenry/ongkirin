@@ -164,7 +164,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             ? 270.0
             : constraints.maxWidth >= 600
             ? 240.0
-            : 240.0;
+            : 192.0;
         return ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.card),
           child: Container(
@@ -281,7 +281,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final gap = AppSpacing.sm;
-            final columns = constraints.maxWidth >= 360 ? 2 : 1;
+            final columns = constraints.maxWidth >= 336 ? 2 : 1;
             final width = columns == 1
                 ? constraints.maxWidth
                 : (constraints.maxWidth - gap) / 2;
@@ -436,7 +436,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
         const SizedBox(height: AppSpacing.md),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 360
+            final columns = constraints.maxWidth >= 336
                 ? 4
                 : constraints.maxWidth >= 240
                 ? 3
@@ -643,10 +643,14 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                     borderRadius: BorderRadius.all(Radius.circular(20)),
                   ),
                   child: Center(
-                    child: Icon(
-                      Icons.print_rounded,
-                      color: AppColors.teal700,
-                      size: 42,
+                    child: Image(
+                      image: AssetImage(
+                        'assets/category_icons/ic-commerce-seller-tools-128.webp',
+                      ),
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Alat Seller',
                     ),
                   ),
                 ),
@@ -754,7 +758,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
         const SizedBox(height: AppSpacing.sm),
         LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth < 360 ? 1 : 2;
+            final columns = constraints.maxWidth < 336 ? 1 : 2;
             final gap = AppSpacing.md;
             final width =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;

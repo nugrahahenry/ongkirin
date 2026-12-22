@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/feedback/ongkirin_feedback.dart';
 import '../../data/services/supabase_rest_service.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -25,6 +26,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _passwordVisible = false;
   bool _confirmPasswordVisible = false;
   String? _message;
+  OngkirinFeedbackTone _messageTone = OngkirinFeedbackTone.info;
   StreamSubscription? _sessionSubscription;
 
   SupabaseRestService get service => widget.service;
@@ -62,18 +64,25 @@ class _AuthScreenState extends State<AuthScreen> {
         );
         _message =
             'Akun berhasil dibuat. Silakan cek email jika verifikasi diminta.';
+        _messageTone = OngkirinFeedbackTone.success;
       } else {
         await service.signIn(
           email: _emailController.text,
           password: _passwordController.text,
         );
         _message = 'Login berhasil.';
+        _messageTone = OngkirinFeedbackTone.success;
       }
+      if (mounted) OngkirinFeedback.showSuccess(context, _message!);
     } on SupabaseRestException catch (error) {
       _message = error.message;
+      _messageTone = OngkirinFeedbackTone.error;
+      if (mounted) OngkirinFeedback.showError(context, error.message);
     } catch (_) {
       _message =
           'Koneksi ke Supabase gagal. Periksa internet dan konfigurasi aplikasi.';
+      _messageTone = OngkirinFeedbackTone.error;
+      if (mounted) OngkirinFeedback.showError(context, _message!);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -88,6 +97,7 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!service.usesSdkAuth) {
       setState(() {
         _message = 'Login Google belum dikonfigurasi untuk aplikasi ini.';
+        _messageTone = OngkirinFeedbackTone.info;
       });
       return;
     }
@@ -96,6 +106,7 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() {
         _message =
             'Google login belum diaktifkan. Konfigurasikan redirect URL yang disetujui.';
+        _messageTone = OngkirinFeedbackTone.info;
       });
       return;
     }
@@ -103,17 +114,30 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       final launched = await service.signInWithGoogle(redirectTo: redirectTo);
       if (!launched && mounted) {
-        setState(() => _message = 'Halaman Google tidak dapat dibuka.');
+        setState(() {
+          _message = 'Halaman Google tidak dapat dibuka.';
+          _messageTone = OngkirinFeedbackTone.error;
+        });
+        OngkirinFeedback.showError(context, _message!);
       }
     } on SupabaseRestException catch (error) {
-      if (mounted) setState(() => _message = error.message);
+      if (mounted) {
+        setState(() {
+          _message = error.message;
+          _messageTone = OngkirinFeedbackTone.error;
+        });
+        OngkirinFeedback.showError(context, error.message);
+      }
     }
   }
 
   Future<void> _requestPasswordReset() async {
     final email = _emailController.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      setState(() => _message = 'Masukkan email akun terlebih dahulu.');
+      setState(() {
+        _message = 'Masukkan email akun terlebih dahulu.';
+        _messageTone = OngkirinFeedbackTone.info;
+      });
       return;
     }
     setState(() {
@@ -126,8 +150,12 @@ class _AuthScreenState extends State<AuthScreen> {
         redirectTo: SupabaseConfig.configuredAuthRedirect?.toString(),
       );
       _message = 'Jika akun tersedia, instruksi reset password akan dikirim.';
+      _messageTone = OngkirinFeedbackTone.info;
+      if (mounted) OngkirinFeedback.showInfo(context, _message!);
     } on SupabaseRestException catch (error) {
       _message = error.message;
+      _messageTone = OngkirinFeedbackTone.error;
+      if (mounted) OngkirinFeedback.showError(context, error.message);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -319,6 +347,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     : () => setState(() {
                         _registerMode = !_registerMode;
                         _message = null;
+                        _messageTone = OngkirinFeedbackTone.info;
                       }),
                 child: Text(
                   _registerMode
@@ -327,14 +356,8 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
               ),
             ],
-            if (_message != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                _message!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF0F766E)),
-              ),
-            ],
+            const SizedBox(height: 16),
+            OngkirinAnimatedFeedback(message: _message, tone: _messageTone),
           ],
         ),
       ),

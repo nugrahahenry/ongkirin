@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -305,6 +306,14 @@ class _AccountScreenState extends State<AccountScreen> {
         fullName: name.text,
         phone: phone.text,
       );
+      if (mounted) {
+        final error = widget.controller.errorMessage;
+        if (error == null) {
+          OngkirinFeedback.showSuccess(context, 'Profil berhasil diperbarui.');
+        } else {
+          OngkirinFeedback.showError(context, error);
+        }
+      }
     }
     name.dispose();
     phone.dispose();
@@ -346,7 +355,10 @@ class _AccountScreenState extends State<AccountScreen> {
         ],
       ),
     );
-    if (confirmed == true) await widget.service.signOut();
+    if (confirmed == true) {
+      await widget.service.signOut();
+      if (mounted) OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
+    }
   }
 
   void _showInfo() {
