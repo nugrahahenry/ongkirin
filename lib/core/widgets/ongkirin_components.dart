@@ -23,12 +23,13 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 4);
 
   @override
   Widget build(BuildContext context) {
     final motif = backgroundAsset;
     return AppBar(
+      toolbarHeight: preferredSize.height,
       title: titleWidget ?? Text(title),
       leading: onBack == null
           ? null
@@ -38,24 +39,184 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
               icon: const Icon(Icons.arrow_back_rounded),
             ),
       actions: actions,
-      backgroundColor: light ? AppColors.mint : AppColors.navy900,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
       foregroundColor: light ? AppColors.navy900 : Colors.white,
-      flexibleSpace: motif == null
-          ? null
-          : IgnorePointer(
-              child: Opacity(
-                opacity: .28,
-                child: Image.asset(
-                  motif,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topRight,
-                  excludeFromSemantics: true,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      flexibleSpace: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: light
+              ? const LinearGradient(
+                  colors: [
+                    Color(0xFFD5F1E7),
+                    Color(0xFFEAF7F2),
+                    Color(0xFFF6FCFA),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : const LinearGradient(
+                  colors: [
+                    Color(0xFF0F172A),
+                    Color(0xFF0D3B49),
+                    Color(0xFF0F766E),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+          border: Border(
+            bottom: BorderSide(
+              color: light
+                  ? const Color(0xFFD3E9E1)
+                  : Colors.white.withAlpha(24),
+            ),
+          ),
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (motif != null)
+              IgnorePointer(
+                child: Opacity(
+                  opacity: light ? .34 : .16,
+                  child: Image.asset(
+                    motif,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topRight,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
                 ),
               ),
-            ),
+          ],
+        ),
+      ),
     );
   }
+}
+
+/// Elevated soft-white icon pill used inside light Ongkirin gradient headers.
+class HeaderPillAction extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final int badgeCount;
+
+  const HeaderPillAction({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    this.onPressed,
+    this.badgeCount = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final glyph = badgeCount > 0
+        ? Badge(
+            label: Text('$badgeCount'),
+            backgroundColor: AppColors.teal700,
+            textColor: Colors.white,
+            child: Icon(icon, size: 21, color: AppColors.navy900),
+          )
+        : Icon(icon, size: 21, color: AppColors.navy900);
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Center(
+        child: Material(
+          color: Colors.white.withAlpha(232),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+            side: const BorderSide(color: Color(0xFFD7EAE3)),
+          ),
+          elevation: 0,
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(13),
+            child: Tooltip(
+              message: tooltip,
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(child: glyph),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Canonical pastel surface gradients shared by Home and Toko category tiles
+/// so the colored container accounts for ~75-80% of every tile.
+LinearGradient ongkirinCategoryGradient(String slug) {
+  final normalized = slug.trim().toLowerCase().replaceAll('_', '-');
+  final pair = switch (normalized) {
+    'kemasan' => const (Color(0xFFFFF3DF), Color(0xFFFFE5BE)),
+    'pelindung' => const (Color(0xFFE8F6FC), Color(0xFFCDE9F7)),
+    'perekat' => const (Color(0xFFFFF2D8), Color(0xFFFCE2B6)),
+    'alat-seller' ||
+    'alat seller' => const (Color(0xFFE5F7F2), Color(0xFFC9ECE3)),
+    'branding' ||
+    'label-branding' => const (Color(0xFFF5ECFF), Color(0xFFE6D5FC)),
+    'hadiah' || 'gift-hampers' => const (Color(0xFFFFECEF), Color(0xFFFFD5DE)),
+    'bundling' ||
+    'paket-bundling' => const (Color(0xFFFFF2DC), Color(0xFFFCE2BE)),
+    _ => const (Color(0xFFE4F5EF), Color(0xFFCDEBE1)),
+  };
+  return LinearGradient(
+    colors: [pair.$1, pair.$2],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+}
+
+Color ongkirinCategoryAccent(String slug) {
+  final normalized = slug.trim().toLowerCase().replaceAll('_', '-');
+  return switch (normalized) {
+    'kemasan' => const Color(0xFFD97706),
+    'pelindung' => const Color(0xFF0284C7),
+    'perekat' => const Color(0xFFB45309),
+    'alat-seller' || 'alat seller' => AppColors.teal700,
+    'branding' || 'label-branding' => const Color(0xFF7C3AED),
+    'hadiah' || 'gift-hampers' => const Color(0xFFE11D48),
+    'bundling' || 'paket-bundling' => const Color(0xFFC2410C),
+    _ => AppColors.teal700,
+  };
+}
+
+String? ongkirinCategoryAsset(String slug) {
+  final normalized = slug.trim().toLowerCase().replaceAll('_', '-');
+  return switch (normalized) {
+    'kemasan' => 'assets/category_icons/ic-commerce-packaging-128.webp',
+    'pelindung' => 'assets/category_icons/ic-commerce-protection-128.webp',
+    'perekat' => 'assets/category_icons/ic-commerce-adhesives-128.webp',
+    'alat-seller' ||
+    'alat seller' => 'assets/category_icons/ic-commerce-seller-tools-128.webp',
+    'branding' ||
+    'label-branding' => 'assets/category_icons/ic-commerce-branding-128.webp',
+    'hadiah' ||
+    'gift-hampers' => 'assets/category_icons/ic-commerce-gift-128.webp',
+    'bundling' ||
+    'paket-bundling' => 'assets/category_icons/ic-commerce-bundles-128.webp',
+    _ => null,
+  };
+}
+
+IconData ongkirinCategoryIcon(String slug) {
+  final normalized = slug.trim().toLowerCase().replaceAll('_', '-');
+  return switch (normalized) {
+    'kemasan' => Icons.inventory_2_outlined,
+    'pelindung' => Icons.shield_outlined,
+    'perekat' => Icons.link_rounded,
+    'alat-seller' || 'alat seller' => Icons.print_outlined,
+    'branding' || 'label-branding' => Icons.sell_outlined,
+    'hadiah' || 'gift-hampers' => Icons.redeem_outlined,
+    'bundling' || 'paket-bundling' => Icons.all_inbox_outlined,
+    '' => Icons.grid_view_rounded,
+    _ => Icons.category_outlined,
+  };
 }
 
 class OngkirinBrandMark extends StatelessWidget {

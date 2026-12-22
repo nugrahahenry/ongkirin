@@ -5,6 +5,7 @@ class AssetArtwork extends StatelessWidget {
   final String? semanticLabel;
   final bool decorative;
   final BoxFit fit;
+  final AlignmentGeometry alignment;
   final WidgetBuilder fallbackBuilder;
 
   const AssetArtwork({
@@ -14,6 +15,7 @@ class AssetArtwork extends StatelessWidget {
     this.semanticLabel,
     this.decorative = false,
     this.fit = BoxFit.contain,
+    this.alignment = Alignment.center,
   });
 
   @override
@@ -24,6 +26,7 @@ class AssetArtwork extends StatelessWidget {
     final image = Image.asset(
       path,
       fit: fit,
+      alignment: alignment,
       semanticLabel: decorative ? null : semanticLabel,
       errorBuilder: (_, _, _) => fallback,
       frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {

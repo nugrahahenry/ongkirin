@@ -108,6 +108,56 @@ void main() {
       expect((adhesivesTop - toolsTop).abs(), lessThan(4));
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('Home search bar submits typed query and quick chip', (
+      tester,
+    ) async {
+      final catalog = CatalogController(
+        repository: _MultiItemCatalogRepository(),
+      );
+      final service = SupabaseRestService();
+      final commerce = CommerceController(service: service);
+      final submitted = <String>[];
+      addTearDown(() {
+        catalog.dispose();
+        commerce.dispose();
+        service.close();
+      });
+
+      await catalog.initialize();
+      await tester.binding.setSurfaceSize(const Size(390, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: HomeLandingScreen(
+            catalogController: catalog,
+            commerceController: commerce,
+            onOpenCommerce: (_) {},
+            onSearchCommerce: submitted.add,
+            onOpenAccount: () {},
+            onOpenProduct: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '  lakban bening  ');
+      await tester.pumpAndSettle();
+      expect(find.text('Kardus'), findsOneWidget);
+
+      await tester.tap(find.text('Cari'));
+      await tester.pumpAndSettle();
+      expect(submitted, ['lakban bening']);
+
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kardus'));
+      await tester.pumpAndSettle();
+      expect(submitted, ['lakban bening', 'Kardus']);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('CatalogScreen responsive matrix and column rules', () {
@@ -186,8 +236,20 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        final verticalScrollable = find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        );
+        for (
+          var i = 0;
+          i < 12 &&
+              find.byType(CatalogProductCard).evaluate().length < entry.value;
+          i++
+        ) {
+          await tester.drag(verticalScrollable.first, const Offset(0, -400));
+          await tester.pumpAndSettle();
+        }
         final cards = find.byType(CatalogProductCard);
-        expect(cards, findsAtLeastNWidgets(4));
+        expect(cards, findsAtLeastNWidgets(entry.value));
         final firstTop = tester.getTopLeft(cards.first).dy;
         var sameRowCount = 0;
         for (var i = 0; i < entry.value; i++) {

@@ -28,5 +28,7 @@ flutter:
     - assets/brand/logo/
     - assets/brand/motifs/
     - assets/brand/variants/
+    - assets/campaigns/
+    - assets/feature_icons/
     - assets/hero/
     - assets/category_icons/

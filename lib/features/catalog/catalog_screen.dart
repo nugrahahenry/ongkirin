@@ -45,13 +45,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
   void initState() {
     super.initState();
     _searchController = TextEditingController(text: catalog.query.query);
+    catalog.addListener(_syncExternalSearchQuery);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) catalog.initialize();
     });
   }
 
+  void _syncExternalSearchQuery() {
+    final next = catalog.query.query;
+    if (_searchController.text != next) {
+      _searchController.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    catalog.removeListener(_syncExternalSearchQuery);
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -65,82 +77,113 @@ class _CatalogScreenState extends State<CatalogScreen> {
         return AnimatedBuilder(
           animation: commerce,
           builder: (context, _) {
+            final isDesktop =
+                MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
             return Scaffold(
               appBar: OngkirinHeader(
                 title: 'Toko',
-                titleWidget: const OngkirinBrandMark(),
+                titleWidget: isDesktop
+                    ? const Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Ongkirin Supply',
+                            style: TextStyle(
+                              color: AppColors.navy900,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              height: 1.1,
+                            ),
+                          ),
+                          Text(
+                            'Perlengkapan packing, jualan, dan hadiah',
+                            style: TextStyle(
+                              color: AppColors.slate500,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      )
+                    : const OngkirinBrandMark(),
                 light: true,
                 backgroundAsset:
                     'assets/brand/motifs/brand-bg-header-wave-mint.png',
                 actions: [
-                  IconButton(
+                  HeaderPillAction(
                     tooltip: 'Notifikasi',
+                    icon: Icons.notifications_none_rounded,
                     onPressed: () => _showUnavailable('Notifikasi'),
-                    icon: const Icon(Icons.notifications_none_rounded),
                   ),
-                  IconButton(
+                  HeaderPillAction(
                     tooltip: 'Favorit',
+                    icon: Icons.favorite_border_rounded,
                     onPressed: widget.onOpenAccount,
-                    icon: const Icon(Icons.favorite_border_rounded),
                   ),
-                  IconButton(
+                  HeaderPillAction(
                     tooltip: 'Keranjang',
+                    icon: Icons.shopping_bag_outlined,
+                    badgeCount: commerce.cart.itemCount,
                     onPressed: _openCart,
-                    icon: Badge(
-                      isLabelVisible: commerce.cart.itemCount > 0,
-                      label: Text('${commerce.cart.itemCount}'),
-                      child: const Icon(Icons.shopping_bag_outlined),
-                    ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.md),
                 ],
               ),
               body: RefreshIndicator(
                 onRefresh: () => catalog.load(refresh: true),
-                child: ListView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    120,
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: AppSizes.contentMaxWidth,
+                    ),
+                    child: ListView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        120,
+                      ),
+                      children: [
+                        _buildSearchField(),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildHero(),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildCategoryStrip(),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildEditorialCollections(),
+                        const SizedBox(height: AppSpacing.md),
+                        _buildRestockBanner(),
+                        if (catalog.query.collectionId != null ||
+                            catalog.query.categorySlug != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          _buildContextBanner(),
+                        ],
+                        const SizedBox(height: AppSpacing.xl),
+                        _buildProductHeader(),
+                        if (catalog.staleErrorMessage != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          _buildStaleBanner(),
+                        ],
+                        const SizedBox(height: AppSpacing.md),
+                        if (catalog.errorMessage != null &&
+                            catalog.products.isEmpty)
+                          _buildErrorState()
+                        else if (catalog.isLoading && catalog.products.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 56),
+                            child: Center(child: CircularProgressIndicator()),
+                          )
+                        else if (catalog.products.isEmpty)
+                          _buildEmptyState()
+                        else
+                          _buildProductContent(),
+                      ],
+                    ),
                   ),
-                  children: [
-                    _buildSearchField(),
-                    const SizedBox(height: AppSpacing.lg),
-                    _buildHero(),
-                    const SizedBox(height: AppSpacing.lg),
-                    _buildCategoryStrip(),
-                    const SizedBox(height: AppSpacing.lg),
-                    _buildEditorialCollections(),
-                    const SizedBox(height: AppSpacing.md),
-                    _buildRestockBanner(),
-                    if (catalog.query.collectionId != null ||
-                        catalog.query.categorySlug != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _buildContextBanner(),
-                    ],
-                    const SizedBox(height: AppSpacing.xl),
-                    _buildProductHeader(),
-                    if (catalog.staleErrorMessage != null) ...[
-                      const SizedBox(height: AppSpacing.sm),
-                      _buildStaleBanner(),
-                    ],
-                    const SizedBox(height: AppSpacing.md),
-                    if (catalog.errorMessage != null &&
-                        catalog.products.isEmpty)
-                      _buildErrorState()
-                    else if (catalog.isLoading && catalog.products.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 56),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else if (catalog.products.isEmpty)
-                      _buildEmptyState()
-                    else
-                      _buildProductContent(),
-                  ],
                 ),
               ),
             );
@@ -151,66 +194,118 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _buildHero() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+    return DecoratedBox(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [AppColors.mint, Colors.white],
+          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.slate200),
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final copy = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Bikin setiap paket lebih berarti',
-                style: TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 24,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  fontStyle: FontStyle.italic,
-                  letterSpacing: -.4,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: .34,
+                  child: Image.asset(
+                    'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.bottomRight,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              const Text(
-                'Perlengkapan packing, jualan, dan hadiah dalam satu tempat.',
-                style: TextStyle(color: AppColors.navy900, height: 1.4),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xE8D8F2E8),
+                      Color(0xB8EAF6F0),
+                      Color(0x10FFF8EC),
+                    ],
+                    stops: [0, .48, .85],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton.icon(
-                onPressed: () => _selectCollection(null),
-                icon: const Icon(Icons.arrow_forward_rounded),
-                label: const Text('Jelajahi koleksi'),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final copy = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Bikin setiap paket lebih berarti',
+                        style: TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 23,
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          fontStyle: FontStyle.italic,
+                          letterSpacing: -.4,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs + 2),
+                      const Text(
+                        'Perlengkapan packing, jualan, dan hadiah dalam satu tempat.',
+                        style: TextStyle(
+                          color: AppColors.navy900,
+                          height: 1.38,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      FilledButton.icon(
+                        onPressed: () => _selectCollection(null),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                        label: const Text('Jelajahi koleksi'),
+                      ),
+                    ],
+                  );
+                  if (constraints.maxWidth >= 352) {
+                    return Row(
+                      children: [
+                        Expanded(child: copy),
+                        const SizedBox(width: AppSpacing.md),
+                        OngkirinParcelIllustration(
+                          compact: constraints.maxWidth < 600,
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      copy,
+                      const Align(
+                        alignment: Alignment.centerRight,
+                        child: OngkirinParcelIllustration(compact: true),
+                      ),
+                    ],
+                  );
+                },
               ),
-            ],
-          );
-          if (constraints.maxWidth >= 352) {
-            return Row(
-              children: [
-                Expanded(child: copy),
-                const SizedBox(width: AppSpacing.md),
-                OngkirinParcelIllustration(compact: constraints.maxWidth < 600),
-              ],
-            );
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              copy,
-              const Align(
-                alignment: Alignment.centerRight,
-                child: OngkirinParcelIllustration(compact: true),
-              ),
-            ],
-          );
-        },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -254,60 +349,145 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 (category) => OngkirinCategoryShortcut(
                   label: category.name,
                   slug: category.slug,
-                  icon: _categoryIcon(category.slug),
+                  icon: ongkirinCategoryIcon(category.slug),
                   tint: AppColors.mint,
                 ),
               )
               .toList(growable: false);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _categoryChip(
-            label: 'Semua',
-            assetPath: null,
-            icon: Icons.grid_view_rounded,
-            selected:
-                catalog.query.categorySlug == null &&
-                catalog.query.collectionId == null,
-            onSelected: (_) => _selectCategory(null),
-          ),
-          ...categories.map(
-            (category) => _categoryChip(
-              label: category.label,
-              assetPath: _categoryAsset(category.slug),
-              icon: category.icon,
-              selected: catalog.query.categorySlug == category.slug,
-              onSelected: (_) => _selectCategory(category.slug),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Jelajahi kategori',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _categoryTile(
+                  label: 'Semua',
+                  slug: '',
+                  assetPath: null,
+                  icon: Icons.grid_view_rounded,
+                  selected:
+                      catalog.query.categorySlug == null &&
+                      catalog.query.collectionId == null,
+                  onTap: () => _selectCategory(null),
+                ),
+                ...categories.map(
+                  (category) => _categoryTile(
+                    label: category.label,
+                    slug: category.slug,
+                    assetPath: ongkirinCategoryAsset(category.slug),
+                    icon: category.icon,
+                    selected: catalog.query.categorySlug == category.slug,
+                    onTap: () => _selectCategory(category.slug),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  Widget _categoryChip({
+  Widget _categoryTile({
     required String label,
+    required String slug,
     required String? assetPath,
     required IconData icon,
     required bool selected,
-    required ValueChanged<bool> onSelected,
+    required VoidCallback onTap,
   }) {
+    final gradient = ongkirinCategoryGradient(slug);
+    final accent = ongkirinCategoryAccent(slug);
     return Padding(
       padding: const EdgeInsets.only(right: AppSpacing.sm),
-      child: FilterChip(
-        avatar: assetPath == null
-            ? Icon(icon, size: 18)
-            : Image.asset(
-                assetPath,
-                width: 24,
-                height: 24,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => Icon(icon, size: 18),
-              ),
-        label: Text(label),
+      child: Semantics(
+        button: true,
         selected: selected,
-        onSelected: onSelected,
+        label: label,
+        child: SizedBox(
+          width: 82,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: gradient,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              border: Border.all(
+                color: selected
+                    ? AppColors.teal700
+                    : Colors.white.withAlpha(220),
+                width: selected ? 2 : 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: selected
+                      ? AppColors.teal700.withAlpha(42)
+                      : AppColors.navy900.withAlpha(8),
+                  blurRadius: selected ? 10 : 6,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: assetPath == null
+                              ? Icon(icon, size: 28, color: accent)
+                              : Image.asset(
+                                  assetPath,
+                                  width: 46,
+                                  height: 46,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, _, _) =>
+                                      Icon(icon, size: 28, color: accent),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: selected
+                              ? AppColors.teal700
+                              : AppColors.navy900,
+                          fontSize: 11.5,
+                          fontWeight: selected
+                              ? FontWeight.w800
+                              : FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -354,22 +534,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
             if (constraints.maxWidth >= 600) {
               return SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final card in cards)
-                      Padding(
-                        padding: const EdgeInsets.only(right: AppSpacing.sm),
-                        child: SizedBox(
-                          width: 220,
-                          child: _editorialCard(
-                            collection: card.collection,
-                            count: card.count,
-                            color: card.color,
-                            compact: true,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final card in cards)
+                        Padding(
+                          padding: const EdgeInsets.only(right: AppSpacing.sm),
+                          child: SizedBox(
+                            width: 240,
+                            child: _editorialCard(
+                              collection: card.collection,
+                              count: card.count,
+                              color: card.color,
+                              compact: true,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             }
@@ -379,6 +562,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 : textScale >= 1.2 || constraints.maxWidth < 352
                 ? 2
                 : 3;
+            if (columns == 3 && cards.length == 3) {
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) SizedBox(width: gap),
+                      Expanded(
+                        child: _editorialCard(
+                          collection: cards[i].collection,
+                          count: cards[i].count,
+                          color: cards[i].color,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }
             final cardWidth =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
@@ -414,67 +616,183 @@ class _CatalogScreenState extends State<CatalogScreen> {
       'bundling-pilihan' => Icons.all_inbox_outlined,
       _ => Icons.collections_bookmark_outlined,
     };
+    final gradient = switch (collection.id) {
+      'seller-essentials' => const LinearGradient(
+        colors: [Color(0xFFE3F5EE), Color(0xFFC9EBDF)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      'koleksi-hadiah' => const LinearGradient(
+        colors: [Color(0xFFFFF3DC), Color(0xFFFEE2B8)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      'bundling-pilihan' => const LinearGradient(
+        colors: [Color(0xFFFFECEF), Color(0xFFFFD6DF)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      _ => LinearGradient(colors: [color, color]),
+    };
+    final campaignAsset = switch (collection.id) {
+      'seller-essentials' =>
+        'assets/campaigns/campaign-seller-essentials-512-opt.webp',
+      'koleksi-hadiah' =>
+        'assets/campaigns/campaign-koleksi-hadiah-512-opt.webp',
+      'bundling-pilihan' =>
+        'assets/campaigns/campaign-bundling-pilihan-512-opt.webp',
+      _ => null,
+    };
     final assetPath = _collectionAsset(collection.id);
-    return Card(
-      color: color,
-      child: InkWell(
-        onTap: () => _selectCollection(collection.id),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: compact
-              ? Row(
-                  children: [
-                    _editorialIcon(icon, assetPath: assetPath, size: 40),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: _editorialCopy(collection, count)),
-                    const SizedBox(width: AppSpacing.xs),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      color: AppColors.teal700,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: Colors.white.withAlpha(220), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _selectCollection(collection.id),
+            child: compact
+                ? Padding(
+                    padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 84,
+                            height: 64,
+                            child: campaignAsset != null
+                                ? Image.asset(
+                                    campaignAsset,
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.bottomCenter,
+                                    errorBuilder: (_, _, _) => _editorialIcon(
+                                      icon,
+                                      assetPath: assetPath,
+                                      size: 52,
+                                    ),
+                                  )
+                                : _editorialIcon(
+                                    icon,
+                                    assetPath: assetPath,
+                                    size: 52,
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm + 2),
+                        Expanded(child: _editorialCopy(collection, count)),
+                        const SizedBox(width: AppSpacing.xs),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.teal700,
+                            size: 18,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _editorialIcon(icon, assetPath: assetPath),
-                    const SizedBox(height: AppSpacing.sm),
-                    _editorialCopy(collection, count),
-                    const SizedBox(height: AppSpacing.sm),
-                    const Align(
-                      alignment: Alignment.centerRight,
-                      child: Icon(
-                        Icons.arrow_forward_rounded,
-                        color: AppColors.teal700,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (campaignAsset != null)
+                        AspectRatio(
+                          aspectRatio: 4 / 3,
+                          child: Image.asset(
+                            campaignAsset,
+                            fit: BoxFit.cover,
+                            alignment: Alignment.bottomCenter,
+                            errorBuilder: (_, _, _) => Center(
+                              child: _editorialIcon(
+                                icon,
+                                assetPath: assetPath,
+                                size: 56,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.md),
+                          child: Center(
+                            child: _editorialIcon(
+                              icon,
+                              assetPath: assetPath,
+                              size: 56,
+                            ),
+                          ),
+                        ),
+                      Padding(
+                        padding: const EdgeInsets.all(AppSpacing.sm + 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _editorialCopy(collection, count),
+                            const SizedBox(height: AppSpacing.sm),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: AppColors.teal700,
+                                  size: 15,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _editorialIcon(IconData icon, {String? assetPath, double size = 48}) {
-    return Container(
+  Widget _editorialIcon(IconData icon, {String? assetPath, double size = 56}) {
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(190),
-        borderRadius: BorderRadius.circular(AppRadii.input),
+      child: Center(
+        child: assetPath == null
+            ? Icon(icon, color: AppColors.teal700, size: size * .62)
+            : Image.asset(
+                assetPath,
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) =>
+                    Icon(icon, color: AppColors.teal700, size: size * .62),
+              ),
       ),
-      alignment: Alignment.center,
-      child: assetPath == null
-          ? Icon(icon, color: AppColors.teal700, size: size * .54)
-          : Image.asset(
-              assetPath,
-              width: size * .78,
-              height: size * .78,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) =>
-                  Icon(icon, color: AppColors.teal700, size: size * .54),
-            ),
     );
   }
 
@@ -539,72 +857,158 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final label = count != null
         ? '$count produk'
         : '${catalog.products.length} produk dimuat';
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Text(
-            catalog.query.query.trim().isEmpty
-                ? 'Produk pilihan'
-                : 'Hasil pencarian',
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
+        Text(
+          catalog.query.query.trim().isEmpty
+              ? 'Produk pilihan'
+              : 'Hasil pencarian',
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         Text(
           label,
           style: const TextStyle(color: AppColors.slate500, fontSize: 12),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        IconButton(
-          tooltip: 'Filter dan urutkan',
-          onPressed: _openFilters,
-          icon: Badge(
-            isLabelVisible: catalog.query.hasActiveFilters,
-            child: const Icon(Icons.tune_rounded),
-          ),
-        ),
       ],
+    );
+    final filterButton = OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: Colors.white,
+        side: const BorderSide(color: Color(0xFFD0E3DC)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      onPressed: _openFilters,
+      icon: Badge(
+        isLabelVisible: catalog.query.hasActiveFilters,
+        backgroundColor: AppColors.teal700,
+        child: const Icon(Icons.tune_rounded, size: 18),
+      ),
+      label: const Text('Filter & Urutkan'),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth < 360 || textScale >= 1.35) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleBlock,
+              const SizedBox(height: AppSpacing.sm),
+              filterButton,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(child: titleBlock),
+            const SizedBox(width: AppSpacing.sm),
+            filterButton,
+          ],
+        );
+      },
     );
   }
 
   Widget _buildRestockBanner() {
-    return Card(
-      color: AppColors.mint,
-      child: InkWell(
-        onTap: () => _selectCollection('saatnya-restock'),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.inventory_2_rounded,
-                color: AppColors.teal700,
-                size: 32,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFE0F4EC), Color(0xFFF2FAF7)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        child: InkWell(
+          onTap: () => _selectCollection('saatnya-restock'),
+          borderRadius: BorderRadius.circular(AppRadii.card + 2),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md + 2),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale =
+                    MediaQuery.textScalerOf(context).scale(14) / 14;
+                final narrow = constraints.maxWidth < 360 || textScale >= 1.35;
+                final content = Row(
                   children: [
-                    Text(
-                      'Saatnya restock',
-                      style: TextStyle(
-                        color: AppColors.navy900,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 17,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 72,
+                        height: 54,
+                        child: Image.asset(
+                          'assets/campaigns/campaign-saatnya-restock-512-opt.webp',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.bottomCenter,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Icon(
+                              Icons.inventory_2_rounded,
+                              color: AppColors.teal700,
+                              size: 36,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Lengkapi kebutuhan packingmu saat diperlukan.',
-                      style: TextStyle(color: AppColors.slate500),
+                    const SizedBox(width: AppSpacing.md),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Saatnya restock',
+                            style: TextStyle(
+                              color: AppColors.navy900,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16.5,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Lengkapi kebutuhan packingmu saat diperlukan.',
+                            style: TextStyle(
+                              color: AppColors.slate500,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!narrow) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                        ),
+                        onPressed: () => _selectCollection('saatnya-restock'),
+                        child: const Text('Lihat koleksi'),
+                      ),
+                    ],
+                  ],
+                );
+                if (!narrow) return content;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    content,
+                    const SizedBox(height: AppSpacing.sm),
+                    FilledButton(
+                      onPressed: () => _selectCollection('saatnya-restock'),
+                      child: const Text('Lihat koleksi'),
                     ),
                   ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward_rounded, color: AppColors.teal700),
-            ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -802,45 +1206,6 @@ class _CatalogScreenState extends State<CatalogScreen> {
         ),
       ),
     );
-  }
-
-  IconData _categoryIcon(String slug) {
-    switch (slug) {
-      case 'kemasan':
-        return Icons.inventory_2_outlined;
-      case 'pelindung':
-        return Icons.shield_outlined;
-      case 'perekat':
-        return Icons.link_rounded;
-      case 'alat-seller':
-        return Icons.print_outlined;
-      case 'label-branding':
-        return Icons.sell_outlined;
-      case 'gift-hampers':
-        return Icons.redeem_outlined;
-      case 'paket-bundling':
-        return Icons.all_inbox_outlined;
-      default:
-        return Icons.category_outlined;
-    }
-  }
-
-  String? _categoryAsset(String slug) {
-    final normalized = slug.trim().toLowerCase().replaceAll('_', '-');
-    return switch (normalized) {
-      'kemasan' => 'assets/category_icons/ic-commerce-packaging-128.webp',
-      'pelindung' => 'assets/category_icons/ic-commerce-protection-128.webp',
-      'perekat' => 'assets/category_icons/ic-commerce-adhesives-128.webp',
-      'alat-seller' || 'alat seller' =>
-        'assets/category_icons/ic-commerce-seller-tools-128.webp',
-      'branding' ||
-      'label-branding' => 'assets/category_icons/ic-commerce-branding-128.webp',
-      'hadiah' ||
-      'gift-hampers' => 'assets/category_icons/ic-commerce-gift-128.webp',
-      'bundling' ||
-      'paket-bundling' => 'assets/category_icons/ic-commerce-bundles-128.webp',
-      _ => null,
-    };
   }
 
   void _showUnavailable(String feature) {

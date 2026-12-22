@@ -64,11 +64,39 @@ class _AccountScreenState extends State<AccountScreen> {
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        final isDesktop =
+            MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
         return Scaffold(
-          appBar: const OngkirinHeader(
+          appBar: OngkirinHeader(
             title: 'Akun Ongkirin',
-            titleWidget: OngkirinBrandMark(compact: true),
+            titleWidget: isDesktop
+                ? const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Akun',
+                        style: TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        'Profil, alamat pengiriman, dan pengaturan akun',
+                        style: TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  )
+                : const OngkirinBrandMark(compact: true),
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
           ),
           body: SafeArea(
             child: Center(
