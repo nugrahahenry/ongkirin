@@ -164,7 +164,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             ? 270.0
             : constraints.maxWidth >= 600
             ? 240.0
-            : 192.0;
+            : 240.0;
         return ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.card),
           child: Container(
@@ -222,7 +222,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                     child: SizedBox(
                       width: constraints.maxWidth < 340
                           ? constraints.maxWidth * .7
-                          : constraints.maxWidth * .62,
+                          : constraints.maxWidth * .68,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,

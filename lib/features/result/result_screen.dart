@@ -145,6 +145,7 @@ class _ResultScreenState extends State<ResultScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
             child: ListView(
+              cacheExtent: 2000,
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.lg,
@@ -196,7 +197,7 @@ class _ResultScreenState extends State<ResultScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Hasil Cek Ongkir',
+              'Hasil Ongkos Kirim',
               style: TextStyle(
                 color: AppColors.navy900,
                 fontSize: 24,
@@ -520,102 +521,95 @@ class _ResultScreenState extends State<ResultScreen> {
     final highlightColor = isFastest
         ? const Color(0xFF0F766E)
         : const Color(0xFFF59E0B);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isFastest
-            ? const Color(0xFFF0FDFA)
-            : highlighted
-            ? const Color(0xFFFFFBEB)
-            : Colors.white,
+    return Semantics(
+      button: true,
+      label: '${option.courierName} ${option.service}. Buka detail layanan.',
+      child: InkWell(
+        onTap: () => _showServiceDetail(option, formatter),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: highlighted ? highlightColor : const Color(0xFFE2E8F0),
-          width: highlighted ? 1.5 : 1,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            backgroundColor: isFastest
-                ? const Color(0xFFCCFBF1)
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isFastest
+                ? const Color(0xFFF0FDFA)
                 : highlighted
-                ? const Color(0xFFFFEDD5)
-                : const Color(0xFFE6FFFB),
-            child: Icon(
-              Icons.local_shipping_rounded,
-              color: isFastest
-                  ? const Color(0xFF0F766E)
-                  : highlighted
-                  ? const Color(0xFFB45309)
-                  : const Color(0xFF0F766E),
+                ? const Color(0xFFFFFBEB)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: highlighted ? highlightColor : const Color(0xFFE2E8F0),
+              width: highlighted ? 1.5 : 1,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                backgroundColor: isFastest
+                    ? const Color(0xFFCCFBF1)
+                    : highlighted
+                    ? const Color(0xFFFFEDD5)
+                    : const Color(0xFFE6FFFB),
+                child: Icon(
+                  Icons.local_shipping_rounded,
+                  color: isFastest
+                      ? const Color(0xFF0F766E)
+                      : highlighted
+                      ? const Color(0xFFB45309)
+                      : const Color(0xFF0F766E),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        '${option.courierName} · ${option.service}',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                    Text(
+                      '${option.courierName} · ${option.service}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: labels
+                          .map(
+                            (label) => _Badge(
+                              label: label,
+                              accent: label.toLowerCase().contains('cepat'),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      formatter.format(option.cost),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Estimasi kirim ${option.etd}',
+                      style: const TextStyle(color: Color(0xFF64748B)),
+                    ),
+                    if (option.description.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        option.description,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: labels
-                      .map(
-                        (label) => _Badge(
-                          label: label,
-                          accent: label.toLowerCase().contains('cepat'),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  formatter.format(option.cost),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Estimasi kirim ${option.etd}',
-                  style: const TextStyle(color: Color(0xFF64748B)),
-                ),
-                if (option.description.trim().isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    option.description,
-                    style: const TextStyle(
-                      color: Color(0xFF64748B),
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => _showServiceDetail(option, formatter),
-                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                    label: const Text('Lihat detail'),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
