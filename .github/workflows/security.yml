@@ -3,6 +3,10 @@ name: Security Scan
 on:
   pull_request:
 
+concurrency:
+  group: strix-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   security-events: write
@@ -11,6 +15,7 @@ jobs:
   strix-scan:
     name: Strix diff-scoped security scan
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository history
         uses: actions/checkout@v4

@@ -12,6 +12,8 @@ test('Strix workflow is diff-scoped and has full history', () => {
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /--scope-mode diff/);
   assert.match(workflow, /--diff-base/);
+  assert.match(workflow, /cancel-in-progress: true/);
+  assert.match(workflow, /timeout-minutes: 20/);
 });
 
 test('Strix workflow does not fail open on incomplete scans', () => {
