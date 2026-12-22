@@ -65,28 +65,37 @@ class _AccountScreenState extends State<AccountScreen> {
       animation: widget.controller,
       builder: (context, _) {
         return Scaffold(
-          appBar: const OngkirinHeader(title: 'Akun Ongkirin', light: true),
+          appBar: const OngkirinHeader(
+            title: 'Akun Ongkirin',
+            titleWidget: OngkirinBrandMark(compact: true),
+            light: true,
+          ),
           body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.xxl,
-              ),
-              children: [
-                _buildAccountIntro(),
-                const SizedBox(height: AppSpacing.md),
-                _buildProfileCard(),
-                const SizedBox(height: AppSpacing.lg),
-                _buildMenu(),
-                const SizedBox(height: AppSpacing.lg),
-                OutlinedButton.icon(
-                  onPressed: _confirmSignOut,
-                  icon: const Icon(Icons.logout_rounded),
-                  label: const Text('Keluar'),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 960),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.xxl,
+                  ),
+                  children: [
+                    _buildAccountIntro(),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildProfileCard(),
+                    const SizedBox(height: AppSpacing.lg),
+                    _buildMenu(),
+                    const SizedBox(height: AppSpacing.lg),
+                    OutlinedButton.icon(
+                      onPressed: _confirmSignOut,
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Keluar'),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );
@@ -100,6 +109,14 @@ class _AccountScreenState extends State<AccountScreen> {
       decoration: BoxDecoration(
         color: AppColors.mint,
         borderRadius: BorderRadius.circular(AppRadii.card),
+        image: const DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: .22,
+        ),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,

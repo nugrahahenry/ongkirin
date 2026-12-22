@@ -136,97 +136,120 @@ class _ResultScreenState extends State<ResultScreen> {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Hasil Ongkos Kirim',
+        titleWidget: const OngkirinBrandMark(compact: true),
         light: true,
         onBack: () => Navigator.of(context).maybePop(),
       ),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.xxl,
-          ),
-          children: [
-            _buildIntro(),
-            _buildSummary(),
-            const SizedBox(height: AppSpacing.md),
-            _buildRouteCard(),
-            const SizedBox(height: AppSpacing.lg),
-            if (controller.status == CalculationStatus.empty)
-              _buildEmpty(context)
-            else ...[
-              _buildControls(),
-              const SizedBox(height: AppSpacing.lg),
-              if (visibleOptions.isEmpty)
-                _buildFilteredEmpty()
-              else ...[
-                _buildResultCount(visibleOptions.length),
-                const SizedBox(height: AppSpacing.sm),
-                ...visibleOptions.map(
-                  (option) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildOptionCard(option, formatter),
-                  ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+              ),
+              children: [
+                _buildIntro(),
+                _buildSummary(),
+                const SizedBox(height: AppSpacing.md),
+                _buildRouteCard(),
+                const SizedBox(height: AppSpacing.lg),
+                if (controller.status == CalculationStatus.empty)
+                  _buildEmpty(context)
+                else ...[
+                  _buildControls(),
+                  const SizedBox(height: AppSpacing.lg),
+                  if (visibleOptions.isEmpty)
+                    _buildFilteredEmpty()
+                  else ...[
+                    _buildResultCount(visibleOptions.length),
+                    const SizedBox(height: AppSpacing.sm),
+                    ...visibleOptions.map(
+                      (option) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildOptionCard(option, formatter),
+                      ),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: AppSpacing.md),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text('Ubah parameter'),
                 ),
               ],
-            ],
-            const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.edit_rounded),
-              label: const Text('Ubah parameter'),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildIntro() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.md,
-        AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.mint, Color(0xFFF8FAFC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.teal500.withAlpha(35)),
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hasil Cek Ongkir',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Bandingkan layanan berdasarkan tarif dan estimasi provider.',
-                  style: TextStyle(color: AppColors.slate500, height: 1.35),
-                ),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const copy = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Hasil Cek Ongkir',
+              style: TextStyle(
+                color: AppColors.navy900,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+              ),
             ),
+            SizedBox(height: AppSpacing.xs),
+            Text(
+              'Bandingkan layanan berdasarkan tarif dan estimasi provider.',
+              style: TextStyle(color: AppColors.slate500, height: 1.35),
+            ),
+          ],
+        );
+        final largeText =
+            MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
+        final content = constraints.maxWidth < 360 || largeText
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  copy,
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: OngkirinParcelIllustration(compact: true),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  const Expanded(child: copy),
+                  const SizedBox(width: AppSpacing.sm),
+                  const OngkirinParcelIllustration(compact: true),
+                ],
+              );
+        return Container(
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
           ),
-          const SizedBox(width: AppSpacing.sm),
-          const OngkirinParcelIllustration(compact: true),
-        ],
-      ),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.mint, Color(0xFFF8FAFC)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            border: Border.all(color: AppColors.teal500.withAlpha(35)),
+          ),
+          child: content,
+        );
+      },
     );
   }
 
@@ -580,11 +603,139 @@ class _ResultScreenState extends State<ResultScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => _showServiceDetail(option, formatter),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                    label: const Text('Lihat detail'),
+                  ),
+                ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _showServiceDetail(
+    ShippingOption option,
+    NumberFormat formatter,
+  ) async {
+    final eta = option.etd.trim().isEmpty
+        ? 'Estimasi belum tersedia'
+        : option.etd.trim();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return Material(
+          color: Colors.white,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppRadii.sheet),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.slate200,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: AppColors.mint,
+                      child: Icon(
+                        Icons.local_shipping_outlined,
+                        color: AppColors.teal700,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Text(
+                        '${option.courierName} · ${option.service}',
+                        style: const TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                _detailFact(
+                  label: 'Estimasi ongkir',
+                  value: formatter.format(option.cost),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _detailFact(label: 'Estimasi tiba', value: eta),
+                if (option.description.trim().isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  _detailFact(
+                    label: 'Keterangan provider',
+                    value: option.description.trim(),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                const Text(
+                  'Tarif dan estimasi mengikuti respons RajaOngkir dan dapat berubah sesuai provider.',
+                  style: TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Kembali ke perbandingan'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _detailFact({required String label, required String value}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(color: AppColors.slate500)),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          value,
+          style: const TextStyle(
+            color: AppColors.navy900,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
     );
   }
 

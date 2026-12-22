@@ -174,52 +174,69 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildIntro() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.md,
-        AppSpacing.lg,
-      ),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.mint, Color(0xFFF7FCFA)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.teal500.withAlpha(35)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Cek Ongkir',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Hitung estimasi ongkos kirim paketmu dengan cepat dan mudah.',
-                  style: TextStyle(
-                    color: AppColors.slate500,
-                    height: 1.35,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const copy = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Cek Ongkir',
+              style: TextStyle(
+                color: AppColors.navy900,
+                fontSize: 25,
+                fontWeight: FontWeight.w900,
+              ),
             ),
+            SizedBox(height: AppSpacing.sm),
+            Text(
+              'Hitung estimasi ongkos kirim paketmu dengan cepat dan mudah.',
+              style: TextStyle(
+                color: AppColors.slate500,
+                height: 1.35,
+                fontSize: 14,
+              ),
+            ),
+          ],
+        );
+        final largeText =
+            MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
+        final content = constraints.maxWidth < 360 || largeText
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  copy,
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: OngkirinParcelIllustration(compact: true),
+                  ),
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const Expanded(child: copy),
+                  const OngkirinParcelIllustration(compact: true),
+                ],
+              );
+        return Container(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
           ),
-          const OngkirinParcelIllustration(compact: true),
-        ],
-      ),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.mint, Color(0xFFF7FCFA)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            border: Border.all(color: AppColors.teal500.withAlpha(35)),
+          ),
+          child: content,
+        );
+      },
     );
   }
 
@@ -308,24 +325,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _weightController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  onChanged: controller.setWeight,
-                  decoration: InputDecoration(
-                    labelText: 'Berat',
-                    suffixText: controller.weightUnit,
-                  ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final input = TextField(
+                controller: _weightController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              SegmentedButton<String>(
+                onChanged: controller.setWeight,
+                decoration: InputDecoration(
+                  labelText: 'Berat',
+                  suffixText: controller.weightUnit,
+                ),
+              );
+              final units = SegmentedButton<String>(
                 segments: const [
                   ButtonSegment(value: 'gram', label: Text('gram')),
                   ButtonSegment(value: 'kg', label: Text('kg')),
@@ -335,8 +348,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     ? (selection) => controller.setWeightUnit(selection.first)
                     : null,
                 showSelectedIcon: false,
-              ),
-            ],
+              );
+              final largeText =
+                  MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
+              if (constraints.maxWidth < 340 || largeText) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    input,
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(alignment: Alignment.centerLeft, child: units),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: input),
+                  const SizedBox(width: AppSpacing.sm),
+                  units,
+                ],
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
           _buildWeightPresets(enabled: validDraft),

@@ -71,8 +71,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
       animation: widget.controller,
       builder: (context, _) {
         return Scaffold(
-          appBar: const OngkirinHeader(title: 'Pesanan', light: true),
-          body: SafeArea(child: _buildBody()),
+          appBar: const OngkirinHeader(
+            title: 'Riwayat Pesanan',
+            titleWidget: OngkirinBrandMark(compact: true),
+            light: true,
+          ),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 800),
+                child: _buildBody(),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -83,6 +94,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          _buildOrdersIntro(),
+          const SizedBox(height: AppSpacing.md),
           AuthRequiredPanel(
             title: 'Masuk untuk melihat pesanan',
             message:
@@ -95,8 +108,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (!SupabaseConfig.e7OrdersEnabled) {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: const [
-          FeatureUnavailablePanel(
+        children: [
+          _buildOrdersIntro(),
+          const SizedBox(height: AppSpacing.md),
+          const FeatureUnavailablePanel(
             title: 'Riwayat pesanan belum diaktifkan',
             message:
                 'Fitur ini menunggu verifikasi owner-scoped history dan status pembayaran E7.',
@@ -138,6 +153,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
           AppSpacing.xxl,
         ),
         children: [
+          _buildOrdersIntro(),
+          const SizedBox(height: AppSpacing.md),
           _buildFilters(),
           const SizedBox(height: AppSpacing.md),
           if (filtered.isEmpty)
@@ -148,6 +165,42 @@ class _OrdersScreenState extends State<OrdersScreen> {
             )
           else
             ...filtered.map(_buildOrderCard),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrdersIntro() {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.mint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        image: const DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: .22,
+        ),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Riwayat Pesanan',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: AppSpacing.xs),
+          Text(
+            'Lihat status dan ringkasan pesanan dari akun yang sedang aktif.',
+            style: TextStyle(color: AppColors.slate500, height: 1.35),
+          ),
         ],
       ),
     );
