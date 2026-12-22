@@ -167,9 +167,11 @@ class _CatalogFilterSheetState extends State<CatalogFilterSheet> {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            SizedBox(
-              width: double.infinity,
-              height: AppSizes.primaryActionMinHeight,
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: double.infinity,
+                minHeight: AppSizes.primaryActionMinHeight,
+              ),
               child: FilledButton(
                 onPressed: _apply,
                 child: const Text('Terapkan filter'),

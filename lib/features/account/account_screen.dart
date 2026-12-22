@@ -6,12 +6,15 @@ import '../../core/config/supabase_config.dart';
 import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/validation/content_filter.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
 import '../auth/auth_screen.dart';
 import '../calculator/calculator_controller.dart';
+import '../info/about_ongkirin_screen.dart';
+import '../info/info_help_screen.dart';
 import 'account_controller.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -20,6 +23,7 @@ class AccountScreen extends StatefulWidget {
   final AddressController addressController;
   final CalculatorController calculatorController;
   final VoidCallback onOpenOrders;
+  final VoidCallback? onBackHome;
 
   const AccountScreen({
     super.key,
@@ -28,6 +32,7 @@ class AccountScreen extends StatefulWidget {
     required this.addressController,
     required this.calculatorController,
     required this.onOpenOrders,
+    this.onBackHome,
   });
 
   @override
@@ -59,16 +64,44 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.service.isSignedIn) {
-      return AuthScreen(service: widget.service);
+      return AuthScreen(service: widget.service, onBack: widget.onBackHome);
     }
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
+        final isDesktop =
+            MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
         return Scaffold(
-          appBar: const OngkirinHeader(
+          appBar: OngkirinHeader(
             title: 'Akun Ongkirin',
-            titleWidget: OngkirinBrandMark(compact: true),
+            titleWidget: isDesktop
+                ? const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Akun',
+                        style: TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
+                      ),
+                      Text(
+                        'Profil, alamat pengiriman, dan pengaturan akun',
+                        style: TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  )
+                : const OngkirinBrandMark(compact: true),
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
           ),
           body: SafeArea(
             child: Center(
@@ -79,7 +112,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     AppSpacing.lg,
                     AppSpacing.lg,
                     AppSpacing.lg,
-                    AppSpacing.xxl,
+                    120,
                   ),
                   children: [
                     _buildAccountIntro(),
@@ -107,15 +140,27 @@ class _AccountScreenState extends State<AccountScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.mint,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(16),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
         image: const DecorationImage(
           image: AssetImage(
             'assets/brand/motifs/brand-bg-header-wave-mint.png',
           ),
           fit: BoxFit.cover,
           alignment: Alignment.topRight,
-          opacity: .22,
+          opacity: .24,
         ),
       ),
       child: const Column(
@@ -126,13 +171,18 @@ class _AccountScreenState extends State<AccountScreen> {
             style: TextStyle(
               color: AppColors.navy900,
               fontSize: 24,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.4,
             ),
           ),
           SizedBox(height: AppSpacing.xs),
           Text(
             'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
-            style: TextStyle(color: AppColors.slate500, height: 1.4),
+            style: TextStyle(
+              color: AppColors.slate500,
+              height: 1.4,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
@@ -148,81 +198,144 @@ class _AccountScreenState extends State<AccountScreen> {
     final email = session?.email?.trim().isNotEmpty == true
         ? session!.email!
         : 'Email sesi aktif';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 30,
-              backgroundColor: AppColors.mint,
-              child: Text(
-                _initials(name),
-                style: const TextStyle(
-                  color: AppColors.teal700,
-                  fontWeight: FontWeight.w800,
-                ),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFCDEBE0), Color(0xFFE8F7F1)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              _initials(name),
+              style: const TextStyle(
+                color: AppColors.teal700,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.2,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(email, style: const TextStyle(color: AppColors.slate500)),
+                if (profile != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    email,
-                    style: const TextStyle(color: AppColors.slate500),
-                  ),
-                  if (profile != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
+                    decoration: BoxDecoration(
+                      color: AppColors.mint,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: const Color(0xFFC8E7DC)),
+                    ),
+                    child: Text(
                       profile.isAdmin ? 'Admin' : 'Pengguna',
                       style: const TextStyle(
                         color: AppColors.teal700,
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ],
-                  if (widget.controller.errorMessage != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.controller.errorMessage!,
-                      style: const TextStyle(
-                        color: AppColors.warning,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  ),
                 ],
-              ),
+                if (widget.controller.errorMessage != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.controller.errorMessage!,
+                    style: const TextStyle(
+                      color: AppColors.warning,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            IconButton(
-              tooltip: 'Edit profil',
-              onPressed: _editProfile,
-              icon: const Icon(Icons.edit_outlined),
-            ),
-          ],
-        ),
+          ),
+          IconButton.filledTonal(
+            tooltip: 'Edit profil',
+            onPressed: _editProfile,
+            icon: const Icon(Icons.edit_outlined, size: 20),
+          ),
+        ],
       ),
     );
   }
 
+  Widget _menuIcon(
+    IconData icon, {
+    Color tint = AppColors.mint,
+    Color fg = AppColors.teal700,
+  }) {
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      alignment: Alignment.center,
+      child: Icon(icon, color: fg, size: 20),
+    );
+  }
+
   Widget _buildMenu() {
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
           ListTile(
-            leading: const Icon(Icons.location_on_outlined),
-            title: const Text('Alamat Saya'),
+            leading: _menuIcon(Icons.location_on_outlined),
+            title: const Text(
+              'Alamat Saya',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             subtitle: Text(
               SupabaseConfig.e7AddressesEnabled
                   ? 'Kelola alamat milik akun aktif'
@@ -231,41 +344,84 @@ class _AccountScreenState extends State<AccountScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openAddresses,
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, indent: 68),
           ListTile(
-            leading: const Icon(Icons.favorite_border_rounded),
-            title: const Text('Favorit'),
+            leading: _menuIcon(
+              Icons.favorite_border_rounded,
+              tint: const Color(0xFFFFECEF),
+              fg: const Color(0xFFE11D48),
+            ),
+            title: const Text(
+              'Favorit',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             subtitle: const Text('Menunggu verifikasi favorites RLS'),
-            trailing: const Icon(Icons.lock_outline_rounded),
+            trailing: const Icon(Icons.lock_outline_rounded, size: 20),
             onTap: () => _showUnavailable(
               'Favorit belum diaktifkan sampai verifikasi ownership selesai.',
             ),
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, indent: 68),
           ListTile(
-            leading: const Icon(Icons.receipt_long_outlined),
-            title: const Text('Pesanan Saya'),
+            leading: _menuIcon(
+              Icons.receipt_long_outlined,
+              tint: const Color(0xFFFFF3DC),
+              fg: const Color(0xFFD97706),
+            ),
+            title: const Text(
+              'Pesanan Saya',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             subtitle: const Text('Lihat riwayat owner-scoped'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: widget.onOpenOrders,
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, indent: 68),
           ListTile(
-            leading: const Icon(Icons.notifications_none_rounded),
-            title: const Text('Notifikasi'),
+            leading: _menuIcon(
+              Icons.notifications_none_rounded,
+              tint: const Color(0xFFE8F6FC),
+              fg: const Color(0xFF0284C7),
+            ),
+            title: const Text(
+              'Notifikasi',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             subtitle: const Text('Belum tersedia'),
-            trailing: const Icon(Icons.lock_outline_rounded),
+            trailing: const Icon(Icons.lock_outline_rounded, size: 20),
             onTap: () => _showUnavailable(
               'Notifikasi belum memiliki backend owner-bound.',
             ),
           ),
-          const Divider(height: 1),
+          const Divider(height: 1, indent: 68),
           ListTile(
-            leading: const Icon(Icons.info_outline_rounded),
-            title: const Text('Info Ongkirin'),
-            subtitle: const Text('Kalkulator RajaOngkir dan commerce demo'),
+            leading: _menuIcon(
+              Icons.help_outline_rounded,
+              tint: const Color(0xFFE8F6FC),
+              fg: const Color(0xFF0284C7),
+            ),
+            title: const Text(
+              'Info & Bantuan',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Panduan cek ongkir, belanja, dan FAQ'),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => _showInfo(),
+            onTap: _openInfoHelp,
+          ),
+          const Divider(height: 1, indent: 68),
+          ListTile(
+            leading: _menuIcon(
+              Icons.info_outline_rounded,
+              tint: const Color(0xFFF5ECFF),
+              fg: const Color(0xFF7C3AED),
+            ),
+            title: const Text(
+              'Tentang Ongkirin',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('Brand story, karakter, dan lisensi'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openAbout,
           ),
         ],
       ),
@@ -287,24 +443,29 @@ class _AccountScreenState extends State<AccountScreen> {
     final profile = widget.controller.profile;
     final name = TextEditingController(text: profile?.fullName ?? '');
     final phone = TextEditingController(text: profile?.phone ?? '');
+    final formKey = GlobalKey<FormState>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Edit profil'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'Nama lengkap'),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Nomor telepon'),
-            ),
-          ],
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Nama lengkap'),
+                validator: ContentFilter.validateDisplayName,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Nomor telepon'),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -312,7 +473,11 @@ class _AccountScreenState extends State<AccountScreen> {
             child: const Text('Batal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.pop(context, true);
+              }
+            },
             child: const Text('Simpan'),
           ),
         ],
@@ -378,17 +543,16 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  void _showInfo() {
-    showAboutDialog(
-      context: context,
-      applicationName: 'Ongkirin',
-      applicationVersion: 'Demo R2',
-      children: const [
-        Text(
-          'Kalkulator ongkir RajaOngkir dan commerce demo terisolasi. Pembayaran hanya Midtrans Sandbox saat gate dinyalakan.',
-        ),
-      ],
-    );
+  void _openInfoHelp() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const InfoHelpScreen()));
+  }
+
+  void _openAbout() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const AboutOngkirinScreen()));
   }
 
   String _initials(String value) {

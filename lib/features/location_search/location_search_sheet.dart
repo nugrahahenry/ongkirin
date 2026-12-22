@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_exception.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/location_reference.dart';
 import '../../data/services/rajaongkir_service.dart';
 
@@ -123,20 +126,51 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
           height: MediaQuery.sizeOf(context).height * 0.78,
           child: Column(
             children: [
+              const SizedBox(height: AppSpacing.sm + 2),
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.slate200,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
                 child: Row(
                   children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppColors.mint, Color(0xFFCCEBE0)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.location_on_rounded,
+                        color: AppColors.teal700,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm + 2),
                     Expanded(
                       child: Text(
                         widget.title,
                         style: const TextStyle(
-                          fontSize: 20,
+                          color: AppColors.navy900,
+                          fontSize: 19,
                           fontWeight: FontWeight.w800,
+                          letterSpacing: -.2,
                         ),
                       ),
                     ),
                     IconButton(
+                      tooltip: 'Tutup',
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -232,11 +266,20 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                           (location) => Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: ActionChip(
+                              backgroundColor: AppColors.mint,
+                              side: const BorderSide(color: Color(0xFFC8E7DC)),
                               avatar: const Icon(
                                 Icons.history_rounded,
                                 size: 16,
+                                color: AppColors.teal700,
                               ),
-                              label: Text(location.name),
+                              label: Text(
+                                location.name,
+                                style: const TextStyle(
+                                  color: AppColors.navy900,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               onPressed: () => Navigator.pop(context, location),
                             ),
                           ),
@@ -248,17 +291,42 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
               const SizedBox(height: 12),
               Expanded(
                 child: _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? _buildLoadingSkeleton()
                     : _results.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(32),
-                          child: Text(
-                            _hasSearched
-                                ? 'Lokasi tidak ditemukan. Coba kata kunci lain.'
-                                : 'Cari kota atau kecamatan yang sesuai.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFF64748B)),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 54,
+                                height: 54,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.mint,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  _hasSearched
+                                      ? Icons.location_off_outlined
+                                      : Icons.search_rounded,
+                                  color: AppColors.teal700,
+                                  size: 26,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Text(
+                                _hasSearched
+                                    ? 'Lokasi tidak ditemukan. Coba kata kunci lain.'
+                                    : 'Cari kota atau kecamatan yang sesuai.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: AppColors.slate500,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       )
@@ -268,31 +336,112 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final item = _results[index];
-                          return ListTile(
-                            tileColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFFE2ECE8),
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.navy900.withAlpha(8),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            leading: const CircleAvatar(
-                              backgroundColor: Color(0xFFE6FFFB),
-                              child: Icon(
-                                Icons.location_on_rounded,
-                                color: Color(0xFF0F766E),
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                              child: ListTile(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                leading: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.mint,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.location_on_rounded,
+                                    color: AppColors.teal700,
+                                    size: 20,
+                                  ),
+                                ),
+                                title: Text(
+                                  item.name,
+                                  style: const TextStyle(
+                                    color: AppColors.navy900,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  item.hierarchyLabel,
+                                  style: const TextStyle(
+                                    color: AppColors.slate500,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: AppColors.slate500,
+                                ),
+                                onTap: () => Navigator.pop(context, item),
                               ),
                             ),
-                            title: Text(
-                              item.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(item.hierarchyLabel),
-                            onTap: () => Navigator.pop(context, item),
                           );
                         },
                       ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingSkeleton() {
+    return Semantics(
+      label: 'Mencari lokasi',
+      child: OngkirinShimmer(
+        child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: 4,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (_, _) => Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2ECE8)),
+            ),
+            child: const Row(
+              children: [
+                SkeletonBox(width: 40, height: 40, radius: 11),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FractionallySizedBox(
+                        widthFactor: 0.52,
+                        child: SkeletonBox(height: 13, radius: 99),
+                      ),
+                      SizedBox(height: 7),
+                      FractionallySizedBox(
+                        widthFactor: 0.82,
+                        child: SkeletonBox(height: 11, radius: 99),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

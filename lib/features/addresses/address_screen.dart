@@ -4,6 +4,7 @@ import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/address_draft.dart';
 import '../../data/models/location_reference.dart';
 import '../../data/models/user_address.dart';
@@ -41,6 +42,8 @@ class _AddressScreenState extends State<AddressScreen> {
           appBar: OngkirinHeader(
             title: 'Alamat Saya',
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
             onBack: () => Navigator.of(context).pop(),
             actions: [
               if (SupabaseConfig.e7AddressesEnabled)
@@ -72,7 +75,7 @@ class _AddressScreenState extends State<AddressScreen> {
       );
     }
     if (widget.controller.isLoading && widget.controller.addresses.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const OngkirinAddressListSkeleton();
     }
     if (widget.controller.errorMessage != null &&
         widget.controller.addresses.isEmpty) {
@@ -120,88 +123,152 @@ class _AddressScreenState extends State<AddressScreen> {
   }
 
   Widget _buildAddressCard(UserAddress address) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    address.label,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
+      padding: const EdgeInsets.all(AppSpacing.md + 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(
+          color: address.isDefault
+              ? AppColors.teal700.withAlpha(90)
+              : const Color(0xFFE2ECE8),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.mint,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                if (address.isDefault)
-                  const Chip(
-                    label: Text('Default'),
-                    avatar: Icon(Icons.check_circle_outline, size: 16),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              address.recipientName,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              address.phone,
-              style: const TextStyle(color: AppColors.slate500),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              [
-                    address.addressLine,
-                    address.district,
-                    address.city,
-                    address.province,
-                  ]
-                  .whereType<String>()
-                  .where((value) => value.trim().isNotEmpty)
-                  .join(', '),
-              style: const TextStyle(color: AppColors.slate500, height: 1.4),
-            ),
-            if (address.rajaOngkirLocationId == null ||
-                address.rajaOngkirLocationId! <= 0) ...[
-              const SizedBox(height: AppSpacing.sm),
-              const Text(
-                'Wilayah perlu diperbarui sebelum alamat dapat dipakai checkout.',
-                style: TextStyle(
-                  color: AppColors.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.location_on_outlined,
+                  color: AppColors.teal700,
+                  size: 19,
                 ),
               ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: Text(
+                  address.label,
+                  style: const TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (address.isDefault)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.mint,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFFC8E7DC)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 14,
+                        color: AppColors.teal700,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Default',
+                        style: TextStyle(
+                          color: AppColors.teal700,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
+          Text(
+            address.recipientName,
+            style: const TextStyle(
+              color: AppColors.navy900,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            address.phone,
+            style: const TextStyle(color: AppColors.slate500),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            [
+                  address.addressLine,
+                  address.district,
+                  address.city,
+                  address.province,
+                ]
+                .whereType<String>()
+                .where((value) => value.trim().isNotEmpty)
+                .join(', '),
+            style: const TextStyle(color: AppColors.slate500, height: 1.4),
+          ),
+          if (address.rajaOngkirLocationId == null ||
+              address.rajaOngkirLocationId! <= 0) ...[
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: () => _openForm(address),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit'),
-                ),
-                TextButton.icon(
-                  onPressed: address.isDefault
-                      ? null
-                      : () => widget.controller.setDefault(address.id),
-                  icon: const Icon(Icons.star_outline_rounded),
-                  label: const Text('Jadikan default'),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Hapus alamat',
-                  onPressed: () => _delete(address),
-                  icon: const Icon(Icons.delete_outline_rounded),
-                ),
-              ],
+            const Text(
+              'Wilayah perlu diperbarui sebelum alamat dapat dipakai checkout.',
+              style: TextStyle(
+                color: AppColors.warning,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: () => _openForm(address),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit'),
+              ),
+              TextButton.icon(
+                onPressed: address.isDefault
+                    ? null
+                    : () => widget.controller.setDefault(address.id),
+                icon: const Icon(Icons.star_outline_rounded),
+                label: const Text('Jadikan default'),
+              ),
+              IconButton(
+                tooltip: 'Hapus alamat',
+                onPressed: () => _delete(address),
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -310,6 +377,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       appBar: OngkirinHeader(
         title: widget.initial == null ? 'Tambah Alamat' : 'Edit Alamat',
         light: true,
+        backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(

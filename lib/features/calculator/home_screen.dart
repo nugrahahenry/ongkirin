@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/location_reference.dart';
 import '../location_search/location_search_sheet.dart';
 import '../result/result_screen.dart';
+import '../tools/tools_availability_panel.dart';
 import 'calculator_controller.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -107,12 +110,38 @@ class _HomeScreenState extends State<HomeScreen> {
     final validation = controller.validationMessage;
     final canCalculate = validation == null && !controller.isLoading;
 
+    final isWide = MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
     return Scaffold(
       backgroundColor: AppColors.slate50,
       appBar: OngkirinHeader(
         title: 'Cek Ongkir',
-        titleWidget: const OngkirinBrandMark(compact: true),
+        titleWidget: isWide
+            ? const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Cek Ongkir',
+                    style: TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    'Bandingkan tarif dan estimasi pengiriman',
+                    style: TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              )
+            : const OngkirinBrandMark(compact: true),
         light: true,
+        backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).maybePop(),
       ),
       body: SafeArea(
@@ -154,6 +183,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 _buildCalculateButton(context, canCalculate),
+                if (controller.isLoading) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  const OngkirinShippingResultsSkeleton(count: 3),
+                ],
                 if (validation != null && controller.hasApiKey) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -218,23 +251,69 @@ class _HomeScreenState extends State<HomeScreen> {
                   const OngkirinParcelIllustration(compact: true),
                 ],
               );
-        return Container(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-          ),
+        return DecoratedBox(
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.mint, Color(0xFFF7FCFA)],
+              colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.teal500.withAlpha(35)),
+            borderRadius: BorderRadius.circular(AppRadii.card + 4),
+            border: Border.all(color: const Color(0xFFC8E7DC)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.teal700.withAlpha(18),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          child: content,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.card + 4),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: .22,
+                      child: Image.asset(
+                        'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.bottomRight,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0xFAD8F2E8),
+                          Color(0xE6EAF6F0),
+                          Color(0x00FFF8EC),
+                        ],
+                        stops: [0, .58, .92],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                  ),
+                  child: content,
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -391,19 +470,10 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.mint,
-                    borderRadius: BorderRadius.circular(AppRadii.input),
-                  ),
-                  child: const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(
-                      Icons.local_shipping_outlined,
-                      color: AppColors.teal700,
-                    ),
-                  ),
+                NeutralCourierBadge(
+                  courierName: selected.label,
+                  courierCode: selected.code,
+                  size: 48,
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
@@ -492,8 +562,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildCalculateButton(BuildContext context, bool canCalculate) {
-    return SizedBox(
-      height: AppSizes.primaryActionMinHeight,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: AppSizes.primaryActionMinHeight,
+      ),
       child: FilledButton.icon(
         onPressed: canCalculate ? () => _calculate(context) : null,
         icon: controller.isLoading
@@ -505,6 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
             : const Icon(Icons.calculate_rounded),
         label: Text(
           controller.isLoading ? 'Menghitung...' : 'Hitung Ongkos Kirim',
+          textAlign: TextAlign.center,
         ),
       ),
     );
@@ -666,12 +739,13 @@ class _FormCard extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy900.withAlpha(10),
-            blurRadius: 18,
-            offset: const Offset(0, 5),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -689,19 +763,41 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
       children: [
-        Icon(icon, color: AppColors.teal700, size: 26),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.navy900,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppColors.mint, Color(0xFFCCEBE0)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(11),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, color: AppColors.teal700, size: 21),
             ),
-          ),
+            const SizedBox(width: AppSpacing.sm + 2),
+            Flexible(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  color: UiPalette.navy,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
         ),
         ?trailing,
       ],
@@ -801,9 +897,10 @@ class _CourierSelectionSheet extends StatelessWidget {
                         ),
                       ),
                       tileColor: selected ? AppColors.mint : Colors.white,
-                      leading: const Icon(
-                        Icons.local_shipping_outlined,
-                        color: AppColors.teal700,
+                      leading: NeutralCourierBadge(
+                        courierName: choice.label,
+                        courierCode: choice.code,
+                        size: 40,
                       ),
                       title: Text(choice.label),
                       subtitle: available

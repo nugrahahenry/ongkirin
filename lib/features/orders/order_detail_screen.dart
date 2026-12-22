@@ -5,10 +5,12 @@ import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/order_detail.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
 import '../payment/payment_screen.dart';
+import '../tools/tools_availability_panel.dart';
 import 'orders_controller.dart';
 
 class OrderDetailScreen extends StatefulWidget {
@@ -45,6 +47,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           appBar: OngkirinHeader(
             title: 'Detail Pesanan',
             light: true,
+            backgroundAsset:
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
             onBack: () => Navigator.of(context).pop(),
           ),
           body: SafeArea(child: _buildBody()),
@@ -55,7 +59,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Widget _buildBody() {
     if (widget.controller.isLoadingDetail && widget.controller.detail == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const OngkirinOrderDetailSkeleton();
     }
     final detail = widget.controller.detail;
     if (detail == null) {
@@ -76,28 +80,93 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
     return RefreshIndicator(
       onRefresh: () => widget.controller.loadDetail(widget.orderId),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.xxl,
-        ),
-        children: [
-          _buildHeader(detail),
-          const SizedBox(height: AppSpacing.lg),
-          _buildLines(detail),
-          const SizedBox(height: AppSpacing.lg),
-          _buildTotals(detail),
-          const SizedBox(height: AppSpacing.lg),
-          _buildShipping(detail),
-          if (_showPaymentAction(detail)) ...[
-            const SizedBox(height: AppSpacing.lg),
-            _buildPaymentAction(detail),
-          ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final twoColumn = constraints.maxWidth >= 800 && textScale <= 1.25;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.xxl,
+                ),
+                children: twoColumn
+                    ? [
+                        _buildHeader(detail),
+                        const SizedBox(height: AppSpacing.lg),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildLines(detail),
+                                  const SizedBox(height: AppSpacing.lg),
+                                  _buildShipping(detail),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.lg),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildTotals(detail),
+                                  if (_showPaymentAction(detail)) ...[
+                                    const SizedBox(height: AppSpacing.md),
+                                    _buildPaymentAction(detail),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ]
+                    : [
+                        _buildHeader(detail),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildLines(detail),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildTotals(detail),
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildShipping(detail),
+                        if (_showPaymentAction(detail)) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildPaymentAction(detail),
+                        ],
+                      ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _panel(Widget child) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
         ],
       ),
+      child: child,
     );
   }
 
@@ -107,40 +176,78 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final color = kind == OrderStatusKind.review
         ? AppColors.warning
         : AppColors.teal700;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    detail.invoiceNumber,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Icon(Icons.circle, size: 10, color: color),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              detail.fulfillmentReview
-                  ? 'Pesanan sedang ditinjau. Status pembayaran tetap mengikuti verifikasi backend.'
-                  : 'Status pembayaran dan fulfillment ditampilkan dari snapshot order.',
-              style: const TextStyle(color: AppColors.slate500, height: 1.4),
-            ),
-          ],
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(16),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Text(
+                detail.invoiceNumber,
+                style: const TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.2,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: color.withAlpha(22),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: color.withAlpha(60)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, size: 7, color: color),
+                    const SizedBox(width: 6),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            detail.fulfillmentReview
+                ? 'Pesanan sedang ditinjau. Status pembayaran tetap mengikuti verifikasi backend.'
+                : 'Status pembayaran dan fulfillment ditampilkan dari snapshot order.',
+            style: const TextStyle(color: AppColors.slate500, height: 1.4),
+          ),
+        ],
       ),
     );
   }
@@ -151,10 +258,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       children: [
         const Text(
           'Item pesanan',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: AppColors.navy900,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Card(
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(AppRadii.card + 2),
+            border: Border.all(color: const Color(0xFFE2ECE8)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy900.withAlpha(10),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
           child: Column(
             children: detail.lines.isEmpty
                 ? [
@@ -168,21 +292,34 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ]
                 : detail.lines.map((line) {
                     return ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: AppColors.mint,
-                        child: Icon(
+                      leading: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.mint,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
                           Icons.inventory_2_outlined,
                           color: AppColors.teal700,
+                          size: 20,
                         ),
                       ),
-                      title: Text(line.productName),
+                      title: Text(
+                        line.productName,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                       subtitle: Text(
                         '${line.quantity} × ${OngkirinFormatters.idr(line.unitPrice)}'
                         '${line.sku == null ? '' : ' · SKU ${line.sku}'}',
                       ),
                       trailing: Text(
                         OngkirinFormatters.idr(line.subtotal),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          color: AppColors.navy900,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     );
                   }).toList(),
@@ -193,35 +330,32 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Widget _buildTotals(OrderDetail detail) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          children: [
-            _totalRow('Subtotal', detail.subtotal),
-            const SizedBox(height: AppSpacing.sm),
-            _totalRow('Ongkos kirim', detail.shippingCost),
-            const Divider(height: AppSpacing.xl),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Total',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
+    return _panel(
+      Column(
+        children: [
+          _totalRow('Subtotal', detail.subtotal),
+          const SizedBox(height: AppSpacing.sm),
+          _totalRow('Ongkos kirim', detail.shippingCost),
+          const Divider(height: AppSpacing.xl),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Total',
+                  style: TextStyle(fontWeight: FontWeight.w800),
                 ),
-                Text(
-                  OngkirinFormatters.idr(detail.total),
-                  style: const TextStyle(
-                    color: AppColors.teal700,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
+              ),
+              Text(
+                OngkirinFormatters.idr(detail.total),
+                style: const TextStyle(
+                  color: AppColors.teal700,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w800,
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -240,54 +374,78 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       detail.courierName,
       detail.courierService,
     ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Pengiriman',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    return _panel(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Pengiriman',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
             ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            detail.recipientName,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail.recipientPhone,
+            style: const TextStyle(color: AppColors.slate500),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail.shippingAddress,
+            style: const TextStyle(color: AppColors.slate500, height: 1.4),
+          ),
+          if (courier.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
-            Text(
-              detail.recipientName,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+            Row(
+              children: [
+                NeutralCourierBadge(
+                  courierName: detail.courierName ?? courier,
+                  size: 36,
+                ),
+                const SizedBox(width: AppSpacing.sm + 2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        courier,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      if (detail.courierEtd != null)
+                        Text(
+                          'ETD ${detail.courierEtd}',
+                          style: const TextStyle(
+                            color: AppColors.slate500,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+          ] else if (detail.courierEtd != null) ...[
             const SizedBox(height: 4),
             Text(
-              detail.recipientPhone,
+              'ETD ${detail.courierEtd}',
               style: const TextStyle(color: AppColors.slate500),
             ),
-            const SizedBox(height: 4),
-            Text(
-              detail.shippingAddress,
-              style: const TextStyle(color: AppColors.slate500, height: 1.4),
-            ),
-            if (courier.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                courier,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ],
-            if (detail.courierEtd != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                'ETD ${detail.courierEtd}',
-                style: const TextStyle(color: AppColors.slate500),
-              ),
-            ],
-            if (detail.weightGrams != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Berat snapshot ${OngkirinFormatters.grams(detail.weightGrams)}',
-                style: const TextStyle(color: AppColors.slate500),
-              ),
-            ],
           ],
-        ),
+          if (detail.weightGrams != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Berat snapshot ${OngkirinFormatters.grams(detail.weightGrams)}',
+              style: const TextStyle(color: AppColors.slate500),
+            ),
+          ],
+        ],
       ),
     );
   }

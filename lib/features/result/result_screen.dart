@@ -6,11 +6,13 @@ import '../../core/maps/route_map_preview.dart';
 import '../../core/navigation/route_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
 import '../../data/models/shipping_result_tools.dart';
 import '../calculator/calculator_controller.dart';
+import '../tools/tools_availability_panel.dart';
 
 enum _ResultFocus { all, cheapest, fastest }
 
@@ -133,11 +135,37 @@ class _ResultScreenState extends State<ResultScreen> {
       decimalDigits: 0,
     );
     final visibleOptions = _visibleOptions;
+    final isWide = MediaQuery.sizeOf(context).width >= AppSizes.wideBreakpoint;
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Hasil Ongkos Kirim',
-        titleWidget: const OngkirinBrandMark(compact: true),
+        titleWidget: isWide
+            ? const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Hasil Ongkos Kirim',
+                    style: TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    'Perbandingan layanan & estimasi provider',
+                    style: TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              )
+            : const OngkirinBrandMark(compact: true),
         light: true,
+        backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).maybePop(),
       ),
       body: SafeArea(
@@ -148,7 +176,7 @@ class _ResultScreenState extends State<ResultScreen> {
               cacheExtent: 2000,
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.lg,
                 AppSpacing.xxl,
               ),
@@ -156,13 +184,11 @@ class _ResultScreenState extends State<ResultScreen> {
                 _buildIntro(),
                 _buildSummary(),
                 const SizedBox(height: AppSpacing.md),
-                _buildRouteCard(),
-                const SizedBox(height: AppSpacing.lg),
                 if (controller.status == CalculationStatus.empty)
                   _buildEmpty(context)
                 else ...[
                   _buildControls(),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.md),
                   if (visibleOptions.isEmpty)
                     _buildFilteredEmpty()
                   else ...[
@@ -170,17 +196,24 @@ class _ResultScreenState extends State<ResultScreen> {
                     const SizedBox(height: AppSpacing.sm),
                     ...visibleOptions.map(
                       (option) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: _buildOptionCard(option, formatter),
                       ),
                     ),
                   ],
                 ],
                 const SizedBox(height: AppSpacing.md),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.edit_rounded),
-                  label: const Text('Ubah parameter'),
+                _buildRouteCard(),
+                const SizedBox(height: AppSpacing.md),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSizes.minTouch,
+                  ),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.edit_rounded),
+                    label: const Text('Ubah parameter'),
+                  ),
                 ),
               ],
             ),
@@ -233,22 +266,68 @@ class _ResultScreenState extends State<ResultScreen> {
               );
         return Container(
           margin: const EdgeInsets.only(bottom: AppSpacing.md),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.md,
-            AppSpacing.md,
-          ),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [AppColors.mint, Color(0xFFF8FAFC)],
+              colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            border: Border.all(color: AppColors.teal500.withAlpha(35)),
+            borderRadius: BorderRadius.circular(AppRadii.card + 4),
+            border: Border.all(color: const Color(0xFFC8E7DC)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.teal700.withAlpha(18),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
-          child: content,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadii.card + 4),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: .20,
+                      child: Image.asset(
+                        'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.bottomRight,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0xFAD8F2E8),
+                          Color(0xE0EAF6F0),
+                          Color(0x00FFF8EC),
+                        ],
+                        stops: [0, .54, .90],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  child: content,
+                ),
+              ],
+            ),
+          ),
         );
       },
     );
@@ -256,11 +335,18 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _buildSummary() {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(8),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -272,7 +358,7 @@ class _ResultScreenState extends State<ResultScreen> {
             hierarchy: _originHierarchy,
             color: AppColors.teal700,
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           _summaryLocation(
             icon: Icons.location_on_rounded,
             label: 'Tujuan',
@@ -280,21 +366,39 @@ class _ResultScreenState extends State<ResultScreen> {
             hierarchy: _destinationHierarchy,
             color: AppColors.amber500,
           ),
-          const Divider(height: AppSpacing.xl),
-          Row(
+          const Divider(height: AppSpacing.lg),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.md,
+            runSpacing: AppSpacing.xs,
             children: [
-              const Icon(Icons.scale_outlined, color: AppColors.teal700),
-              const SizedBox(width: AppSpacing.md),
-              const Text(
-                'Berat paket',
-                style: TextStyle(color: AppColors.slate500),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.scale_outlined, color: AppColors.teal700),
+                  SizedBox(width: AppSpacing.sm),
+                  Text(
+                    'Berat paket',
+                    style: TextStyle(color: AppColors.slate500),
+                  ),
+                ],
               ),
-              const Spacer(),
-              Text(
-                '${_weightGrams ?? 0} g',
-                style: const TextStyle(
-                  color: AppColors.navy900,
-                  fontWeight: FontWeight.w800,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.mint,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${_weightGrams ?? 0} g',
+                  style: const TextStyle(
+                    color: AppColors.teal700,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -353,8 +457,12 @@ class _ResultScreenState extends State<ResultScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFEFF6FF), Color(0xFFF8FBFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
         border: Border.all(color: const Color(0xFFBFDBFE)),
       ),
       child: Column(
@@ -437,9 +545,101 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildControls() {
+    final formatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    final cheapestOption = _courierOptions
+        .where((option) => option.cost == _cheapestCost)
+        .firstOrNull;
+    final fastestEta = _fastestEta;
+    final fastestOption = fastestEta == null
+        ? null
+        : _courierOptions
+              .where(
+                (option) =>
+                    option.eta?.lowerMinutes == fastestEta.lowerMinutes &&
+                    option.eta?.upperMinutes == fastestEta.upperMinutes,
+              )
+              .firstOrNull;
+    String compactCourier(ShippingOption option) {
+      final raw = option.courierName.trim();
+      if (raw.length <= 14) return raw;
+      return option.courierCode.trim().toUpperCase();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (cheapestOption != null || fastestOption != null) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final stack = constraints.maxWidth < 340 || textScale >= 1.45;
+              final cards = <Widget>[
+                if (cheapestOption != null)
+                  _RecommendationCard(
+                    badge: 'Hemat',
+                    courierName: compactCourier(cheapestOption),
+                    service: cheapestOption.service,
+                    priceLabel: formatter.format(cheapestOption.cost),
+                    etaLabel: cheapestOption.etd.trim().isEmpty
+                        ? 'Estimasi belum tersedia'
+                        : cheapestOption.etd,
+                    accent: const Color(0xFFB45309),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFF8E6), Color(0xFFFFF0C7)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderColor: AppColors.amber500.withAlpha(110),
+                    icon: Icons.savings_outlined,
+                    onTap: () => _showServiceDetail(cheapestOption, formatter),
+                  ),
+                if (fastestOption != null)
+                  _RecommendationCard(
+                    badge: 'Cepat',
+                    courierName: compactCourier(fastestOption),
+                    service: fastestOption.service,
+                    priceLabel: formatter.format(fastestOption.cost),
+                    etaLabel: fastestOption.etd.trim().isEmpty
+                        ? 'Estimasi belum tersedia'
+                        : fastestOption.etd,
+                    accent: AppColors.teal700,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE5FAF3), Color(0xFFCDEEE3)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderColor: AppColors.teal700.withAlpha(85),
+                    icon: Icons.bolt_rounded,
+                    onTap: () => _showServiceDetail(fastestOption, formatter),
+                  ),
+              ];
+              if (stack || cards.length == 1) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(height: AppSpacing.sm),
+                      cards[i],
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: cards[1]),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         const Text(
           'Bandingkan pilihan',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
@@ -480,7 +680,7 @@ class _ResultScreenState extends State<ResultScreen> {
           _focusDescription,
           style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           key: ValueKey(_effectiveCourierFilterCode),
           initialValue: _effectiveCourierFilterCode,
@@ -518,56 +718,59 @@ class _ResultScreenState extends State<ResultScreen> {
         eta.upperMinutes == fastestEta.upperMinutes;
     final labels = _labelsFor(isCheapest: isCheapest, isFastest: isFastest);
     final highlighted = isFastest || isCheapest;
-    final highlightColor = isFastest
-        ? const Color(0xFF0F766E)
-        : const Color(0xFFF59E0B);
+    final highlightColor = isFastest ? AppColors.teal700 : AppColors.amber500;
     return Semantics(
       button: true,
       label: '${option.courierName} ${option.service}. Buka detail layanan.',
       child: InkWell(
         onTap: () => _showServiceDetail(option, formatter),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: isFastest
-                ? const Color(0xFFF0FDFA)
+            gradient: isFastest
+                ? const LinearGradient(
+                    colors: [Color(0xFFE8FAF4), Color(0xFFF6FDFA)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
                 : highlighted
-                ? const Color(0xFFFFFBEB)
-                : Colors.white,
-            borderRadius: BorderRadius.circular(16),
+                ? const LinearGradient(
+                    colors: [Color(0xFFFFF8E6), Color(0xFFFFFCF3)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            color: highlighted ? null : Colors.white,
+            borderRadius: BorderRadius.circular(AppRadii.card + 2),
             border: Border.all(
-              color: highlighted ? highlightColor : const Color(0xFFE2E8F0),
+              color: highlighted ? highlightColor : const Color(0xFFE2ECE8),
               width: highlighted ? 1.5 : 1,
             ),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                backgroundColor: isFastest
-                    ? const Color(0xFFCCFBF1)
-                    : highlighted
-                    ? const Color(0xFFFFEDD5)
-                    : const Color(0xFFE6FFFB),
-                child: Icon(
-                  Icons.local_shipping_rounded,
-                  color: isFastest
-                      ? const Color(0xFF0F766E)
-                      : highlighted
-                      ? const Color(0xFFB45309)
-                      : const Color(0xFF0F766E),
-                ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.navy900.withAlpha(highlighted ? 12 : 7),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${option.courierName} · ${option.service}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+            ],
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final wide = constraints.maxWidth >= 560 && textScale < 1.35;
+              final info = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${option.courierName} · ${option.service}',
+                    style: const TextStyle(
+                      color: AppColors.navy900,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
+                  ),
+                  if (labels.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -581,33 +784,83 @@ class _ResultScreenState extends State<ResultScreen> {
                           )
                           .toList(),
                     ),
-                    const SizedBox(height: 6),
+                  ],
+                  if (!wide) ...[
+                    const SizedBox(height: 8),
                     Text(
                       formatter.format(option.cost),
                       style: const TextStyle(
-                        fontSize: 22,
+                        color: AppColors.navy900,
+                        fontSize: 21,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -.3,
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    'Estimasi kirim ${option.etd}',
+                    style: const TextStyle(color: Color(0xFF64748B)),
+                  ),
+                  if (option.description.trim().isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Estimasi kirim ${option.etd}',
-                      style: const TextStyle(color: Color(0xFF64748B)),
-                    ),
-                    if (option.description.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        option.description,
-                        style: const TextStyle(
-                          color: Color(0xFF64748B),
-                          fontSize: 12,
-                        ),
+                      option.description,
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 12,
                       ),
-                    ],
+                    ),
                   ],
-                ),
-              ),
-            ],
+                ],
+              );
+              return Row(
+                crossAxisAlignment: wide
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                children: [
+                  NeutralCourierBadge(
+                    courierName: option.courierName,
+                    courierCode: option.courierCode,
+                    size: 46,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: info),
+                  if (wide) ...[
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          formatter.format(option.cost),
+                          style: const TextStyle(
+                            color: AppColors.navy900,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Lihat detail',
+                          style: TextStyle(
+                            color: AppColors.teal700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.slate500,
+                    size: 20,
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -656,12 +909,10 @@ class _ResultScreenState extends State<ResultScreen> {
                 const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: [
-                    const CircleAvatar(
-                      backgroundColor: AppColors.mint,
-                      child: Icon(
-                        Icons.local_shipping_outlined,
-                        color: AppColors.teal700,
-                      ),
+                    NeutralCourierBadge(
+                      courierName: option.courierName,
+                      courierCode: option.courierCode,
+                      size: 44,
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
@@ -811,18 +1062,132 @@ class _ResultScreenState extends State<ResultScreen> {
         const Icon(
           Icons.check_circle_outline_rounded,
           size: 17,
-          color: Color(0xFF0F766E),
+          color: AppColors.teal700,
         ),
         const SizedBox(width: 6),
-        Text(
-          '$count layanan · $courierText',
-          style: const TextStyle(
-            color: Color(0xFF475569),
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+        Expanded(
+          child: Text(
+            '$count layanan · $courierText',
+            style: const TextStyle(
+              color: UiPalette.textSecondary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RecommendationCard extends StatelessWidget {
+  final String badge;
+  final String courierName;
+  final String service;
+  final String priceLabel;
+  final String etaLabel;
+  final Color accent;
+  final LinearGradient gradient;
+  final Color borderColor;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _RecommendationCard({
+    required this.badge,
+    required this.courierName,
+    required this.service,
+    required this.priceLabel,
+    required this.etaLabel,
+    required this.accent,
+    required this.gradient,
+    required this.borderColor,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: borderColor, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withAlpha(20),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.card + 2),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 10,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 14, color: accent),
+                    const SizedBox(width: 4),
+                    Text(
+                      badge,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '$courierName $service',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  priceLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.2,
+                  ),
+                ),
+                Text(
+                  etaLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -835,19 +1200,17 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = accent ? const Color(0xFF115E59) : const Color(0xFF92400E);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: accent ? const Color(0xFFCCFBF1) : const Color(0xFFFFF3C4),
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: fg.withAlpha(45)),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: accent ? const Color(0xFF115E59) : const Color(0xFF92400E),
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
       ),
     );
   }

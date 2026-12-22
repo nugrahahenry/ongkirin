@@ -6,14 +6,24 @@ import '../../core/config/supabase_config.dart';
 import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/validation/content_filter.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../info/about_ongkirin_screen.dart';
+import '../info/info_help_screen.dart';
 import '../../data/models/supabase_session.dart';
 import '../../data/services/supabase_rest_service.dart';
 
 class AuthScreen extends StatefulWidget {
   final SupabaseRestService service;
+  final VoidCallback? onBack;
+  final VoidCallback? onAuthenticated;
 
-  const AuthScreen({super.key, required this.service});
+  const AuthScreen({
+    super.key,
+    required this.service,
+    this.onBack,
+    this.onAuthenticated,
+  });
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -38,13 +48,19 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    _passwordController.addListener(_onPasswordDraftChanged);
     _sessionSubscription = service.sessionChanges.listen((_) {
       if (mounted) setState(() {});
     });
   }
 
+  void _onPasswordDraftChanged() {
+    if (_registerMode && mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _passwordController.removeListener(_onPasswordDraftChanged);
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -79,6 +95,9 @@ class _AuthScreenState extends State<AuthScreen> {
       }
       _clearPasswordFields();
       if (mounted) OngkirinFeedback.showSuccess(context, _message!);
+      if (mounted && service.isSignedIn && widget.onAuthenticated != null) {
+        widget.onAuthenticated!();
+      }
     } on SupabaseRestException catch (error) {
       final verificationNotice =
           _registerMode &&
@@ -114,6 +133,7 @@ class _AuthScreenState extends State<AuthScreen> {
   void _toggleAuthMode() {
     if (_loading) return;
     _clearPasswordFields();
+    _formKey.currentState?.reset();
     setState(() {
       _registerMode = !_registerMode;
       _message = null;
@@ -198,11 +218,18 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final session = service.session;
+    final backAction =
+        widget.onBack ??
+        (Navigator.of(context).canPop()
+            ? () => Navigator.of(context).pop()
+            : null);
     return Scaffold(
-      appBar: const OngkirinHeader(
+      appBar: OngkirinHeader(
         title: 'Akun Ongkirin',
-        titleWidget: OngkirinBrandMark(compact: true),
+        titleWidget: const OngkirinBrandMark(compact: true),
         light: true,
+        backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
+        onBack: backAction,
       ),
       body: SafeArea(
         child: Center(
@@ -213,7 +240,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 AppSpacing.lg,
                 AppSpacing.lg,
                 AppSpacing.lg,
-                AppSpacing.xxl,
+                104,
               ),
               children: [
                 _buildAuthIntro(),
@@ -222,6 +249,8 @@ class _AuthScreenState extends State<AuthScreen> {
                   _buildConnectedState(session)
                 else
                   _buildAuthForm(),
+                const SizedBox(height: AppSpacing.md),
+                _buildPublicInfoLinks(),
               ],
             ),
           ),
@@ -234,37 +263,57 @@ class _AuthScreenState extends State<AuthScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.mint,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        border: Border.all(color: const Color(0xFFC8E7DC)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(16),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
         image: const DecorationImage(
           image: AssetImage(
             'assets/brand/motifs/brand-bg-header-wave-mint.png',
           ),
           fit: BoxFit.cover,
           alignment: Alignment.topRight,
-          opacity: .22,
+          opacity: .24,
           onError: _ignoreAuthImageError,
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Masuk ke Ongkirin',
-                  style: TextStyle(
+                  _registerMode ? 'Daftar akun Ongkirin' : 'Masuk ke Ongkirin',
+                  style: const TextStyle(
                     color: AppColors.navy900,
-                    fontSize: 24,
+                    fontSize: 23,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -.4,
+                    height: 1.15,
                   ),
                 ),
-                SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: AppSpacing.xs + 2),
                 Text(
-                  'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
-                  style: TextStyle(color: AppColors.slate500, height: 1.35),
+                  _registerMode
+                      ? 'Buat akun baru untuk menyimpan keranjang, alamat, dan riwayat pesanan.'
+                      : 'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
+                  style: const TextStyle(
+                    color: AppColors.slate500,
+                    height: 1.38,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -277,32 +326,42 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildConnectedState(SupabaseSession session) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Akun sudah terhubung',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Akun sudah terhubung',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            session.email ?? 'Sesi Supabase aktif',
+            style: const TextStyle(color: AppColors.slate500),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _signOut,
+              icon: const Icon(Icons.logout_rounded),
+              label: const Text('Keluar'),
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              session.email ?? 'Sesi Supabase aktif',
-              style: const TextStyle(color: AppColors.slate500),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _signOut,
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('Keluar'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -310,150 +369,273 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget _buildAuthForm() {
     final googleReady =
         service.usesSdkAuth && SupabaseConfig.configuredAuthRedirect != null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          children: [
-            if (googleReady) ...[
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton.icon(
-                  onPressed: _loading ? null : _signInWithGoogle,
-                  icon: const Icon(Icons.login_rounded),
-                  label: const Text('Lanjutkan dengan Google'),
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildGoogleButton(googleReady: googleReady),
+          const SizedBox(height: AppSpacing.md),
+          const Row(
+            children: [
+              Expanded(child: Divider()),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Text(
+                  'atau',
+                  style: TextStyle(color: AppColors.slate500, fontSize: 12.5),
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              const Row(
-                children: [
-                  Expanded(child: Divider()),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                    child: Text('atau'),
-                  ),
-                  Expanded(child: Divider()),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
+              Expanded(child: Divider()),
             ],
-            AutofillGroup(
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    if (_registerMode) ...[
-                      TextFormField(
-                        controller: _nameController,
-                        textCapitalization: TextCapitalization.words,
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama lengkap',
-                          prefixIcon: Icon(Icons.person_outline_rounded),
-                        ),
-                        validator: (value) {
-                          final name = value?.trim() ?? '';
-                          if (name.isEmpty) return 'Nama belum diisi.';
-                          if (name.length > 100) {
-                            return 'Nama maksimal 100 karakter.';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                    ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          AutofillGroup(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  if (_registerMode) ...[
                     TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
+                      key: const ValueKey('auth-name'),
+                      controller: _nameController,
+                      textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(
-                        labelText: 'Email',
-                        prefixIcon: Icon(Icons.email_outlined),
+                        labelText: 'Nama lengkap',
+                        prefixIcon: Icon(Icons.person_outline_rounded),
                       ),
-                      validator: (value) {
-                        final email = value?.trim() ?? '';
-                        final valid = RegExp(
-                          r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-                        ).hasMatch(email);
-                        return valid ? null : 'Masukkan email yang valid.';
-                      },
+                      validator: ContentFilter.validateDisplayName,
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  TextFormField(
+                    key: const ValueKey('auth-email'),
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                    validator: (value) {
+                      final email = value?.trim() ?? '';
+                      final valid = RegExp(
+                        r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+                      ).hasMatch(email);
+                      return valid ? null : 'Masukkan email yang valid.';
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _buildPasswordField(
+                    fieldKey: const ValueKey('auth-password'),
+                    controller: _passwordController,
+                    label: 'Password',
+                    visible: _passwordVisible,
+                    autofillHints: const [AutofillHints.password],
+                    onToggle: () =>
+                        setState(() => _passwordVisible = !_passwordVisible),
+                    validator: (value) => value == null || value.length < 6
+                        ? 'Password minimal 6 karakter.'
+                        : null,
+                  ),
+                  if (_registerMode) ...[
+                    const SizedBox(height: AppSpacing.sm + 2),
+                    _PasswordStrengthMeter(password: _passwordController.text),
                     const SizedBox(height: AppSpacing.md),
                     _buildPasswordField(
-                      controller: _passwordController,
-                      label: 'Password',
-                      visible: _passwordVisible,
-                      autofillHints: const [AutofillHints.password],
-                      onToggle: () =>
-                          setState(() => _passwordVisible = !_passwordVisible),
-                      validator: (value) => value == null || value.length < 6
-                          ? 'Password minimal 6 karakter.'
+                      fieldKey: const ValueKey('auth-confirm-password'),
+                      controller: _confirmPasswordController,
+                      label: 'Konfirmasi password',
+                      visible: _confirmPasswordVisible,
+                      autofillHints: const [AutofillHints.newPassword],
+                      onToggle: () => setState(
+                        () =>
+                            _confirmPasswordVisible = !_confirmPasswordVisible,
+                      ),
+                      validator: (value) => value != _passwordController.text
+                          ? 'Konfirmasi password tidak sama.'
                           : null,
                     ),
-                    if (_registerMode) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      _buildPasswordField(
-                        controller: _confirmPasswordController,
-                        label: 'Konfirmasi password',
-                        visible: _confirmPasswordVisible,
-                        autofillHints: const [AutofillHints.newPassword],
-                        onToggle: () => setState(
-                          () => _confirmPasswordVisible =
-                              !_confirmPasswordVisible,
-                        ),
-                        validator: (value) => value != _passwordController.text
-                            ? 'Konfirmasi password tidak sama.'
-                            : null,
-                      ),
-                    ],
-                    if (!_registerMode)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _loading ? null : _requestPasswordReset,
-                          child: const Text('Lupa password?'),
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.md),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
-                      child: FilledButton(
-                        onPressed: _loading ? null : _submit,
-                        child: _loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(_registerMode ? 'Buat akun' : 'Masuk'),
+                  ],
+                  if (!_registerMode)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _loading ? null : _requestPasswordReset,
+                        child: const Text('Lupa password?'),
                       ),
                     ),
-                  ],
+                  const SizedBox(height: AppSpacing.md),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: _loading ? null : _submit,
+                      child: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(_registerMode ? 'Buat akun' : 'Masuk'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: _toggleAuthMode,
+            child: Text(
+              _registerMode
+                  ? 'Sudah punya akun? Masuk'
+                  : 'Belum punya akun? Daftar',
+            ),
+          ),
+          OngkirinAnimatedFeedback(message: _message, tone: _messageTone),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGoogleButton({required bool googleReady}) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: 50,
+      ),
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: Color(0xFFD5E1DD), width: 1.2),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        ),
+        onPressed: _loading ? null : _signInWithGoogle,
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 4,
+          children: [
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CustomPaint(painter: _GoogleGLogoPainter()),
+            ),
+            const Text(
+              'Lanjutkan dengan Google',
+              style: TextStyle(
+                color: AppColors.navy900,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (!googleReady)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.slate50,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.slate200),
+                ),
+                child: const Text(
+                  'UI saja',
+                  style: TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            TextButton(
-              onPressed: _toggleAuthMode,
-              child: Text(
-                _registerMode
-                    ? 'Sudah punya akun? Masuk'
-                    : 'Belum punya akun? Daftar',
-              ),
-            ),
-            OngkirinAnimatedFeedback(message: _message, tone: _messageTone),
           ],
         ),
       ),
     );
   }
 
+  Widget _buildPublicInfoLinks() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: const Color(0xFFE2ECE8)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          ListTile(
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8F6FC),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.help_outline_rounded,
+                color: Color(0xFF0284C7),
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Info & Bantuan',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+            subtitle: const Text('Panduan cek ongkir, belanja, dan FAQ'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const InfoHelpScreen()),
+            ),
+          ),
+          const Divider(height: 1, indent: 64),
+          ListTile(
+            leading: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5ECFF),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.info_outline_rounded,
+                color: Color(0xFF7C3AED),
+                size: 20,
+              ),
+            ),
+            title: const Text(
+              'Tentang Ongkirin',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+            subtitle: const Text('Brand story, karakter, dan lisensi'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AboutOngkirinScreen(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPasswordField({
+    Key? fieldKey,
     required TextEditingController controller,
     required String label,
     required bool visible,
@@ -462,6 +644,7 @@ class _AuthScreenState extends State<AuthScreen> {
     required FormFieldValidator<String> validator,
   }) {
     return TextFormField(
+      key: fieldKey,
       controller: controller,
       obscureText: !visible,
       autofillHints: autofillHints,
@@ -483,3 +666,167 @@ class _AuthScreenState extends State<AuthScreen> {
 }
 
 void _ignoreAuthImageError(Object error, StackTrace? stackTrace) {}
+
+/// Crisp vector Google "G" mark (red/yellow/green/blue) so the button looks
+/// authentic at any DPI without relying on a raster asset or extra package.
+class _GoogleGLogoPainter extends CustomPainter {
+  const _GoogleGLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w / 2, h / 2);
+    final radius = w * 0.41;
+    final stroke = w * 0.19;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt
+      ..isAntiAlias = true;
+
+    const deg = 3.141592653589793 / 180;
+
+    // Blue right-bottom arc
+    paint.color = const Color(0xFF4285F4);
+    canvas.drawArc(rect, -8 * deg, 58 * deg, false, paint);
+
+    // Green bottom arc
+    paint.color = const Color(0xFF34A853);
+    canvas.drawArc(rect, 48 * deg, 88 * deg, false, paint);
+
+    // Yellow left arc
+    paint.color = const Color(0xFFFBBC05);
+    canvas.drawArc(rect, 134 * deg, 92 * deg, false, paint);
+
+    // Red top arc
+    paint.color = const Color(0xFFEA4335);
+    canvas.drawArc(rect, 224 * deg, 94 * deg, false, paint);
+
+    // Blue horizontal crossbar
+    final barPaint = Paint()
+      ..color = const Color(0xFF4285F4)
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final barTop = center.dy - stroke * 0.46;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        center.dx - w * 0.02,
+        barTop,
+        radius + stroke * 0.50,
+        stroke * 0.94,
+      ),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PasswordStrengthMeter extends StatelessWidget {
+  final String password;
+
+  const _PasswordStrengthMeter({required this.password});
+
+  @override
+  Widget build(BuildContext context) {
+    final result = PasswordStrengthEvaluator.evaluate(password);
+    return Semantics(
+      label: 'Kekuatan password: ${result.label}',
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.sm + 4),
+        decoration: BoxDecoration(
+          color: AppColors.slate50,
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          border: Border.all(color: const Color(0xFFE2ECE8)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Kekuatan password',
+                    style: TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  result.label,
+                  style: TextStyle(
+                    color: result.score == 0
+                        ? AppColors.slate500
+                        : result.color,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 1; i <= 4; i++) ...[
+                  if (i > 1) const SizedBox(width: 6),
+                  Expanded(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i <= result.score
+                            ? result.color
+                            : const Color(0xFFE2E8F0),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                _checkItem('8+ karakter', result.hasMinLength),
+                _checkItem('Huruf besar & kecil', result.hasUpperAndLower),
+                _checkItem('Angka', result.hasDigit),
+                _checkItem('Simbol', result.hasSymbol),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _checkItem(String label, bool met) {
+    final color = met ? AppColors.teal700 : AppColors.slate500;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          met ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+          size: 13.5,
+          color: color,
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 11,
+            fontWeight: met ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+}
