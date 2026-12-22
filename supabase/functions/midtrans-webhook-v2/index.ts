@@ -4,6 +4,9 @@ import { isTerminalNonpayable } from "../_shared/payment_status.mjs";
 type JsonObject = Record<string, unknown>;
 
 function reply(status: number, body: JsonObject) {
+  if (status === 204) {
+    return new Response(null, { status });
+  }
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },

@@ -8,6 +8,7 @@ const functionSources = new Map(
     'commit-checkout-v2',
     'create-payment-v2',
     'refresh-payment-status-v2',
+    'midtrans-webhook-v2',
   ].map((name) => [
     name,
     fs.readFileSync(
@@ -18,7 +19,13 @@ const functionSources = new Map(
 );
 
 test('browser-facing v2 functions expose exact-origin CORS', () => {
-  for (const [name, source] of functionSources) {
+  for (const name of [
+    'create-checkout-quote-v2',
+    'commit-checkout-v2',
+    'create-payment-v2',
+    'refresh-payment-status-v2',
+  ]) {
+    const source = functionSources.get(name);
     assert.match(source, /Access-Control-Allow-Origin/, name);
     assert.match(source, /Access-Control-Allow-Headers/, name);
     assert.match(source, /Access-Control-Allow-Methods/, name);
@@ -35,6 +42,13 @@ test('payment refresh exposes retryable provider observations', () => {
   assert.match(source, /providerPayload\.status_code\) === "404"/);
   assert.match(source, /result: "pending"/);
   assert.match(source, /cart_preserved: true/);
+});
+
+test('Midtrans webhook returns an empty 204 response for OPTIONS', () => {
+  const source = functionSources.get('midtrans-webhook-v2');
+  assert.match(source, /if \(status === 204\) \{\s*return new Response\(null, \{ status \}\);/s);
+  assert.match(source, /request\.method === "OPTIONS"/);
+  assert.match(source, /return reply\(200, \{[\s\S]*received: true/);
 });
 
 test('quote provider calls have a bounded timeout and retryable failure response', () => {
