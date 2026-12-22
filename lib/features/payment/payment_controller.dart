@@ -32,6 +32,11 @@ class PaymentController extends ChangeNotifier {
 
   bool get canLaunch => enabled && session?.canLaunch == true;
 
+  bool get isConfirmed {
+    final result = lastRefresh?.result.trim().toLowerCase();
+    return result == 'applied' || result == 'already_paid';
+  }
+
   Future<void> createPayment(String value) async {
     final id = value.trim();
     if (id.isEmpty) {
@@ -48,6 +53,8 @@ class PaymentController extends ChangeNotifier {
     final account = _accountEpoch;
     orderId = id;
     session = null;
+    lastRefresh = null;
+    lastManualRefreshAt = null;
     errorMessage = null;
     state = PaymentControllerState.creating;
     notifyListeners();

@@ -142,6 +142,20 @@ void main() {
     expect(unsafe.canLaunch, isFalse);
     expect(unsafe.state, PaymentSessionState.unavailable);
   });
+
+  test('payment confirmation only follows backend reconciliation results', () async {
+    final repository = _FakePaymentRepository();
+    final controller = PaymentController(repository: repository, enabled: true);
+    addTearDown(controller.dispose);
+
+    controller.orderId = 'order-1';
+    repository.refreshResult = 'applied';
+    await controller.refreshStatus();
+    expect(controller.isConfirmed, isTrue);
+
+    await controller.createPayment('order-2');
+    expect(controller.isConfirmed, isFalse);
+  });
 }
 
 OrderSummary _order() {
@@ -216,6 +230,7 @@ class _FakeAddressRepository implements AddressRepository {
 
 class _FakePaymentRepository implements PaymentRepository {
   int createCalls = 0;
+  String refreshResult = 'ignored';
 
   @override
   Future<PaymentSessionResult> createPayment(String orderId) async {
@@ -233,9 +248,9 @@ class _FakePaymentRepository implements PaymentRepository {
 
   @override
   Future<PaymentRefreshResult> refreshPaymentStatus(String orderId) async {
-    return const PaymentRefreshResult(
+    return PaymentRefreshResult(
       orderId: 'order-1',
-      result: 'ignored',
+      result: refreshResult,
       cartPreserved: false,
       retryable: false,
     );

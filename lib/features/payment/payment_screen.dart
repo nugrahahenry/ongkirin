@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/formatting/formatters.dart';
+import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -22,11 +23,49 @@ class PaymentScreen extends StatefulWidget {
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
-class _PaymentScreenState extends State<PaymentScreen> {
+class _PaymentScreenState extends State<PaymentScreen>
+    with WidgetsBindingObserver {
+  bool _openedSandbox = false;
+  String? _lastNotifiedResult;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_onPaymentChanged);
     widget.controller.createPayment(widget.orderId);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onPaymentChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_openedSandbox || !mounted) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.controller.refreshStatus(manual: false);
+    });
+  }
+
+  void _onPaymentChanged() {
+    final result = widget.controller.lastRefresh?.result.trim().toLowerCase();
+    if (!widget.controller.isConfirmed || result == _lastNotifiedResult) {
+      return;
+    }
+    _lastNotifiedResult = result;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      OngkirinFeedback.showSuccess(
+        context,
+        'Pembayaran berhasil dikonfirmasi oleh Midtrans Sandbox.',
+      );
+    });
   }
 
   @override
@@ -128,6 +167,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Widget _buildState() {
     final controller = widget.controller;
+    if (controller.isConfirmed) return _buildConfirmedState();
     switch (controller.state) {
       case PaymentControllerState.idle:
       case PaymentControllerState.creating:
@@ -169,7 +209,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 PrimaryAction(
                   label: 'Buka Midtrans Sandbox',
                   icon: Icons.open_in_new_rounded,
-                  onPressed: controller.launchSandboxRedirect,
+                  onPressed: () async {
+                    final launched = await controller.launchSandboxRedirect();
+                    if (mounted && launched) {
+                      setState(() => _openedSandbox = true);
+                    }
+                  },
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton(
@@ -232,5 +277,39 @@ class _PaymentScreenState extends State<PaymentScreen> {
           actionLabel: 'Coba lagi',
         );
     }
+  }
+
+  Widget _buildConfirmedState() {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: AppColors.success,
+              size: 46,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const Text(
+              'Pembayaran berhasil dikonfirmasi',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            const Text(
+              'Status settlement sudah diterima backend. Pesanan dapat dilanjutkan ke proses berikutnya.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.slate500, height: 1.4),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            OutlinedButton(
+              onPressed: () => widget.controller.refreshStatus(),
+              child: const Text('Periksa status lagi'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

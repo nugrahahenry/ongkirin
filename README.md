@@ -66,6 +66,23 @@ Untuk mengganti konfigurasi saat build:
 flutter run -d chrome --dart-define=SUPABASE_URL=https://project-ref.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx --dart-define=SUPABASE_AUTH_REDIRECT_URL=http://localhost:8080
 ```
 
+### Jalur run Web untuk demo bersama
+
+`proxy/.env` sengaja diabaikan Git. Diego perlu membuatnya sekali di komputer
+lokal agar publishable key tidak ikut tersimpan di repository. Salin template,
+isi `SUPABASE_PUBLISHABLE_KEY` dengan key publishable project yang sama, lalu
+jalankan:
+
+```powershell
+Copy-Item proxy/.env.example proxy/.env
+notepad proxy/.env
+tool\run-web-from-env.cmd
+```
+
+Script tersebut meneruskan `SUPABASE_URL`, publishable key, redirect
+`http://localhost:51987/`, serta gate E3 dan E7 yang dibutuhkan demo. Secret
+Supabase, RajaOngkir, dan Midtrans tidak pernah diteruskan ke Flutter.
+
 Fitur akun dapat dibuka dari ikon profil di AppBar. Layer data katalog, alamat, keranjang, dan riwayat order sudah memakai session yang sama. UI katalog dan checkout menunggu keputusan referensi desain.
 
 Login Google dan pemetaan role dijelaskan di [`supabase/SETUP.md`](supabase/SETUP.md). Login Google tetap dikunci sampai redirect URL yang disetujui diberikan melalui `SUPABASE_AUTH_REDIRECT_URL`. Role berasal dari profil server, sedangkan email baru otomatis mendapat `user`. Secret Google OAuth dan secret Supabase hanya disimpan di dashboard atau backend, bukan di Flutter.
