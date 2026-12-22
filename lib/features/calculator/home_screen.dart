@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/location_reference.dart';
 import '../location_search/location_search_sheet.dart';
 import '../result/result_screen.dart';
@@ -182,6 +183,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 _buildCalculateButton(context, canCalculate),
+                if (controller.isLoading) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  const OngkirinShippingResultsSkeleton(count: 3),
+                ],
                 if (validation != null && controller.hasApiKey) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -267,14 +272,10 @@ class _HomeScreenState extends State<HomeScreen> {
             borderRadius: BorderRadius.circular(AppRadii.card + 4),
             child: Stack(
               children: [
-                Positioned(
-                  right: -12,
-                  top: 0,
-                  bottom: 0,
-                  width: constraints.maxWidth * .58,
+                Positioned.fill(
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: .24,
+                      opacity: .22,
                       child: Image.asset(
                         'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
                         fit: BoxFit.cover,
@@ -290,11 +291,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          Color(0xF5D8F2E8),
-                          Color(0xDDEAF6F0),
+                          Color(0xFAD8F2E8),
+                          Color(0xE6EAF6F0),
                           Color(0x00FFF8EC),
                         ],
-                        stops: [0, .54, .88],
+                        stops: [0, .58, .92],
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                       ),

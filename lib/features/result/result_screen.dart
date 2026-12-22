@@ -176,7 +176,7 @@ class _ResultScreenState extends State<ResultScreen> {
               cacheExtent: 2000,
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.lg,
-                AppSpacing.lg,
+                AppSpacing.md,
                 AppSpacing.lg,
                 AppSpacing.xxl,
               ),
@@ -184,13 +184,11 @@ class _ResultScreenState extends State<ResultScreen> {
                 _buildIntro(),
                 _buildSummary(),
                 const SizedBox(height: AppSpacing.md),
-                _buildRouteCard(),
-                const SizedBox(height: AppSpacing.lg),
                 if (controller.status == CalculationStatus.empty)
                   _buildEmpty(context)
                 else ...[
                   _buildControls(),
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: AppSpacing.md),
                   if (visibleOptions.isEmpty)
                     _buildFilteredEmpty()
                   else ...[
@@ -198,17 +196,24 @@ class _ResultScreenState extends State<ResultScreen> {
                     const SizedBox(height: AppSpacing.sm),
                     ...visibleOptions.map(
                       (option) => Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: _buildOptionCard(option, formatter),
                       ),
                     ),
                   ],
                 ],
                 const SizedBox(height: AppSpacing.md),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.edit_rounded),
-                  label: const Text('Ubah parameter'),
+                _buildRouteCard(),
+                const SizedBox(height: AppSpacing.md),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppSizes.minTouch,
+                  ),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.edit_rounded),
+                    label: const Text('Ubah parameter'),
+                  ),
                 ),
               ],
             ),
@@ -284,13 +289,29 @@ class _ResultScreenState extends State<ResultScreen> {
                 Positioned.fill(
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: .24,
+                      opacity: .20,
                       child: Image.asset(
                         'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
                         fit: BoxFit.cover,
                         alignment: Alignment.bottomRight,
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0xFAD8F2E8),
+                          Color(0xE0EAF6F0),
+                          Color(0x00FFF8EC),
+                        ],
+                        stops: [0, .54, .90],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
                     ),
                   ),
@@ -314,7 +335,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _buildSummary() {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadii.card + 2),
@@ -337,7 +358,7 @@ class _ResultScreenState extends State<ResultScreen> {
             hierarchy: _originHierarchy,
             color: AppColors.teal700,
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           _summaryLocation(
             icon: Icons.location_on_rounded,
             label: 'Tujuan',
@@ -345,7 +366,7 @@ class _ResultScreenState extends State<ResultScreen> {
             hierarchy: _destinationHierarchy,
             color: AppColors.amber500,
           ),
-          const Divider(height: AppSpacing.xl),
+          const Divider(height: AppSpacing.lg),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -524,9 +545,101 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildControls() {
+    final formatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    final cheapestOption = _courierOptions
+        .where((option) => option.cost == _cheapestCost)
+        .firstOrNull;
+    final fastestEta = _fastestEta;
+    final fastestOption = fastestEta == null
+        ? null
+        : _courierOptions
+              .where(
+                (option) =>
+                    option.eta?.lowerMinutes == fastestEta.lowerMinutes &&
+                    option.eta?.upperMinutes == fastestEta.upperMinutes,
+              )
+              .firstOrNull;
+    String compactCourier(ShippingOption option) {
+      final raw = option.courierName.trim();
+      if (raw.length <= 14) return raw;
+      return option.courierCode.trim().toUpperCase();
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (cheapestOption != null || fastestOption != null) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final stack = constraints.maxWidth < 340 || textScale >= 1.45;
+              final cards = <Widget>[
+                if (cheapestOption != null)
+                  _RecommendationCard(
+                    badge: 'Hemat',
+                    courierName: compactCourier(cheapestOption),
+                    service: cheapestOption.service,
+                    priceLabel: formatter.format(cheapestOption.cost),
+                    etaLabel: cheapestOption.etd.trim().isEmpty
+                        ? 'Estimasi belum tersedia'
+                        : cheapestOption.etd,
+                    accent: const Color(0xFFB45309),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFF8E6), Color(0xFFFFF0C7)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderColor: AppColors.amber500.withAlpha(110),
+                    icon: Icons.savings_outlined,
+                    onTap: () => _showServiceDetail(cheapestOption, formatter),
+                  ),
+                if (fastestOption != null)
+                  _RecommendationCard(
+                    badge: 'Cepat',
+                    courierName: compactCourier(fastestOption),
+                    service: fastestOption.service,
+                    priceLabel: formatter.format(fastestOption.cost),
+                    etaLabel: fastestOption.etd.trim().isEmpty
+                        ? 'Estimasi belum tersedia'
+                        : fastestOption.etd,
+                    accent: AppColors.teal700,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE5FAF3), Color(0xFFCDEEE3)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderColor: AppColors.teal700.withAlpha(85),
+                    icon: Icons.bolt_rounded,
+                    onTap: () => _showServiceDetail(fastestOption, formatter),
+                  ),
+              ];
+              if (stack || cards.length == 1) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(height: AppSpacing.sm),
+                      cards[i],
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: cards[1]),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
         const Text(
           'Bandingkan pilihan',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
@@ -567,7 +680,7 @@ class _ResultScreenState extends State<ResultScreen> {
           _focusDescription,
           style: const TextStyle(color: Color(0xFF64748B), fontSize: 12),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           key: ValueKey(_effectiveCourierFilterCode),
           initialValue: _effectiveCourierFilterCode,
@@ -613,7 +726,7 @@ class _ResultScreenState extends State<ResultScreen> {
         onTap: () => _showServiceDetail(option, formatter),
         borderRadius: BorderRadius.circular(AppRadii.card + 2),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             gradient: isFastest
                 ? const LinearGradient(
@@ -642,23 +755,22 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
             ],
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              NeutralCourierBadge(
-                courierName: option.courierName,
-                courierCode: option.courierCode,
-                size: 44,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${option.courierName} · ${option.service}',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+              final wide = constraints.maxWidth >= 560 && textScale < 1.35;
+              final info = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${option.courierName} · ${option.service}',
+                    style: const TextStyle(
+                      color: AppColors.navy900,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
+                  ),
+                  if (labels.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -672,33 +784,83 @@ class _ResultScreenState extends State<ResultScreen> {
                           )
                           .toList(),
                     ),
-                    const SizedBox(height: 6),
+                  ],
+                  if (!wide) ...[
+                    const SizedBox(height: 8),
                     Text(
                       formatter.format(option.cost),
                       style: const TextStyle(
-                        fontSize: 22,
+                        color: AppColors.navy900,
+                        fontSize: 21,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -.3,
                       ),
                     ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    'Estimasi kirim ${option.etd}',
+                    style: const TextStyle(color: Color(0xFF64748B)),
+                  ),
+                  if (option.description.trim().isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Estimasi kirim ${option.etd}',
-                      style: const TextStyle(color: Color(0xFF64748B)),
-                    ),
-                    if (option.description.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        option.description,
-                        style: const TextStyle(
-                          color: Color(0xFF64748B),
-                          fontSize: 12,
-                        ),
+                      option.description,
+                      style: const TextStyle(
+                        color: Color(0xFF64748B),
+                        fontSize: 12,
                       ),
-                    ],
+                    ),
                   ],
-                ),
-              ),
-            ],
+                ],
+              );
+              return Row(
+                crossAxisAlignment: wide
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
+                children: [
+                  NeutralCourierBadge(
+                    courierName: option.courierName,
+                    courierCode: option.courierCode,
+                    size: 46,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: info),
+                  if (wide) ...[
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          formatter.format(option.cost),
+                          style: const TextStyle(
+                            color: AppColors.navy900,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.3,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Lihat detail',
+                          style: TextStyle(
+                            color: AppColors.teal700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(width: 4),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.slate500,
+                    size: 20,
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -918,6 +1080,118 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 }
 
+class _RecommendationCard extends StatelessWidget {
+  final String badge;
+  final String courierName;
+  final String service;
+  final String priceLabel;
+  final String etaLabel;
+  final Color accent;
+  final LinearGradient gradient;
+  final Color borderColor;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _RecommendationCard({
+    required this.badge,
+    required this.courierName,
+    required this.service,
+    required this.priceLabel,
+    required this.etaLabel,
+    required this.accent,
+    required this.gradient,
+    required this.borderColor,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        border: Border.all(color: borderColor, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: accent.withAlpha(20),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadii.card + 2),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 10,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 14, color: accent),
+                    const SizedBox(width: 4),
+                    Text(
+                      badge,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '$courierName $service',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: const TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  priceLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.2,
+                  ),
+                ),
+                Text(
+                  etaLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.slate500,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Badge extends StatelessWidget {
   final String label;
   final bool accent;
@@ -926,19 +1200,17 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = accent ? const Color(0xFF115E59) : const Color(0xFF92400E);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: accent ? const Color(0xFFCCFBF1) : const Color(0xFFFFF3C4),
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: fg.withAlpha(45)),
       ),
       child: Text(
         label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: accent ? const Color(0xFF115E59) : const Color(0xFF92400E),
-        ),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
       ),
     );
   }
