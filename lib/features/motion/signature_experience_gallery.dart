@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../location_search/location_permission_dialog.dart';
 import '../tools/tools_availability_panel.dart';
+import '../tracking/tracking_empty_history_view.dart';
 import 'signature_experience_shell.dart';
 
-enum _GalleryTab { welcome, seeYou, confirmed, tools }
+enum _GalleryTab { welcome, seeYou, confirmed, tools, states }
 
 /// Isolated local preview gallery for the three signature motion shells and
 /// E8 shipping tool status cards.
@@ -40,7 +42,8 @@ class _SignatureExperienceGalleryState
       secondaryActionLabel: 'Masuk lagi',
     ),
     _GalleryTab.confirmed ||
-    _GalleryTab.tools => const SignatureExperienceViewModel(
+    _GalleryTab.tools ||
+    _GalleryTab.states => const SignatureExperienceViewModel(
       kind: SignatureExperienceKind.transactionConfirmed,
       referenceLabel: 'INV-FIXTURE-001',
       amountLabel: 'Rp 119.500',
@@ -99,9 +102,11 @@ class _SignatureExperienceGalleryState
                             'Transaction Confirmed',
                           ),
                           _tabChip(_GalleryTab.tools, 'Panel Fitur E8'),
+                          _tabChip(_GalleryTab.states, 'State Lokasi & Resi'),
                         ],
                       ),
-                      if (_tab != _GalleryTab.tools) ...[
+                      if (_tab != _GalleryTab.tools &&
+                          _tab != _GalleryTab.states) ...[
                         const SizedBox(height: AppSpacing.sm),
                         Wrap(
                           spacing: AppSpacing.md,
@@ -129,21 +134,22 @@ class _SignatureExperienceGalleryState
               ),
             ),
             Expanded(
-              child: _tab == _GalleryTab.tools
-                  ? _buildToolsPanel()
-                  : MediaQuery(
-                      data: media.copyWith(disableAnimations: _reduceMotion),
-                      child: SignatureExperienceShell(
-                        viewModel: _currentViewModel,
-                        showProductionMetadata: _showMetadata,
-                        onPrimaryAction: () => _showActionNotice(
-                          _currentViewModel.primaryActionLabel,
-                        ),
-                        onSecondaryAction: () => _showActionNotice(
-                          _currentViewModel.secondaryActionLabel ?? 'Sekunder',
-                        ),
-                      ),
+              child: switch (_tab) {
+                _GalleryTab.tools => _buildToolsPanel(),
+                _GalleryTab.states => _buildStatesPanel(),
+                _ => MediaQuery(
+                  data: media.copyWith(disableAnimations: _reduceMotion),
+                  child: SignatureExperienceShell(
+                    viewModel: _currentViewModel,
+                    showProductionMetadata: _showMetadata,
+                    onPrimaryAction: () =>
+                        _showActionNotice(_currentViewModel.primaryActionLabel),
+                    onSecondaryAction: () => _showActionNotice(
+                      _currentViewModel.secondaryActionLabel ?? 'Sekunder',
                     ),
+                  ),
+                ),
+              },
             ),
           ],
         ),
@@ -259,6 +265,103 @@ class _SignatureExperienceGalleryState
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatesPanel() {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              margin: const EdgeInsets.only(bottom: AppSpacing.md),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFFD8F2E8),
+                    Color(0xFFF3FAF7),
+                    Color(0xFFFFF8EC),
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(AppRadii.card + 4),
+                border: Border.all(color: const Color(0xFFC8E7DC)),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'State Izin Lokasi & Riwayat Pelacakan',
+                    style: TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.3,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Derivative preview 512×512 WebP (padding dinormalisasi ≥10% di semua sisi). Aset izin kamera tetap menunggu revisi karakter Rin-only.',
+                    style: TextStyle(color: AppColors.slate500, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScale =
+                    MediaQuery.textScalerOf(context).scale(14) / 14;
+                final wide = constraints.maxWidth >= 760 && textScale < 1.5;
+                final locationCard = Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(AppRadii.card + 4),
+                    border: Border.all(color: const Color(0xFFE2ECE8)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.navy900.withAlpha(8),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: LocationPermissionSheet(
+                    onAllow: () => _showActionNotice('Izinkan lokasi'),
+                    onManual: () => _showActionNotice('Cari secara manual'),
+                  ),
+                );
+                final trackingCard = TrackingEmptyHistoryView(
+                  actionLabel: 'Kembali ke Pesanan',
+                  onAction: () => _showActionNotice('Kembali ke Pesanan'),
+                );
+                if (wide) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: locationCard),
+                      const SizedBox(width: AppSpacing.lg),
+                      Expanded(child: trackingCard),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    locationCard,
+                    const SizedBox(height: AppSpacing.lg),
+                    trackingCard,
+                  ],
+                );
+              },
             ),
           ],
         ),

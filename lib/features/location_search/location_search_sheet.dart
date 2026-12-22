@@ -8,6 +8,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/location_reference.dart';
 import '../../data/services/rajaongkir_service.dart';
+import 'location_permission_dialog.dart';
 
 class LocationSearchSheet extends StatefulWidget {
   final String apiKey;
@@ -93,6 +94,8 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
   Future<void> _useCurrentLocation() async {
     final callback = widget.onUseCurrentLocation;
     if (callback == null) return;
+    final allowed = await showLocationPermissionSheet(context);
+    if (!allowed || !mounted) return;
     setState(() {
       _loading = true;
       _error = null;

@@ -243,6 +243,11 @@ void main() {
       await tester.tap(find.text('Gunakan lokasi saya'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Izinkan akses lokasi?'), findsOneWidget);
+      await tester.ensureVisible(find.text('Izinkan lokasi'));
+      await tester.tap(find.text('Izinkan lokasi'));
+      await tester.pumpAndSettle();
+
       expect(
         find.text('Izin lokasi ditolak. Cari asal secara manual.'),
         findsOneWidget,
