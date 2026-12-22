@@ -57,6 +57,17 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function providerErrorContext(payload: unknown): { code?: string; message?: string } {
+  if (!isObject(payload)) return {};
+  const meta = isObject(payload.meta) ? payload.meta : {};
+  const code = asString(meta.code) || asString(payload.code) || asString(payload.status_code);
+  const message = asString(meta.message) || asString(payload.message) || asString(payload.status_message);
+  return {
+    ...(code ? { code: code.slice(0, 64) } : {}),
+    ...(message ? { message: message.slice(0, 160) } : {}),
+  };
+}
+
 function hasOnlyKeys(value: JsonObject, allowed: string[]): boolean {
   return Object.keys(value).every((key) => allowed.includes(key));
 }
@@ -364,7 +375,11 @@ async function createQuote(request: Request): Promise<Response> {
       "https://rajaongkir.komerce.id/api/v1/calculate/domestic-cost",
       {
         method: "POST",
-        headers: { key: rajaOngkirKey, "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          key: rajaOngkirKey.trim(),
+          "Content-Type": "application/x-www-form-urlencoded",
+          Accept: "application/json",
+        },
         body: new URLSearchParams({
           origin: `${store.rajaongkir_location_id}`,
           destination: `${address.rajaongkir_location_id}`,
@@ -380,6 +395,21 @@ async function createQuote(request: Request): Promise<Response> {
   }
   const rajaPayload = await rajaResponse.json().catch(() => null);
   if (!rajaResponse.ok) {
+    console.error("create-checkout-quote-v2 RajaOngkir rejected request", {
+      status: rajaResponse.status,
+      ...providerErrorContext(rajaPayload),
+    });
+    if (rajaResponse.status === 429) {
+      const message = providerErrorContext(rajaPayload).message?.toLowerCase() ?? "";
+      return fail(
+        request,
+        429,
+        "RAJAONGKIR_RATE_LIMITED",
+        message.includes("daily limit")
+          ? "Kuota harian RajaOngkir sedang habis."
+          : "RajaOngkir sedang membatasi permintaan. Coba lagi nanti.",
+      );
+    }
     return fail(request, 502, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
   }
   if (discoverOnly) {

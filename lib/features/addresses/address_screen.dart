@@ -413,8 +413,9 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     if (!mounted || result == null) return;
     setState(() {
       _regionId = result.id;
-      _city.text = result.name;
-      _province.text = result.hierarchyLabel;
+      _district.text = result.districtName ?? result.subdistrictName ?? '';
+      _city.text = result.cityName ?? result.name;
+      _province.text = result.provinceName ?? result.hierarchyLabel;
       _latitude = null;
       _longitude = null;
       _error = null;
