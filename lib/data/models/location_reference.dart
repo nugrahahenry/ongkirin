@@ -2,11 +2,19 @@ class LocationReference {
   final int id;
   final String name;
   final String hierarchyLabel;
+  final String? subdistrictName;
+  final String? districtName;
+  final String? cityName;
+  final String? provinceName;
 
   const LocationReference({
     required this.id,
     required this.name,
     required this.hierarchyLabel,
+    this.subdistrictName,
+    this.districtName,
+    this.cityName,
+    this.provinceName,
   });
 
   factory LocationReference.fromJson(Map<String, dynamic> json) {
@@ -17,29 +25,42 @@ class LocationReference {
         json['city_id'] ??
         json['province_id'];
     final id = rawId is int ? rawId : int.tryParse('$rawId') ?? 0;
+    final subdistrictName = _nullableText(json['subdistrict_name']);
+    final districtName = _nullableText(json['district_name']);
+    final cityName = _nullableText(json['city_name']);
+    final provinceName = _nullableText(json['province_name']);
     final name = _firstMeaningful([
       json['label'],
       json['name'],
-      json['subdistrict_name'],
-      json['district_name'],
-      json['city_name'],
+      subdistrictName,
+      districtName,
+      cityName,
       'Lokasi',
     ]);
-    final parts = <String>[
-      for (final raw in [
-        json['subdistrict_name'],
-        json['district_name'],
-        json['city_name'],
-        json['province_name'],
-      ])
-        if (raw != null && '$raw'.trim().isNotEmpty && '$raw'.trim() != '-')
-          '$raw'.trim(),
-    ];
+    final parts = <String>[];
+    for (final raw in [
+      subdistrictName,
+      districtName,
+      cityName,
+      provinceName,
+    ]) {
+      if (raw != null && (parts.isEmpty || parts.last != raw)) parts.add(raw);
+    }
     return LocationReference(
       id: id,
       name: name,
       hierarchyLabel: parts.isEmpty ? name : parts.join(', '),
+      subdistrictName: subdistrictName,
+      districtName: districtName,
+      cityName: cityName,
+      provinceName: provinceName,
     );
+  }
+
+  static String? _nullableText(Object? value) {
+    if (value == null) return null;
+    final text = '$value'.trim();
+    return text.isEmpty || text == '-' ? null : text;
   }
 
   static String _firstMeaningful(Iterable<Object?> values) {

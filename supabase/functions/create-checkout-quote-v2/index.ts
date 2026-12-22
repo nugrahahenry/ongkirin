@@ -16,7 +16,7 @@ const MAX_LINES = 50;
 const MAX_QUANTITY = 100000;
 const QUOTE_TTL_MS = 5 * 60 * 1000;
 const PROVIDER_TIMEOUT_MS = 15_000;
-const PROVIDER_MAX_ATTEMPTS = 2;
+const PROVIDER_MAX_ATTEMPTS = 3;
 const PROVIDER_RETRY_DELAY_MS = 350;
 
 function responseBody(request: Request, status: number, body: JsonObject) {
@@ -71,11 +71,11 @@ function providerErrorContext(payload: unknown): { code?: string; message?: stri
 }
 
 function shouldRetryProviderStatus(status: number): boolean {
-  return status === 408 || status === 425 || status === 429 || status >= 500;
+  return status === 408 || status === 425 || status >= 500;
 }
 
-async function waitBeforeProviderRetry(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, PROVIDER_RETRY_DELAY_MS));
+async function waitBeforeProviderRetry(attempt = 1): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, PROVIDER_RETRY_DELAY_MS * attempt));
 }
 
 function hasOnlyKeys(value: JsonObject, allowed: string[]): boolean {
@@ -380,6 +380,7 @@ async function createQuote(request: Request): Promise<Response> {
     return fail(request, 422, "INVALID_WEIGHT", "Berat pengiriman tidak valid.");
   }
   let rajaResponse: Response | null = null;
+  let rajaPayload: unknown = null;
   let providerAttempts = 0;
   while (providerAttempts < PROVIDER_MAX_ATTEMPTS) {
     providerAttempts += 1;
@@ -389,7 +390,7 @@ async function createQuote(request: Request): Promise<Response> {
         {
           method: "POST",
           headers: {
-            key: rajaOngkirKey,
+            key: rajaOngkirKey.trim(),
             "Content-Type": "application/x-www-form-urlencoded",
             Accept: "application/json",
           },
@@ -403,11 +404,16 @@ async function createQuote(request: Request): Promise<Response> {
         },
         PROVIDER_TIMEOUT_MS,
       );
-      if (!shouldRetryProviderStatus(rajaResponse.status) || providerAttempts >= PROVIDER_MAX_ATTEMPTS) {
+      rajaPayload = await rajaResponse.json().catch(() => null);
+      if (rajaResponse.ok || !shouldRetryProviderStatus(rajaResponse.status) || providerAttempts >= PROVIDER_MAX_ATTEMPTS) {
         break;
       }
-      await rajaResponse.arrayBuffer();
-      await waitBeforeProviderRetry();
+      console.warn("create-checkout-quote-v2 retrying RajaOngkir response", {
+        status: rajaResponse.status,
+        attempt: providerAttempts,
+        ...providerErrorContext(rajaPayload),
+      });
+      await waitBeforeProviderRetry(providerAttempts);
     } catch (_) {
       if (providerAttempts >= PROVIDER_MAX_ATTEMPTS) {
         console.error("create-checkout-quote-v2 RajaOngkir request failed", {
@@ -416,7 +422,7 @@ async function createQuote(request: Request): Promise<Response> {
         });
         return fail(request, 503, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
       }
-      await waitBeforeProviderRetry();
+      await waitBeforeProviderRetry(providerAttempts);
     }
   }
   if (!rajaResponse) {
@@ -426,13 +432,20 @@ async function createQuote(request: Request): Promise<Response> {
     });
     return fail(request, 503, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
   }
-  const rajaPayload = await rajaResponse.json().catch(() => null);
   if (!rajaResponse.ok) {
     console.error("create-checkout-quote-v2 RajaOngkir rejected request", {
       status: rajaResponse.status,
       attempts: providerAttempts,
       ...providerErrorContext(rajaPayload),
     });
+    const ctx = providerErrorContext(rajaPayload);
+    if (rajaResponse.status === 429) {
+      const message = (ctx.message ?? "").toLowerCase();
+      const quotaMessage = message.includes("daily limit")
+        ? "Kuota harian RajaOngkir sedang habis."
+        : "RajaOngkir sedang membatasi permintaan. Coba lagi nanti.";
+      return fail(request, 429, "RAJAONGKIR_RATE_LIMITED", quotaMessage);
+    }
     return fail(request, 502, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
   }
   if (discoverOnly) {

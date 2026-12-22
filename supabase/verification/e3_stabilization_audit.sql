@@ -1,0 +1,106 @@
+-- Read-only E3 stabilization audit.
+-- Run with a trusted database role in SQL Editor. Every query should return
+-- zero rows unless the comment says otherwise. This script never mutates data.
+
+-- Idempotency ledger must map one user/key to exactly one quote and order.
+select user_id, idempotency_key, count(*) as rows,
+       count(distinct quote_id) as quotes, count(distinct order_id) as orders
+from public.e3_checkout_requests
+group by user_id, idempotency_key
+having count(*) <> 1 or count(distinct quote_id) <> 1 or count(distinct order_id) <> 1;
+
+-- The hardened RPC should lock the user row before its first idempotency lookup.
+-- This returns one row with has_user_lock=false until that candidate migration is applied.
+select p.oid::regprocedure as routine,
+       position('from public.profiles' in pg_get_functiondef(p.oid)) > 0 as has_user_lock
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.proname = 'commit_checkout_v2';
+
+-- A quote and order are one-to-one in the checkout request ledger.
+select quote_id, count(*) as request_count
+from public.e3_checkout_requests
+group by quote_id
+having count(*) <> 1;
+
+select order_id, count(*) as request_count
+from public.e3_checkout_requests
+group by order_id
+having count(*) <> 1;
+
+-- Active cart claims must not coexist with another payable cart order.
+select r1.user_id, r1.order_id as first_order_id, r2.order_id as second_order_id
+from public.e3_checkout_requests r1
+join public.e3_checkout_requests r2
+  on r2.user_id = r1.user_id
+ and r2.active_cart_claim
+ and r2.order_id > r1.order_id
+join public.orders o1 on o1.id = r1.order_id
+join public.orders o2 on o2.id = r2.order_id
+where r1.active_cart_claim
+  and o1.status <> 'cancelled'
+  and o1.payment_status not in ('failed', 'expired', 'refunded')
+  and o2.status <> 'cancelled'
+  and o2.payment_status not in ('failed', 'expired', 'refunded');
+
+-- Every v2 order must have a coherent payment session and reservation ledger.
+select o.id, o.invoice_number, o.status, o.payment_status
+from public.orders o
+left join public.e3_payment_sessions s on s.order_id = o.id
+where o.checkout_version = 2
+  and (s.order_id is null or s.merchant_order_id <> o.invoice_number);
+
+-- Paid, non-review orders must have consumed every held reservation.
+select o.id, o.invoice_number, r.product_id, r.status, r.quantity
+from public.orders o
+join public.e3_inventory_reservations r on r.order_id = o.id
+where o.checkout_version = 2
+  and o.payment_status = 'paid'
+  and not o.fulfillment_review
+  and r.status <> 'consumed';
+
+-- Reservation quantities must match order lines for held/consumed rows.
+select r.order_id, r.product_id, r.quantity as reservation_quantity,
+       coalesce(sum(i.quantity), 0)::integer as order_quantity
+from public.e3_inventory_reservations r
+left join public.order_items i
+  on i.order_id = r.order_id and i.product_id = r.product_id
+where r.status in ('held', 'consumed')
+group by r.order_id, r.product_id, r.quantity
+having r.quantity <> coalesce(sum(i.quantity), 0)::integer;
+
+-- Same payment event hash must never occur more than once.
+select event_hash, count(*) as event_count
+from public.e3_payment_events
+group by event_hash
+having count(*) <> 1;
+
+-- Processed events must have a result and unprocessed events must not have one.
+select id, order_id, event_hash, processed_at, result
+from public.e3_payment_events
+where (processed_at is null and result is not null)
+   or (processed_at is not null and result is null);
+
+-- Review stale holds manually. This is evidence only and does not release them.
+select order_id, min(review_after) as due_at,
+       count(*) as held_lines
+from public.e3_inventory_reservations
+where status = 'held' and review_after < now()
+group by order_id
+order by due_at;
+
+-- Expected state summary for the reconciliation ledger.
+select o.payment_status, o.status, r.status as reservation_status,
+       e.result as latest_event_result, count(*) as rows
+from public.orders o
+left join public.e3_inventory_reservations r on r.order_id = o.id
+left join lateral (
+  select result
+  from public.e3_payment_events e0
+  where e0.order_id = o.id
+  order by e0.received_at desc
+  limit 1
+) e on true
+where o.checkout_version = 2
+group by o.payment_status, o.status, r.status, e.result
+order by o.payment_status, o.status, r.status, e.result;

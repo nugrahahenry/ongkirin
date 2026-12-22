@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../core/formatting/formatters.dart';
+import '../../core/invoice/invoice_document.dart';
+import '../../core/invoice/invoice_download.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -240,6 +242,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ],
           ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: () => _downloadInvoice(detail),
+            icon: const Icon(Icons.download_outlined),
+            label: const Text('Download nota'),
+          ),
           const SizedBox(height: AppSpacing.sm),
           Text(
             detail.fulfillmentReview
@@ -454,6 +462,24 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return SupabaseConfig.e7PaymentSandboxEnabled &&
         (detail.statusKind == OrderStatusKind.pending ||
             detail.statusKind == OrderStatusKind.attemptFailed);
+  }
+
+  Future<void> _downloadInvoice(OrderDetail detail) async {
+    try {
+      await downloadInvoice(
+        fileName: InvoiceDocument.fileName(detail),
+        htmlDocument: InvoiceDocument.html(detail),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nota berhasil disiapkan untuk diunduh.')),
+      );
+    } on UnsupportedError catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message ?? 'Download nota tersedia di Web/Chrome.')),
+      );
+    }
   }
 
   Widget _buildPaymentAction(OrderDetail detail) {
