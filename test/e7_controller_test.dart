@@ -150,7 +150,12 @@ void main() {
 
     controller.orderId = 'order-1';
     repository.refreshResult = 'applied';
+    repository.refreshProviderStatus = 'expire';
     await controller.refreshStatus();
+    expect(controller.isConfirmed, isFalse);
+
+    repository.refreshProviderStatus = 'settlement';
+    await controller.refreshStatus(manual: false);
     expect(controller.isConfirmed, isTrue);
 
     await controller.createPayment('order-2');
@@ -231,6 +236,7 @@ class _FakeAddressRepository implements AddressRepository {
 class _FakePaymentRepository implements PaymentRepository {
   int createCalls = 0;
   String refreshResult = 'ignored';
+  String? refreshProviderStatus;
 
   @override
   Future<PaymentSessionResult> createPayment(String orderId) async {
@@ -251,6 +257,7 @@ class _FakePaymentRepository implements PaymentRepository {
     return PaymentRefreshResult(
       orderId: 'order-1',
       result: refreshResult,
+      providerStatus: refreshProviderStatus,
       cartPreserved: false,
       retryable: false,
     );

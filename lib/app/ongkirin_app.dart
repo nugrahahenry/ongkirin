@@ -20,6 +20,7 @@ class OngkirinApp extends StatefulWidget {
 class _OngkirinAppState extends State<OngkirinApp> {
   late final AppDependencies _dependencies;
   late final StreamSubscription _sessionSubscription;
+  final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
@@ -35,6 +36,48 @@ class _OngkirinAppState extends State<OngkirinApp> {
     });
     unawaited(_dependencies.supabase.restoreSession());
     _dependencies.calculator.loadSavedApiKey();
+    unawaited(_reconcilePaymentCallback(Uri.base));
+  }
+
+  Future<void> _reconcilePaymentCallback(Uri uri) async {
+    final merchantOrderId = uri.queryParameters['order_id']?.trim() ?? '';
+    final transactionStatus =
+        uri.queryParameters['transaction_status']?.trim().toLowerCase() ?? '';
+    if (merchantOrderId.isEmpty || transactionStatus.isEmpty) return;
+    if (!const {'capture', 'settlement', 'pending', 'deny', 'cancel', 'expire'}
+        .contains(transactionStatus)) {
+      return;
+    }
+    try {
+      await _dependencies.supabase.restoreSession();
+      final orders = await _dependencies.supabase.fetchOrders();
+      final order = orders.firstWhere(
+        (candidate) => candidate.invoiceNumber == merchantOrderId,
+        orElse: () => throw StateError('order_not_found'),
+      );
+      final result = await _dependencies.supabase.refreshPaymentStatusV2(
+        order.id,
+      );
+      if (!mounted) return;
+      _scaffoldMessengerKey.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(
+            result.isConfirmed
+                ? 'Pembayaran berhasil dikonfirmasi oleh Midtrans Sandbox.'
+                : 'Callback pembayaran diterima. Status masih ${result.providerStatus ?? transactionStatus}.',
+          ),
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      _scaffoldMessengerKey.currentState?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Callback pembayaran diterima. Buka Pesanan untuk memeriksa status backend.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -49,6 +92,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
     return MaterialApp(
       title: 'Ongkirin',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: _scaffoldMessengerKey,
       theme: AppTheme.light,
       home: AppShell(
         calculatorController: _dependencies.calculator,

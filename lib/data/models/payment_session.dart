@@ -53,12 +53,14 @@ class PaymentSessionResult {
 class PaymentRefreshResult {
   final String orderId;
   final String result;
+  final String? providerStatus;
   final bool cartPreserved;
   final bool retryable;
 
   const PaymentRefreshResult({
     required this.orderId,
     required this.result,
+    required this.providerStatus,
     required this.cartPreserved,
     required this.retryable,
   });
@@ -67,9 +69,18 @@ class PaymentRefreshResult {
     return PaymentRefreshResult(
       orderId: '${json['order_id'] ?? ''}',
       result: '${json['result'] ?? 'unknown'}',
+      providerStatus: _nullableText(json['provider_status']),
       cartPreserved: json['cart_preserved'] as bool? ?? false,
       retryable: json['retryable'] as bool? ?? false,
     );
+  }
+
+  bool get isConfirmed {
+    final normalizedResult = result.trim().toLowerCase();
+    if (normalizedResult == 'already_paid') return true;
+    if (normalizedResult != 'applied') return false;
+    final normalizedProvider = providerStatus?.trim().toLowerCase();
+    return normalizedProvider == 'settlement' || normalizedProvider == 'capture';
   }
 }
 

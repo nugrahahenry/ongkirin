@@ -33,8 +33,7 @@ class PaymentController extends ChangeNotifier {
   bool get canLaunch => enabled && session?.canLaunch == true;
 
   bool get isConfirmed {
-    final result = lastRefresh?.result.trim().toLowerCase();
-    return result == 'applied' || result == 'already_paid';
+    return lastRefresh?.isConfirmed == true;
   }
 
   Future<void> createPayment(String value) async {
