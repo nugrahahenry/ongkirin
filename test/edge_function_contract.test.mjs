@@ -60,5 +60,13 @@ test('quote provider calls have a bounded timeout and retryable failure response
   assert.match(source, /RAJAONGKIR_UNAVAILABLE/);
   assert.match(source, /RAJAONGKIR_RATE_LIMITED/);
   assert.match(source, /status === 429/);
-  assert.match(source, /providerErrorContext/);
+  assert.match(source, /isDailyQuotaExceeded/);
+});
+
+test('quote provider logs only status and the daily quota flag', () => {
+  const source = functionSources.get('create-checkout-quote-v2');
+  assert.match(
+    source,
+    /console\.error\("create-checkout-quote-v2 RajaOngkir rejected request", \{\s*status: rajaResponse\.status,\s*daily_quota_exceeded: dailyQuotaExceeded,\s*\}\);/,
+  );
 });

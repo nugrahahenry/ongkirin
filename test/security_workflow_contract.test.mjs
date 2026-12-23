@@ -7,25 +7,19 @@ const workflow = fs.readFileSync(
   'utf8',
 );
 
-test('Strix workflow is diff-scoped and has full history', () => {
+test('security checks run on direct pushes with read-only permissions', () => {
   assert.match(workflow, /push:/);
   assert.match(workflow, /backend\/henry/);
   assert.match(workflow, /workflow_dispatch/);
-  assert.match(workflow, /fetch-depth: 0/);
-  assert.match(workflow, /--scope-mode diff/);
-  assert.match(workflow, /--diff-base/);
-  assert.match(workflow, /github\.event\.before/);
-  assert.match(workflow, /cancel-in-progress: true/);
-  assert.match(workflow, /timeout-minutes: 20/);
-  assert.match(workflow, /actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
-  assert.match(workflow, /upload-sarif@107d1bed955603d0450c957e04541fd3660ec063/);
+  assert.match(workflow, /permissions:\s+contents: read/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.match(workflow, /actions\/checkout@[0-9a-f]{40}\b/);
+  assert.doesNotMatch(workflow, /:\s*(?:write|write-all)\b|\{\{\s*secrets\./);
 });
 
-test('Strix workflow does not fail open on incomplete scans', () => {
-  assert.match(workflow, /status.*completed/);
-  assert.match(workflow, /Strix run\.json was not produced/);
-  assert.match(workflow, /upload-sarif@107d1bed955603d0450c957e04541fd3660ec063/);
-  assert.match(workflow, /secrets\.STRIX_LLM/);
-  assert.match(workflow, /secrets\.LLM_API_KEY/);
-  assert.doesNotMatch(workflow, /sb_(publishable|secret)_/i);
+test('security checks validate the index and run offline backend regressions', () => {
+  assert.match(workflow, /run: node tool\/check_tracked_secrets\.mjs/);
+  assert.match(workflow, /run: node --test test\/\*\.test\.mjs/);
+  assert.match(workflow, /run: node --check proxy\/server\.mjs/);
+  assert.doesNotMatch(workflow, /continue-on-error:\s*true|\b(?:curl|strix)\b/);
 });

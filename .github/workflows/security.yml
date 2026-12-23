@@ -8,74 +8,28 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: strix-${{ github.event.pull_request.number || github.ref }}
+  group: security-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  security-events: write
 
 jobs:
-  strix-scan:
-    name: Strix diff-scoped security scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  defensive-checks:
+    name: Secret checks and backend regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - name: Check out repository history
+      - name: Check out repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install Strix
-        run: curl -sSL https://strix.ai/install | bash
+      - name: Check tracked files for secrets
+        run: node tool/check_tracked_secrets.mjs
 
-      - name: Resolve pull request base
-        id: base
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            base_ref="origin/${{ github.base_ref }}"
-          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
-            base_ref="${{ github.event.before }}"
-          else
-            base_ref="origin/main"
-          fi
-          if ! git rev-parse --verify --quiet "$base_ref" >/dev/null; then
-            echo "Cannot resolve diff base '$base_ref'." >&2
-            exit 1
-          fi
-          echo "ref=$base_ref" >> "$GITHUB_OUTPUT"
+      - name: Run backend contract tests
+        run: node --test test/*.test.mjs
 
-      - name: Run Strix security scan
-        env:
-          STRIX_LLM: ${{ secrets.STRIX_LLM }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-        run: |
-          set -euo pipefail
-          strix -n -t ./ \
-            --scan-mode quick \
-            --scope-mode diff \
-            --diff-base "${{ steps.base.outputs.ref }}" \
-            --max-budget 10
-
-      - name: Fail unless the scan completed
-        shell: bash
-        run: |
-          set -euo pipefail
-          run_json="$(find strix_runs -type f -name run.json -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"
-          if [ -z "$run_json" ] || [ ! -f "$run_json" ]; then
-            echo "Strix run.json was not produced." >&2
-            exit 1
-          fi
-          status="$(jq -r '.status' "$run_json")"
-          if [ "$status" != "completed" ]; then
-            echo "Strix run status is '$status'. The scan did not complete." >&2
-            exit 1
-          fi
-
-      - name: Upload Strix SARIF
-        if: always()
-        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063 # v3
-        with:
-          sarif_file: strix_runs
+      - name: Check proxy syntax
+        run: node --check proxy/server.mjs

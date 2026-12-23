@@ -57,15 +57,12 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function providerErrorContext(payload: unknown): { code?: string; message?: string } {
-  if (!isObject(payload)) return {};
+function isDailyQuotaExceeded(payload: unknown): boolean {
+  if (!isObject(payload)) return false;
   const meta = isObject(payload.meta) ? payload.meta : {};
-  const code = asString(meta.code) || asString(payload.code) || asString(payload.status_code);
-  const message = asString(meta.message) || asString(payload.message) || asString(payload.status_message);
-  return {
-    ...(code ? { code: code.slice(0, 64) } : {}),
-    ...(message ? { message: message.slice(0, 160) } : {}),
-  };
+  return [meta.message, payload.message, payload.status_message].some(
+    (message) => asString(message).toLowerCase().includes("daily limit"),
+  );
 }
 
 function hasOnlyKeys(value: JsonObject, allowed: string[]): boolean {
@@ -395,17 +392,17 @@ async function createQuote(request: Request): Promise<Response> {
   }
   const rajaPayload = await rajaResponse.json().catch(() => null);
   if (!rajaResponse.ok) {
+    const dailyQuotaExceeded = rajaResponse.status === 429 && isDailyQuotaExceeded(rajaPayload);
     console.error("create-checkout-quote-v2 RajaOngkir rejected request", {
       status: rajaResponse.status,
-      ...providerErrorContext(rajaPayload),
+      daily_quota_exceeded: dailyQuotaExceeded,
     });
     if (rajaResponse.status === 429) {
-      const message = providerErrorContext(rajaPayload).message?.toLowerCase() ?? "";
       return fail(
         request,
         429,
         "RAJAONGKIR_RATE_LIMITED",
-        message.includes("daily limit")
+        dailyQuotaExceeded
           ? "Kuota harian RajaOngkir sedang habis."
           : "RajaOngkir sedang membatasi permintaan. Coba lagi nanti.",
       );
