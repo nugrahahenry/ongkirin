@@ -1,0 +1,61 @@
+import 'package:flutter/material.dart';
+
+/// Scoped Modern Operational Workspace tokens matching AD-03 v0.3.
+///
+/// Kept isolated under `lib/features/admin/` so shared consumer theme
+/// contracts remain untouched during A0.
+abstract final class AdminTokens {
+  // Surfaces & borders
+  static const Color canvas = Color(0xFFF5F8F7);
+  static const Color surface = Colors.white;
+  static const Color surfaceMuted = Color(0xFFF8FAFB);
+  static const Color border = Color(0xFFDCE6E2);
+  static const Color borderStrong = Color(0xFFC5D5CF);
+
+  // Brand accents (aligned with AppColors)
+  static const Color teal = Color(0xFF0F766E);
+  static const Color tealDark = Color(0xFF0B5F58);
+  static const Color mint = Color(0xFFD8F2E8);
+  static const Color mintSoft = Color(0xFFEEF8F4);
+  static const Color mintBorder = Color(0xFFC2E2D6);
+
+  // Typography
+  static const Color ink = Color(0xFF0F172A);
+  static const Color inkSecondary = Color(0xFF334155);
+  static const Color muted = Color(0xFF475569);
+  static const Color subtle = Color(0xFF64748B);
+
+  // Semantic status tints
+  static const Color warningBg = Color(0xFFFFF3DC);
+  static const Color warningFg = Color(0xFF92400E);
+  static const Color warningDot = Color(0xFFD97706);
+
+  static const Color infoBg = Color(0xFFE0F2FE);
+  static const Color infoFg = Color(0xFF075985);
+  static const Color infoDot = Color(0xFF0284C7);
+
+  static const Color successBg = Color(0xFFE6F6EE);
+  static const Color successFg = Color(0xFF166534);
+  static const Color successDot = Color(0xFF16A34A);
+
+  static const Color dangerBg = Color(0xFFFDECEC);
+  static const Color dangerFg = Color(0xFF991B1B);
+  static const Color dangerDot = Color(0xFFDC2626);
+
+  static const Color neutralBg = Color(0xFFF1F5F9);
+  static const Color neutralFg = Color(0xFF334155);
+  static const Color neutralDot = Color(0xFF64748B);
+
+  // Geometry (AD-03 v0.3)
+  static const double expandedRailWidth = 220;
+  static const double compactRailWidth = 76;
+  static const double narrowRailWidth = 60;
+  static const double expandedBreakpoint = 1100;
+  static const double compactBreakpoint = 600;
+  static const double headerMinHeight = 64;
+  static const double contentMaxWidth = 1440;
+  static const double drawerMaxWidth = 600;
+  static const double minTouch = 48;
+  static const double cardRadius = 16;
+  static const double controlRadius = 10;
+}

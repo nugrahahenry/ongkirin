@@ -1,0 +1,697 @@
+import 'package:flutter/material.dart';
+
+import 'admin_catalog_filter_bar.dart';
+import 'admin_preview_state.dart';
+import 'admin_preview_widgets.dart';
+import 'admin_product_editor.dart';
+import 'admin_stock_adjustment.dart';
+import 'admin_tokens.dart';
+import 'admin_visibility_confirm.dart';
+
+/// Product Management page modeled on AD-03 v0.3.
+///
+/// Desktop renders a clean table; tablet (640–899dp) renders 2-column labeled
+/// cards; narrow or 200% text scale collapses to 1-column cards.
+class AdminProductList extends StatefulWidget {
+  const AdminProductList({super.key, required this.state, this.onRetryPreview});
+
+  final AdminReadState<List<AdminReferenceProduct>> state;
+  final VoidCallback? onRetryPreview;
+
+  @override
+  State<AdminProductList> createState() => _AdminProductListState();
+}
+
+class _AdminProductListState extends State<AdminProductList> {
+  static const int _pageSize = 10;
+
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _createFocusNode = FocusNode();
+  String _query = '';
+  String? _selectedCategory;
+  AdminProductTypeFilter _typeFilter = AdminProductTypeFilter.all;
+  AdminProductStatusFilter _statusFilter = AdminProductStatusFilter.all;
+  int _page = 1;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _createFocusNode.dispose();
+    super.dispose();
+  }
+
+  List<AdminReferenceProduct> _filtered(List<AdminReferenceProduct> source) {
+    final needle = _query.trim().toLowerCase();
+    return source
+        .where((item) {
+          if (needle.isNotEmpty) {
+            final matchesName = item.name.toLowerCase().contains(needle);
+            final matchesSku = item.sku.toLowerCase().contains(needle);
+            if (!matchesName && !matchesSku) return false;
+          }
+          if (_selectedCategory != null && item.category != _selectedCategory) {
+            return false;
+          }
+          if (_typeFilter == AdminProductTypeFilter.bundle &&
+              item.isBundle != true) {
+            return false;
+          }
+          if (_typeFilter == AdminProductTypeFilter.single &&
+              item.isBundle == true) {
+            return false;
+          }
+          switch (_statusFilter) {
+            case AdminProductStatusFilter.active:
+              return item.isActive == true;
+            case AdminProductStatusFilter.archived:
+              return item.isActive == false;
+            case AdminProductStatusFilter.unknown:
+              return item.isActive == null;
+            case AdminProductStatusFilter.all:
+              return true;
+          }
+        })
+        .toList(growable: false);
+  }
+
+  void _resetCursor(VoidCallback apply) {
+    setState(() {
+      apply();
+      _page = 1;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phase = widget.state.phase;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeading(),
+        const SizedBox(height: 18),
+        if (phase != AdminReadPhase.ready)
+          _buildNonReady(phase)
+        else
+          _buildCatalogPanel(widget.state.value ?? const []),
+        const SizedBox(height: 16),
+        const AdminNoticeBanner(
+          title: 'Aturan stok',
+          message:
+              'Stok tersedia = stock − reserved_stock jika kedua nilai valid. Reserved stock tidak dapat diubah dari form. Harga, berat, dan arsip memerlukan validasi server.',
+          icon: Icons.verified_user_outlined,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHeading() {
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'OPERASIONAL ONGKIRIN',
+              style: TextStyle(
+                color: AdminTokens.teal,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.7,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Produk',
+              style: TextStyle(
+                color: AdminTokens.ink,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+              ),
+            ),
+            SizedBox(height: 2),
+            Text(
+              'Kelola katalog, stok tersedia, dan status produk.',
+              style: TextStyle(color: AdminTokens.muted, fontSize: 13.5),
+            ),
+          ],
+        ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
+          child: FilledButton.icon(
+            focusNode: _createFocusNode,
+            style: FilledButton.styleFrom(
+              backgroundColor: AdminTokens.teal,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AdminTokens.controlRadius),
+              ),
+            ),
+            onPressed: widget.state.phase == AdminReadPhase.denied
+                ? null
+                : () => showAdminProductEditorDrawer(
+                    context: context,
+                    returnFocusNode: _createFocusNode,
+                  ),
+            icon: const Icon(Icons.add_rounded, size: 19),
+            label: const Text('Tambah produk (preview)'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNonReady(AdminReadPhase phase) {
+    return switch (phase) {
+      AdminReadPhase.loading => const AdminStatePanel(
+        phase: AdminReadPhase.loading,
+        title: 'Memuat daftar produk',
+        message: '',
+      ),
+      AdminReadPhase.denied => const AdminStatePanel(
+        phase: AdminReadPhase.denied,
+        badgeLabel: '403 · preview',
+        title: 'Contoh akses ditolak',
+        message:
+            'Akses ditolak oleh kontrak server. Tidak ada data katalog internal yang dibuka.',
+      ),
+      AdminReadPhase.error => AdminStatePanel(
+        phase: AdminReadPhase.error,
+        badgeLabel: '503 · preview',
+        title: 'Katalog admin belum dapat dimuat',
+        message:
+            'Layanan katalog sedang tidak merespons. Coba muat ulang setelah koneksi pulih.',
+        actionLabel: 'Coba lagi',
+        onAction: widget.onRetryPreview,
+      ),
+      AdminReadPhase.empty => const AdminStatePanel(
+        phase: AdminReadPhase.empty,
+        title: 'Belum ada produk',
+        message:
+            'Dataset terotorisasi kosong. Gunakan tombol Tambah produk (preview) untuk meninjau draft lokal.',
+      ),
+      _ => const AdminStatePanel(
+        phase: AdminReadPhase.unavailable,
+        title: 'Kontrak katalog belum aktif',
+        message:
+            'Endpoint ADM-CATALOG-L menunggu review kontrak dan persetujuan server-side.',
+      ),
+    };
+  }
+
+  Widget _buildCatalogPanel(List<AdminReferenceProduct> allItems) {
+    final items = _filtered(allItems);
+    final totalPages = items.isEmpty ? 1 : (items.length / _pageSize).ceil();
+    final currentPage = _page.clamp(1, totalPages);
+    final start = (currentPage - 1) * _pageSize;
+    final pageItems = items.isEmpty
+        ? const <AdminReferenceProduct>[]
+        : items.sublist(start, (start + _pageSize).clamp(0, items.length));
+
+    return AdminCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Daftar produk',
+                  style: TextStyle(
+                    color: AdminTokens.ink,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Nama dan SKU dari katalog desain v0.2; harga dan stok tidak dimuat.',
+                  style: TextStyle(color: AdminTokens.muted, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                AdminCatalogFilterBar(
+                  searchController: _searchController,
+                  selectedCategory: _selectedCategory,
+                  typeFilter: _typeFilter,
+                  statusFilter: _statusFilter,
+                  onSearchChanged: (v) => _resetCursor(() => _query = v),
+                  onCategoryChanged: (v) =>
+                      _resetCursor(() => _selectedCategory = v),
+                  onTypeChanged: (v) => _resetCursor(() => _typeFilter = v),
+                  onStatusChanged: (v) => _resetCursor(() => _statusFilter = v),
+                ),
+              ],
+            ),
+          ),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: AdminStatePanel(
+                phase: AdminReadPhase.empty,
+                icon: Icons.search_off_rounded,
+                title: 'Tidak ada produk cocok',
+                message:
+                    'Ubah kata kunci pencarian atau reset filter kategori, tipe, dan status.',
+                actionLabel: 'Reset filter',
+                onAction: () {
+                  _searchController.clear();
+                  _resetCursor(() {
+                    _query = '';
+                    _selectedCategory = null;
+                    _typeFilter = AdminProductTypeFilter.all;
+                    _statusFilter = AdminProductStatusFilter.all;
+                  });
+                },
+              ),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                if (constraints.maxWidth >= 900 && scale < 1.5) {
+                  return _buildDesktopTable(pageItems);
+                }
+                final twoCol = constraints.maxWidth >= 600 && scale < 1.5;
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: _buildCardGrid(pageItems, twoCol: twoCol),
+                );
+              },
+            ),
+          const Divider(height: 1, color: AdminTokens.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: [
+                Text(
+                  items.isEmpty
+                      ? '0 dari ${allItems.length} referensi'
+                      : '${start + 1}–${start + pageItems.length} dari ${items.length} referensi · bukan inventaris aktif',
+                  style: const TextStyle(
+                    color: AdminTokens.muted,
+                    fontSize: 12.5,
+                  ),
+                ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    IconButton.outlined(
+                      tooltip: 'Halaman sebelumnya',
+                      onPressed: currentPage > 1
+                          ? () => setState(() => _page = currentPage - 1)
+                          : null,
+                      icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                    ),
+                    Text(
+                      'Halaman $currentPage/$totalPages',
+                      style: const TextStyle(
+                        color: AdminTokens.ink,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    IconButton.outlined(
+                      tooltip: 'Halaman berikutnya',
+                      onPressed: currentPage < totalPages
+                          ? () => setState(() => _page = currentPage + 1)
+                          : null,
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDesktopTable(List<AdminReferenceProduct> pageItems) {
+    const headerStyle = TextStyle(
+      color: AdminTokens.muted,
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
+    );
+    return Column(
+      children: [
+        Container(
+          color: AdminTokens.surfaceMuted,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: const Row(
+            children: [
+              Expanded(
+                flex: 4,
+                child: Text('Produk / SKU', style: headerStyle),
+              ),
+              Expanded(flex: 2, child: Text('Kategori', style: headerStyle)),
+              Expanded(flex: 1, child: Text('Harga', style: headerStyle)),
+              Expanded(flex: 1, child: Text('Berat', style: headerStyle)),
+              Expanded(
+                flex: 2,
+                child: Text('Stok / Reservasi / Tersedia', style: headerStyle),
+              ),
+              Expanded(flex: 2, child: Text('Status', style: headerStyle)),
+              SizedBox(width: 112, child: Text('Aksi', style: headerStyle)),
+            ],
+          ),
+        ),
+        const Divider(height: 1, color: AdminTokens.border),
+        for (var i = 0; i < pageItems.length; i++) ...[
+          if (i > 0) const Divider(height: 1, color: AdminTokens.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(flex: 4, child: _productIdentity(pageItems[i])),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    pageItems[i].category,
+                    style: const TextStyle(
+                      color: AdminTokens.inkSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    pageItems[i].price == null
+                        ? '—'
+                        : 'Rp ${pageItems[i].price}',
+                    style: const TextStyle(
+                      color: AdminTokens.ink,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    pageItems[i].weightGrams == null
+                        ? '—'
+                        : '${pageItems[i].weightGrams} g',
+                    style: const TextStyle(
+                      color: AdminTokens.ink,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    _stockTriple(pageItems[i]),
+                    style: const TextStyle(
+                      color: AdminTokens.ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _statusPill(pageItems[i].isActive),
+                  ),
+                ),
+                SizedBox(
+                  width: 112,
+                  child: _rowActions(pageItems[i], compact: true),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCardGrid(
+    List<AdminReferenceProduct> pageItems, {
+    required bool twoCol,
+  }) {
+    if (!twoCol) {
+      return Column(
+        children: [
+          for (var i = 0; i < pageItems.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            _productCard(pageItems[i]),
+          ],
+        ],
+      );
+    }
+    final rows = <Widget>[];
+    for (var i = 0; i < pageItems.length; i += 2) {
+      if (i > 0) rows.add(const SizedBox(height: 12));
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _productCard(pageItems[i])),
+              const SizedBox(width: 12),
+              Expanded(
+                child: i + 1 < pageItems.length
+                    ? _productCard(pageItems[i + 1])
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(children: rows);
+  }
+
+  Widget _productCard(AdminReferenceProduct item) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AdminTokens.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AdminTokens.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _productIdentity(item),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 16,
+            runSpacing: 8,
+            children: [
+              _kv('Kategori', item.category),
+              _kv('Harga', item.price == null ? '—' : 'Rp ${item.price}'),
+              _kv(
+                'Berat',
+                item.weightGrams == null ? '—' : '${item.weightGrams} g',
+              ),
+              _kv('Stok / Reservasi / Tersedia', _stockTriple(item)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Status',
+                style: TextStyle(
+                  color: AdminTokens.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              _statusPill(item.isActive),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _rowActions(item, compact: false),
+        ],
+      ),
+    );
+  }
+
+  Widget _productIdentity(AdminReferenceProduct item) {
+    return Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AdminTokens.mintSoft,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AdminTokens.border),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.image_outlined,
+            size: 18,
+            color: AdminTokens.subtle,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.name,
+                style: const TextStyle(
+                  color: AdminTokens.ink,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '${item.sku} · ${item.unit}',
+                style: const TextStyle(color: AdminTokens.muted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _kv(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: AdminTokens.muted,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(color: AdminTokens.ink, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  Widget _statusPill(bool? isActive) {
+    if (isActive == true) {
+      return const AdminStatusPill(
+        label: 'Aktif',
+        tone: AdminPillTone.success,
+        compact: true,
+      );
+    }
+    if (isActive == false) {
+      return const AdminStatusPill(
+        label: 'Arsip',
+        tone: AdminPillTone.neutral,
+        compact: true,
+      );
+    }
+    return const AdminStatusPill(
+      label: 'Belum diketahui',
+      tone: AdminPillTone.neutral,
+      compact: true,
+    );
+  }
+
+  Widget _rowActions(AdminReferenceProduct item, {required bool compact}) {
+    final previewBtn = OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 38),
+        foregroundColor: AdminTokens.ink,
+        side: const BorderSide(color: AdminTokens.borderStrong),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+      onPressed: () =>
+          showAdminProductEditorDrawer(context: context, existingProduct: item),
+      child: const Text(
+        'Preview',
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+      ),
+    );
+    final moreBtn = PopupMenuButton<String>(
+      tooltip: 'Aksi preview ${item.sku}',
+      icon: const Icon(Icons.more_horiz_rounded, size: 18),
+      onSelected: (value) {
+        if (value == 'stock') {
+          showAdminStockAdjustmentDrawer(context: context, product: item);
+        } else if (value == 'archive') {
+          showAdminVisibilityConfirmDialog(context: context, product: item);
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: 'stock',
+          child: Row(
+            children: [
+              Icon(Icons.tune_rounded, size: 18),
+              SizedBox(width: 8),
+              Text('Sesuaikan stok (preview)'),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'archive',
+          child: Row(
+            children: [
+              Icon(Icons.archive_outlined, size: 18),
+              SizedBox(width: 8),
+              Text('Arsip / aktifkan (preview)'),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (compact) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: previewBtn),
+          moreBtn,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: previewBtn),
+        const SizedBox(width: 6),
+        moreBtn,
+      ],
+    );
+  }
+
+  String _stockTriple(AdminReferenceProduct item) {
+    final s = item.stock?.toString() ?? '—';
+    final r = item.reservedStock?.toString() ?? '—';
+    final a = item.availableQuantity?.toString() ?? '—';
+    return '$s / $r / $a';
+  }
+}

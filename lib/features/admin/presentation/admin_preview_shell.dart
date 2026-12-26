@@ -1,0 +1,726 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/widgets/brand_logo.dart';
+import 'admin_preview_state.dart';
+import 'admin_preview_widgets.dart';
+import 'admin_tokens.dart';
+
+enum AdminPreviewPage { dashboard, products, orders, stores, profile, about }
+
+extension AdminPreviewPageLabel on AdminPreviewPage {
+  String get label => switch (this) {
+    AdminPreviewPage.dashboard => 'Ringkasan',
+    AdminPreviewPage.products => 'Produk',
+    AdminPreviewPage.orders => 'Pesanan',
+    AdminPreviewPage.stores => 'Toko pengiriman',
+    AdminPreviewPage.profile => 'Profil',
+    AdminPreviewPage.about => 'Tentang',
+  };
+
+  String get shortLabel => switch (this) {
+    AdminPreviewPage.dashboard => 'Beranda',
+    AdminPreviewPage.products => 'Produk',
+    AdminPreviewPage.orders => 'Pesanan',
+    AdminPreviewPage.stores => 'Toko',
+    AdminPreviewPage.profile => 'Profil',
+    AdminPreviewPage.about => 'Tentang',
+  };
+
+  IconData get icon => switch (this) {
+    AdminPreviewPage.dashboard => Icons.dashboard_outlined,
+    AdminPreviewPage.products => Icons.inventory_2_outlined,
+    AdminPreviewPage.orders => Icons.receipt_long_outlined,
+    AdminPreviewPage.stores => Icons.storefront_outlined,
+    AdminPreviewPage.profile => Icons.person_outline_rounded,
+    AdminPreviewPage.about => Icons.info_outline_rounded,
+  };
+
+  IconData get selectedIcon => switch (this) {
+    AdminPreviewPage.dashboard => Icons.dashboard_rounded,
+    AdminPreviewPage.products => Icons.inventory_2_rounded,
+    AdminPreviewPage.orders => Icons.receipt_long_rounded,
+    AdminPreviewPage.stores => Icons.storefront_rounded,
+    AdminPreviewPage.profile => Icons.person_rounded,
+    AdminPreviewPage.about => Icons.info_rounded,
+  };
+}
+
+const List<AdminPreviewPage> _primaryNavPages = [
+  AdminPreviewPage.dashboard,
+  AdminPreviewPage.products,
+  AdminPreviewPage.orders,
+  AdminPreviewPage.stores,
+  AdminPreviewPage.about,
+];
+
+/// Mobile-first Modern Operational Workspace shell for AD-05 / A0.
+///
+/// - Desktop (`>= 1024dp`): expanded `220dp` left sidebar + `Tentang` footer.
+/// - Tablet (`640–1023dp`): compact `76dp` icon rail + `Tentang` icon footer.
+/// - Mobile (`< 640dp`): full-width content + top app bar + bottom nav bar.
+///
+/// Preview toolbar is intentionally omitted from the production-style layout;
+/// tests and QA can still inject [mode] directly or pass `?state=...`.
+class AdminPreviewShell extends StatelessWidget {
+  const AdminPreviewShell({
+    super.key,
+    required this.page,
+    required this.onPageChanged,
+    required this.body,
+    this.mode = AdminPreviewMode.reference,
+  });
+
+  final AdminPreviewPage page;
+  final ValueChanged<AdminPreviewPage> onPageChanged;
+  final Widget body;
+  final AdminPreviewMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final isMobile = bounds.maxWidth < 640;
+        final expanded = bounds.maxWidth >= 1024 && scale < 1.7;
+        final railWidth = expanded
+            ? AdminTokens.expandedRailWidth
+            : AdminTokens.compactRailWidth;
+        final horizontalPadding = bounds.maxWidth >= 900
+            ? 28.0
+            : bounds.maxWidth >= 640
+            ? 20.0
+            : 14.0;
+
+        final animatedBody = AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.02),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey('admin-page-${page.name}-${mode.name}'),
+            child: body,
+          ),
+        );
+
+        if (isMobile) {
+          return Scaffold(
+            backgroundColor: AdminTokens.canvas,
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildMobileHeader(horizontalPadding: horizontalPadding),
+                  const Divider(height: 1, color: AdminTokens.border),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: 14,
+                      ),
+                      child: animatedBody,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            bottomNavigationBar: _buildMobileBottomNav(scale: scale),
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: AdminTokens.canvas,
+          body: SafeArea(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSidebar(
+                  context: context,
+                  railWidth: railWidth,
+                  expanded: expanded,
+                ),
+                const VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: AdminTokens.border,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildDesktopHeader(horizontalPadding: horizontalPadding),
+                      const Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AdminTokens.border,
+                      ),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AdminTokens.contentMaxWidth,
+                            ),
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: horizontalPadding,
+                                vertical: 22,
+                              ),
+                              child: animatedBody,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSidebar({
+    required BuildContext context,
+    required double railWidth,
+    required bool expanded,
+  }) {
+    return SizedBox(
+      width: railWidth,
+      child: ColoredBox(
+        color: AdminTokens.surface,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.symmetric(
+                  vertical: 16,
+                  horizontal: expanded ? 14 : 8,
+                ),
+                children: [
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: expanded ? 6 : 0,
+                      vertical: 4,
+                    ),
+                    child: Align(
+                      alignment: expanded
+                          ? Alignment.centerLeft
+                          : Alignment.center,
+                      child: BrandLogo(
+                        variant: expanded
+                            ? BrandLogoVariant.horizontal
+                            : BrandLogoVariant.mark,
+                        width: expanded ? 160 : 38,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  if (expanded)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
+                      child: Text(
+                        'WORKSPACE ADMIN',
+                        style: TextStyle(
+                          color: AdminTokens.subtle,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                  for (final item in _primaryNavPages)
+                    _buildNavItem(item: item, expanded: expanded),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: AdminTokens.border),
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: expanded ? 14 : 8,
+                vertical: 12,
+              ),
+              child: _buildProfileFooterMenu(
+                context: context,
+                expanded: expanded,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem({
+    required AdminPreviewPage item,
+    required bool expanded,
+  }) {
+    final selected = page == item;
+    final fg = selected ? AdminTokens.tealDark : AdminTokens.muted;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: item.label,
+        onTap: () => onPageChanged(item),
+        excludeSemantics: true,
+        child: Tooltip(
+          message: item.label,
+          child: Material(
+            color: selected ? AdminTokens.mint : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => onPageChanged(item),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: AdminTokens.minTouch,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: expanded ? 12 : 0,
+                    vertical: 10,
+                  ),
+                  child: expanded
+                      ? Row(
+                          children: [
+                            Icon(
+                              selected ? item.selectedIcon : item.icon,
+                              size: 20,
+                              color: fg,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                item.label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontSize: 13.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Center(
+                          child: Icon(
+                            selected ? item.selectedIcon : item.icon,
+                            size: 22,
+                            color: fg,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopHeader({required double horizontalPadding}) {
+    return Container(
+      width: double.infinity,
+      color: AdminTokens.surface,
+      constraints: const BoxConstraints(minHeight: AdminTokens.headerMinHeight),
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 12,
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          RichText(
+            text: TextSpan(
+              style: const TextStyle(
+                fontSize: 14,
+                color: AdminTokens.muted,
+                fontWeight: FontWeight.w500,
+              ),
+              children: [
+                const TextSpan(text: 'Ongkirin Admin  /  '),
+                TextSpan(
+                  text: page.label,
+                  style: const TextStyle(
+                    color: AdminTokens.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const AdminStatusPill(
+            label: 'Offline · A0',
+            tone: AdminPillTone.neutral,
+            compact: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileFooterMenu({
+    required BuildContext context,
+    required bool expanded,
+  }) {
+    final selected = page == AdminPreviewPage.profile;
+    return PopupMenuButton<String>(
+      tooltip: 'Menu profil',
+      position: PopupMenuPosition.over,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AdminTokens.border),
+      ),
+      onSelected: (action) {
+        if (action == 'account') {
+          onPageChanged(AdminPreviewPage.profile);
+        } else if (action == 'logout') {
+          _showLogoutPreviewDialog(context);
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem<String>(
+          value: 'account',
+          child: Row(
+            children: [
+              Icon(
+                Icons.person_outline_rounded,
+                size: 19,
+                color: AdminTokens.ink,
+              ),
+              SizedBox(width: 10),
+              Text(
+                'Ke akun',
+                style: TextStyle(
+                  color: AdminTokens.ink,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuDivider(height: 8),
+        PopupMenuItem<String>(
+          value: 'logout',
+          child: Row(
+            children: [
+              Icon(Icons.logout_rounded, size: 19, color: AdminTokens.dangerFg),
+              SizedBox(width: 10),
+              Text(
+                'Keluar',
+                style: TextStyle(
+                  color: AdminTokens.dangerFg,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
+        padding: EdgeInsets.symmetric(
+          horizontal: expanded ? 10 : 0,
+          vertical: 8,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? AdminTokens.mint : AdminTokens.surfaceMuted,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? AdminTokens.mintBorder : AdminTokens.border,
+          ),
+        ),
+        child: expanded
+            ? Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AdminTokens.mintSoft,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.person_outline_rounded,
+                      size: 18,
+                      color: AdminTokens.tealDark,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Profil',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AdminTokens.ink,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.unfold_more_rounded,
+                    size: 18,
+                    color: AdminTokens.muted,
+                  ),
+                ],
+              )
+            : const Center(
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  size: 22,
+                  color: AdminTokens.tealDark,
+                ),
+              ),
+      ),
+    );
+  }
+
+  Future<void> _showLogoutPreviewDialog(BuildContext context) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar dari Ongkirin Admin?'),
+        content: const Text(
+          'Aksi keluar sesi produksi menunggu integrasi autentikasi server (ADM-AUTH / tahap A1).',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AdminTokens.dangerFg,
+            ),
+            onPressed: null,
+            child: const Text('Keluar · menunggu A1'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileHeader({required double horizontalPadding}) {
+    return Builder(
+      builder: (headerContext) {
+        final profileSelected = page == AdminPreviewPage.profile;
+        return Container(
+          color: AdminTokens.surface,
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 8,
+          ),
+          child: Row(
+            children: [
+              const BrandLogo(variant: BrandLogoVariant.mark, width: 32),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  page.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AdminTokens.ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              PopupMenuButton<String>(
+                tooltip: 'Menu profil',
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: AdminTokens.border),
+                ),
+                onSelected: (action) {
+                  if (action == 'account') {
+                    onPageChanged(AdminPreviewPage.profile);
+                  } else if (action == 'logout') {
+                    _showLogoutPreviewDialog(headerContext);
+                  }
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem<String>(
+                    value: 'account',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.person_outline_rounded,
+                          size: 19,
+                          color: AdminTokens.ink,
+                        ),
+                        SizedBox(width: 10),
+                        Text('Ke akun'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuDivider(height: 8),
+                  PopupMenuItem<String>(
+                    value: 'logout',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 19,
+                          color: AdminTokens.dangerFg,
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Keluar',
+                          style: TextStyle(color: AdminTokens.dangerFg),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                child: Container(
+                  width: AdminTokens.minTouch,
+                  height: AdminTokens.minTouch,
+                  decoration: BoxDecoration(
+                    color: profileSelected
+                        ? AdminTokens.mint
+                        : AdminTokens.surfaceMuted,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: profileSelected
+                          ? AdminTokens.mintBorder
+                          : AdminTokens.border,
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    profileSelected
+                        ? AdminPreviewPage.profile.selectedIcon
+                        : AdminPreviewPage.profile.icon,
+                    color: profileSelected
+                        ? AdminTokens.tealDark
+                        : AdminTokens.muted,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildMobileBottomNav({required double scale}) {
+    final showLabels = scale < 1.5;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AdminTokens.surface,
+        border: Border(top: BorderSide(color: AdminTokens.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(
+            children: [
+              for (final item in _primaryNavPages)
+                Expanded(
+                  child: _buildBottomNavItem(item: item, showLabel: showLabels),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNavItem({
+    required AdminPreviewPage item,
+    required bool showLabel,
+  }) {
+    final selected = page == item;
+    final fg = selected ? AdminTokens.tealDark : AdminTokens.muted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      onTap: () => onPageChanged(item),
+      excludeSemantics: true,
+      child: Tooltip(
+        message: item.label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => onPageChanged(item),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? AdminTokens.mint : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(
+                      selected ? item.selectedIcon : item.icon,
+                      size: 20,
+                      color: fg,
+                    ),
+                  ),
+                  if (showLabel) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      item.shortLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 10.5,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
