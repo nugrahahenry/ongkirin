@@ -7,6 +7,7 @@ import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/validation/content_filter.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
@@ -287,40 +288,62 @@ class _AuthScreenState extends State<AuthScreen> {
           onError: _ignoreAuthImageError,
         ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _registerMode ? 'Daftar akun Ongkirin' : 'Masuk ke Ongkirin',
-                  style: const TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.4,
-                    height: 1.15,
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final showArt = scale < 1.6;
+          final artSize = constraints.maxWidth < 330 ? 78.0 : 104.0;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _registerMode
+                          ? 'Daftar akun Ongkirin'
+                          : 'Masuk ke Ongkirin',
+                      style: const TextStyle(
+                        color: AppColors.navy900,
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.4,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    Text(
+                      _registerMode
+                          ? 'Buat akun baru untuk menyimpan keranjang, alamat, dan riwayat pesanan.'
+                          : 'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
+                      style: const TextStyle(
+                        color: AppColors.slate500,
+                        height: 1.38,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.xs + 2),
-                Text(
-                  _registerMode
-                      ? 'Buat akun baru untuk menyimpan keranjang, alamat, dan riwayat pesanan.'
-                      : 'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
-                  style: const TextStyle(
-                    color: AppColors.slate500,
-                    height: 1.38,
-                    fontWeight: FontWeight.w500,
+              ),
+              if (showArt) ...[
+                const SizedBox(width: AppSpacing.sm),
+                SizedBox(
+                  width: artSize,
+                  height: artSize,
+                  child: AssetArtwork(
+                    key: const ValueKey('rin-auth-artwork'),
+                    assetPath: 'assets/hero/rin-auth-branded-512.webp',
+                    semanticLabel: 'Ilustrasi Rin menyambut akun Ongkirin',
+                    fit: BoxFit.contain,
+                    fallbackBuilder: (_) =>
+                        const OngkirinParcelIllustration(compact: true),
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          const OngkirinParcelIllustration(compact: true),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/validation/content_filter.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../addresses/address_screen.dart';
@@ -165,28 +166,54 @@ class _AccountScreenState extends State<AccountScreen> {
           opacity: .24,
         ),
       ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Akun Saya',
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
-            ),
-          ),
-          SizedBox(height: AppSpacing.xs),
-          Text(
-            'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
-            style: TextStyle(
-              color: AppColors.slate500,
-              height: 1.4,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final showArt = constraints.maxWidth >= 290 && scale < 1.5;
+          final artSize = constraints.maxWidth < 360 ? 84.0 : 108.0;
+          const copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Akun Saya',
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.4,
+                ),
+              ),
+              SizedBox(height: AppSpacing.xs),
+              Text(
+                'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
+                style: TextStyle(
+                  color: AppColors.slate500,
+                  height: 1.4,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          );
+          if (!showArt) return copy;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Expanded(child: copy),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox(
+                width: artSize,
+                height: artSize,
+                child: AssetArtwork(
+                  key: const ValueKey('rin-account-artwork'),
+                  assetPath: 'assets/hero/rin-account-branded-512.webp',
+                  semanticLabel: 'Ilustrasi Rin untuk Akun Saya',
+                  fit: BoxFit.contain,
+                  fallbackBuilder: (_) => const SizedBox.shrink(),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
