@@ -1,0 +1,219 @@
+{
+  "fixture_only": true,
+  "a1": [
+    {
+      "schema_version": 1,
+      "operation": "ADM-CAP",
+      "scope_label": "own",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "role": "admin",
+        "capabilities": [
+          "ADM-CAP",
+          "ADM-PROFILE",
+          "ADM-STORES"
+        ]
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-STORES",
+      "scope_label": "demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "items": []
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-PROFILE",
+      "scope_label": "own",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "full_name": "Operator Fixture",
+        "role": "admin"
+      }
+    }
+  ],
+  "store_item_shape_fixture": {
+    "id": "00000000-0000-4000-8000-000000000021",
+    "name": "Toko Fixture",
+    "district": "Kecamatan Fixture",
+    "city": "Kota Fixture",
+    "province": "Provinsi Fixture",
+    "address_line": "Alamat fasilitas fixture",
+    "rajaongkir_location_id": 1,
+    "packing_weight_grams": 10
+  },
+  "future_read_only": [
+    {
+      "schema_version": 1,
+      "operation": "ADM-METRICS-P",
+      "scope_label": "demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "activeProducts": {
+          "value": 0,
+          "status": "ready"
+        },
+        "lowStock": {
+          "value": null,
+          "status": "unavailable"
+        },
+        "lowStockThreshold": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-CATALOG-L",
+      "scope_label": "demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000031",
+            "sku": null,
+            "slug": "contoh-fixture",
+            "name": "Produk Fixture",
+            "description": "",
+            "category_id": null,
+            "price": 4500,
+            "weight_grams": null,
+            "unit_label": "pcs",
+            "image_url": null,
+            "stock": 8,
+            "reserved_stock": 2,
+            "available_quantity": 6,
+            "is_active": false,
+            "is_bundle": false,
+            "is_demo": true,
+            "integrity_flags": [
+              "CATEGORY_MISSING",
+              "SKU_MISSING",
+              "WEIGHT_MISSING"
+            ]
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-CATALOG-D",
+      "scope_label": "demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000031",
+        "sku": null,
+        "slug": "contoh-fixture",
+        "name": "Produk Fixture",
+        "description": "",
+        "category_id": null,
+        "price": 4500,
+        "weight_grams": null,
+        "unit_label": "pcs",
+        "image_url": null,
+        "stock": 8,
+        "reserved_stock": 2,
+        "available_quantity": 6,
+        "is_active": false,
+        "is_bundle": false,
+        "is_demo": true,
+        "integrity_flags": [
+          "CATEGORY_MISSING",
+          "SKU_MISSING",
+          "WEIGHT_MISSING"
+        ]
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-METRICS-O",
+      "scope_label": "isolated_demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "pendingPayment": {
+          "value": null,
+          "status": "unavailable"
+        },
+        "reviewFlag": {
+          "value": 0,
+          "status": "ready"
+        }
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-ORDER-L",
+      "scope_label": "isolated_demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000061",
+            "invoice_number": "FIXTURE-0001",
+            "status": "processing",
+            "payment_status": "paid",
+            "fulfillment_review": false,
+            "total": 9500,
+            "courier_name": "Kurir Fixture",
+            "courier_service": "Layanan Fixture",
+            "checkout_version": 2,
+            "created_at": "2026-01-01T00:00:00Z",
+            "status_kind": "paid",
+            "status_group": "processing"
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    {
+      "schema_version": 1,
+      "operation": "ADM-ORDER-D",
+      "scope_label": "isolated_demo",
+      "as_of": "2026-01-01T00:00:00Z",
+      "data_status": "ready",
+      "data": {
+        "id": "00000000-0000-4000-8000-000000000061",
+        "invoice_number": "FIXTURE-0001",
+        "status": "processing",
+        "payment_status": "paid",
+        "fulfillment_review": false,
+        "total": 9500,
+        "courier_name": "Kurir Fixture",
+        "courier_service": "Layanan Fixture",
+        "checkout_version": 2,
+        "created_at": "2026-01-01T00:00:00Z",
+        "status_kind": "paid",
+        "status_group": "processing",
+        "subtotal": 4500,
+        "shipping_cost": 5000,
+        "courier_etd": null,
+        "payment_expires_at": null
+      }
+    }
+  ],
+  "error_example": {
+    "http_status": 503,
+    "body": {
+      "schema_version": 1,
+      "operation": "ADM-STORES",
+      "scope_label": "demo",
+      "as_of": null,
+      "data_status": "unavailable",
+      "data": null,
+      "code": "DATA_UNAVAILABLE",
+      "message": "Data belum dapat dimuat.",
+      "correlation_id": "00000000-0000-4000-8000-000000000070"
+    }
+  }
+}
