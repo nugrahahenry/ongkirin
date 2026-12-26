@@ -261,8 +261,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 detail.fulfillmentReview
-                    ? 'Pesanan sedang ditinjau. Status pembayaran tetap mengikuti verifikasi backend.'
-                    : 'Status pembayaran dan fulfillment ditampilkan dari snapshot order.',
+                    ? 'Pesanan sedang ditinjau. Status pembayaran akan diperbarui otomatis setelah diverifikasi.'
+                    : 'Status pembayaran dan pengiriman ditampilkan sesuai catatan pesanan terakhir.',
                 style: const TextStyle(color: AppColors.slate500, height: 1.4),
               ),
             ],

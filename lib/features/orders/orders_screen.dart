@@ -141,9 +141,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
           _buildOrdersIntro(),
           const SizedBox(height: AppSpacing.md),
           const FeatureUnavailablePanel(
-            title: 'Riwayat pesanan belum diaktifkan',
+            title: 'Riwayat pesanan segera hadir',
             message:
-                'Fitur ini menunggu verifikasi owner-scoped history dan status pembayaran E7.',
+                'Daftar dan status pesanan akunmu sedang disiapkan sebelum diaktifkan.',
           ),
         ],
       );

@@ -113,7 +113,8 @@ class FavoritesScreen extends StatelessWidget {
   }
 
   Widget _buildEmptyOrGatedCard(BuildContext context) {
-    return Container(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final card = Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -155,7 +156,7 @@ class FavoritesScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xs),
           const Text(
-            'Fitur simpan favorit menunggu verifikasi ownership RLS di backend. Sementara itu, kamu tetap bisa menjelajahi katalog di Ongkirin Supply.',
+            'Fitur simpan favorit sedang disiapkan dan segera hadir. Sementara itu, kamu tetap bisa menjelajahi katalog di Ongkirin Supply.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.slate500, height: 1.45),
           ),
@@ -178,7 +179,7 @@ class FavoritesScreen extends StatelessWidget {
                 SizedBox(width: 5),
                 Flexible(
                   child: Text(
-                    'Menunggu verifikasi RLS',
+                    'Segera hadir',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.slate500,
@@ -201,6 +202,20 @@ class FavoritesScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (reduced) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 12),
+          child: child,
+        ),
+      ),
+      child: card,
     );
   }
 }

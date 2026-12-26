@@ -69,7 +69,7 @@ class _AddressScreenState extends State<AddressScreen> {
           FeatureUnavailablePanel(
             title: 'Alamat belum diaktifkan',
             message:
-                'Address management menunggu verifikasi owner RLS dan default-address concurrency.',
+                'Pengelolaan alamat sedang disiapkan dan akan tersedia setelah layanan akun terhubung.',
           ),
         ],
       );
@@ -394,33 +394,52 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: AppSpacing.sm),
-            _field(_label, 'Label alamat'),
-            _field(_recipient, 'Nama penerima'),
-            _field(_phone, 'Nomor telepon', keyboardType: TextInputType.phone),
+            _field(_label, 'Label alamat', icon: Icons.label_outline_rounded),
+            _field(
+              _recipient,
+              'Nama penerima',
+              icon: Icons.person_outline_rounded,
+            ),
+            _field(
+              _phone,
+              'Nomor telepon',
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+            ),
             const SizedBox(height: AppSpacing.xs),
             const Text(
               'Wilayah dan detail alamat',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: AppSpacing.sm),
-            _field(_address, 'Alamat jalan', maxLines: 3),
+            _field(
+              _address,
+              'Alamat jalan',
+              icon: Icons.home_outlined,
+              maxLines: 3,
+            ),
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton.icon(
               onPressed: _pickRegion,
               icon: const Icon(Icons.map_outlined),
               label: Text(
                 _regionId == null
-                    ? 'Pilih region RajaOngkir'
-                    : 'Region terpilih #$_regionId',
+                    ? 'Pilih kota / kecamatan'
+                    : 'Wilayah terpilih #$_regionId',
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            _field(_district, 'Kecamatan'),
-            _field(_city, 'Kota atau kabupaten'),
-            _field(_province, 'Provinsi'),
+            _field(_district, 'Kecamatan', icon: Icons.location_city_outlined),
+            _field(
+              _city,
+              'Kota atau kabupaten',
+              icon: Icons.apartment_outlined,
+            ),
+            _field(_province, 'Provinsi', icon: Icons.public_outlined),
             _field(
               _postal,
               'Kode pos (opsional)',
+              icon: Icons.markunread_mailbox_outlined,
               keyboardType: TextInputType.number,
             ),
             SwitchListTile.adaptive(
@@ -449,6 +468,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   Widget _field(
     TextEditingController controller,
     String label, {
+    IconData? icon,
     TextInputType? keyboardType,
     int maxLines = 1,
   }) {
@@ -458,7 +478,10 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         controller: controller,
         keyboardType: keyboardType,
         maxLines: maxLines,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: icon == null ? null : Icon(icon, size: 20),
+        ),
       ),
     );
   }
@@ -466,7 +489,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   Future<void> _pickRegion() async {
     final apiKey = widget.calculatorController.apiKey?.trim() ?? '';
     if (apiKey.isEmpty && !widget.calculatorController.hasApiKey) {
-      setState(() => _error = 'Konfigurasi lookup RajaOngkir belum tersedia.');
+      setState(() => _error = 'Pencarian wilayah belum terhubung saat ini.');
       return;
     }
     final result = await showModalBottomSheet<LocationReference>(
@@ -491,7 +514,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   Future<void> _save() async {
     if (widget.initial == null && _regionId == null) {
-      setState(() => _error = 'Pilih region RajaOngkir untuk alamat baru.');
+      setState(() => _error = 'Pilih kota atau kecamatan untuk alamat baru.');
       return;
     }
     final draft = AddressDraft(

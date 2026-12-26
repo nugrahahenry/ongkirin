@@ -285,7 +285,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               const Text(
-                'Midtrans Sandbox akan dibuka hanya setelah backend mengonfirmasi redirect yang aman.',
+                'Halaman pembayaran Midtrans Sandbox hanya dibuka setelah tautan terverifikasi aman.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.slate500, height: 1.4),
               ),
@@ -331,7 +331,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 controller.errorMessage ??
-                    'Status terakhir dipertahankan sampai backend memberi hasil baru.',
+                    'Status terakhir tetap ditampilkan sampai ada pembaruan baru dari server.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.slate500, height: 1.4),
               ),

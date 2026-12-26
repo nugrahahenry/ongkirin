@@ -161,10 +161,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Widget _buildHonestEmptyCard() {
+    final reduced = MediaQuery.disableAnimationsOf(context);
     final subtitle = _tab == 1
         ? 'Tidak ada notifikasi yang belum dibaca saat ini.'
-        : 'Pusat notifikasi menunggu backend owner-bound. Build ini tidak menampilkan pesanan atau promo fiktif.';
-    return Container(
+        : 'Belum ada pembaruan baru untuk akunmu. Informasi pesanan dan aktivitas akun akan muncul di sini saat fitur aktif.';
+    final card = Container(
+      key: ValueKey('notif-empty-$_tab'),
       padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -229,7 +231,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 SizedBox(width: 5),
                 Flexible(
                   child: Text(
-                    'Backend belum aktif',
+                    'Segera hadir',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.slate500,
@@ -243,6 +245,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           ),
         ],
       ),
+    );
+    if (reduced) return card;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      child: card,
     );
   }
 }

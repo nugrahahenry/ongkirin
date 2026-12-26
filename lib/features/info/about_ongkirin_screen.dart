@@ -299,7 +299,7 @@ class AboutOngkirinScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           const Text(
-            'Demo akademik & simulasi commerce terisolasi. Tarif pengiriman bersumber dari API RajaOngkir; pembayaran demo menggunakan Midtrans Sandbox ketika gate diaktifkan.',
+            'Aplikasi pendamping pengiriman dan perlengkapan seller dalam tahap pengembangan. Tarif pengiriman dihitung melalui layanan ongkir, dan simulasi pembayaran menggunakan Midtrans Sandbox.',
             style: TextStyle(color: AppColors.slate500, height: 1.45),
           ),
           const SizedBox(height: AppSpacing.sm + 2),
@@ -307,8 +307,8 @@ class AboutOngkirinScreen extends StatelessWidget {
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.xs,
             children: [
-              _infoPill('Status: Preview Frontend'),
-              _infoPill('Mode: Light Only'),
+              _infoPill('Status: Pratinjau Aplikasi'),
+              _infoPill('Tampilan: Terang'),
             ],
           ),
         ],

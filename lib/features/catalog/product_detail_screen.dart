@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/product.dart';
 import '../../data/services/supabase_rest_service.dart';
@@ -70,7 +71,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Widget _buildBody() {
     if (_controller.isLoading && _controller.product == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const OngkirinOrderDetailSkeleton();
     }
     if (_controller.product == null) {
       return ListView(

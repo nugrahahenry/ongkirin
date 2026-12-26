@@ -180,11 +180,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Notifikasi'), findsAtLeastNWidgets(1));
           await tester.scrollUntilVisible(
-            find.text('Backend belum aktif'),
+            find.text('Segera hadir'),
             250,
             scrollable: find.byType(Scrollable).first,
           );
-          expect(find.text('Backend belum aktif'), findsOneWidget);
+          expect(find.text('Segera hadir'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );
@@ -210,11 +210,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Favorit Saya'), findsAtLeastNWidgets(1));
         await tester.scrollUntilVisible(
-          find.text('Menunggu verifikasi RLS'),
+          find.text('Segera hadir'),
           250,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('Menunggu verifikasi RLS'), findsOneWidget);
+        expect(find.text('Segera hadir'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

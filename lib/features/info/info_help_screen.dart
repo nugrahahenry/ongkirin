@@ -20,7 +20,7 @@ class InfoHelpScreen extends StatelessWidget {
     ),
     (
       q: 'Metode pembayaran apa saja yang tersedia?',
-      a: 'Pada build demo saat ini, pembayaran hanya melalui Midtrans Sandbox ketika gate pembayaran diaktifkan. Metode pembayaran dipilih langsung pada halaman penyedia.',
+      a: 'Saat fitur pembayaran aktif, transaksi menggunakan Midtrans Sandbox (mode simulasi). Metode pembayaran dipilih langsung pada halaman penyedia.',
     ),
     (
       q: 'Bagaimana status pesanan diperbarui?',
@@ -277,9 +277,9 @@ class InfoHelpScreen extends StatelessWidget {
         tint: const Color(0xFFE8F6FC),
         fg: const Color(0xFF0284C7),
         steps: const [
-          'Build demo menggunakan Midtrans Sandbox saat fitur pembayaran diaktifkan.',
+          'Mode simulasi menggunakan Midtrans Sandbox saat fitur pembayaran aktif.',
           'Jangan pernah menganggap halaman redirect sebagai bukti lunas.',
-          'Status terverifikasi hanya berasal dari rekonsiliasi backend di Detail Pesanan.',
+          'Status pembayaran yang valid selalu diperiksa melalui Detail Pesanan.',
         ],
       ),
     ];
@@ -565,7 +565,7 @@ class InfoHelpScreen extends StatelessWidget {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  'Ongkirin berjalan sebagai demo akademik & simulasi toko. Belum ada hotline, SLA, atau pemesanan pengiriman operasional.',
+                  'Ongkirin masih dalam tahap pengembangan dan belum menyediakan hotline, SLA, atau pengiriman operasional.',
                   style: TextStyle(
                     color: AppColors.slate500,
                     fontSize: 12.5,

@@ -237,8 +237,8 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     }
     if (!SupabaseConfig.e3TransactionsEnabled) {
       return _gatedPanel(
-        'Checkout v2 masih dikunci',
-        'Build ini tetap memakai cart yang aman. Aktifkan hanya setelah function, store demo, dan bukti remote terverifikasi.',
+        'Checkout belum aktif',
+        'Keranjangmu tetap tersimpan aman. Fitur checkout sedang disiapkan sebelum dibuka untuk digunakan.',
       );
     }
     if (_loading) return const OngkirinOrderDetailSkeleton();
@@ -263,14 +263,14 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     }
     if (_stores.isEmpty) {
       return _gatedPanel(
-        'Store demo belum aktif',
-        'Owner perlu mengisi satu store demo dengan lokasi RajaOngkir, alamat, koordinat, dan is_active sebelum checkout dapat dipakai.',
+        'Toko pengirim belum siap',
+        'Pengaturan toko pengirim sedang dilengkapi sebelum checkout dapat digunakan.',
       );
     }
     if (_addresses.isEmpty) {
       return _gatedPanel(
         'Alamat pengiriman belum ada',
-        'Tambahkan alamat dengan region RajaOngkir yang terverifikasi dari menu Akun.',
+        'Tambahkan alamat dengan wilayah yang lengkap dari menu Akun.',
         actionLabel: 'Buka Akun dan tambah alamat',
         onAction: widget.onOpenAccount,
       );
@@ -539,7 +539,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       child: DropdownButtonFormField<String>(
         initialValue: _store?.id,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Pilih store demo'),
+        decoration: const InputDecoration(labelText: 'Pilih toko pengirim'),
         items: _stores
             .map(
               (store) => DropdownMenuItem<String>(
@@ -888,8 +888,8 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
   Widget _buildPaymentSection() {
     if (!SupabaseConfig.e7PaymentSandboxEnabled) {
       return _gatedPanel(
-        'Pembayaran Sandbox masih dikunci',
-        'Order sudah dibuat secara server-authoritative. Aktifkan gate Sandbox setelah secret dan function diverifikasi.',
+        'Pembayaran belum aktif',
+        'Pesananmu sudah tercatat dengan aman. Metode pembayaran akan tersedia setelah layanan diaktifkan.',
       );
     }
     final session = payment.session;
@@ -901,7 +901,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         children: [
           Text(
             payment.errorMessage ??
-                'Status pembayaran selalu dibaca dari backend.',
+                'Status pembayaran selalu diperbarui otomatis dari server.',
           ),
           const SizedBox(height: AppSpacing.md),
           if (payment.canLaunch)
