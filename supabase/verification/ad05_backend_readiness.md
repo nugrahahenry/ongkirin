@@ -118,3 +118,24 @@ Hash definisi PostgreSQL 18.4 disposable untuk pembanding. Bila versi server ata
 | public.handle_new_user | 80ad639c77d45fa382b43a231d91feb116119d518af69d1b36cdf7beb9da1f05 |
 | public.commit_checkout_v2 | adff40f81dbc7a3e268b327720ed9505ddf3ac7b754a50e9f1c70b42e19011e1 |
 | public.apply_verified_payment_v2 | 4c14cd05e236a12eb479689dd904dec343c5961e62dfc131cbfbd60f584b3ba2 |
+
+## Implementasi A1 lokal
+
+Migration `20261226070739_ad05_admin_read_v1.sql` menambahkan RPC baca yang
+dibatasi ke `service_role`, helper pada schema privat, dan dua allowlist kosong.
+Transport serta gate ada pada [admin-read-v1](../functions/README.md#admin-read-v1).
+Otorisasi memakai expiry token, user dan session ID yang cocok, `auth.sessions.not_after`,
+konfirmasi email dan ban, serta role dan capability DB terkini. Verifikasi per request
+memakai snapshot database, sehingga revocation berlaku untuk request berikutnya
+yang membaca snapshot setelah revocation commit. Setting Auth timebox dan inactivity
+proyek perlu diverifikasi saat smoke demo karena baris sesi dapat bertahan sampai
+refresh walaupun kebijakan sesi hosted sudah berakhir.
+
+Jalankan `node --test test/*.test.mjs` untuk suite offline. Pada PostgreSQL
+disposable loopback bernama `ongkirin_ad05_disposable`, siapkan stub `auth.uid()`,
+`auth.users` dan `auth.sessions` dengan kolom yang dibaca migration. Terapkan
+migration repo, lalu jalankan `ad05_local_fixture.sql` dan
+[ad05_admin_a1_local.sql](ad05_admin_a1_local.sql) dengan `psql -X -v ON_ERROR_STOP=1 -f`.
+Uji SQL mencakup grants tertutup, role/capability, scope toko, profil sendiri,
+dan sesi dicabut. Stub Auth dan test handler Node dipakai di lokal. Smoke
+Supabase Auth serta Edge gateway yang terpasang masih menjadi gate demo.

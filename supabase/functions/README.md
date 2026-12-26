@@ -1,5 +1,31 @@
 # Supabase Edge Functions
 
+## `admin-read-v1`
+
+AD-05 A1 menerima `POST` dengan bearer sesi pengguna dan body JSON seperti
+`{"operation":"ADM-CAP"}`. Operation lain yang didukung adalah `ADM-STORES`
+dan `ADM-PROFILE`. Gunakan envelope v1 dari
+[fixture kontrak AD-05](../verification/ad05_read_contract_v1.json).
+
+Secara default endpoint terkunci. `ONGKIRIN_ADMIN_A1_ENABLED` harus bernilai
+`true` agar handler melakukan request Auth dan RPC. Jalur ini memakai konfigurasi
+Supabase server yang sudah ada. `ONGKIRIN_APP_ORIGIN` membatasi CORS. Issuer JWT
+default adalah `SUPABASE_URL` ditambah `/auth/v1`. Override server
+`ONGKIRIN_ADMIN_A1_JWT_ISSUER` tersedia bila URL Auth publik berbeda dari URL API
+internal, misalnya pada stack lokal.
+
+Setiap request memeriksa token melalui Supabase Auth. RPC service-only memeriksa
+baris sesi, expiry, status akun, role admin, dan capability operasi pada snapshot
+yang sama dengan pembacaan. Kedua allowlist migration mulai kosong. Owner hanya
+memberikan capability pada operator demo yang disetujui dan menyetujui alamat
+fasilitas toko yang dapat tampil. Perubahan alamat mengeluarkan toko dari hasil
+sampai disetujui ulang. Profil hanya memuat ID, nama, dan role milik caller.
+
+Sebelum binding live, verifikasi JWT dan konfigurasi masa berlaku sesi di
+environment demo. Jalankan smoke operator, user biasa, dan sesi yang sudah
+dicabut melalui Edge gateway. Status rollout dan uji lokal ada di
+[catatan AD-05](../verification/ad05_backend_readiness.md).
+
 ## `create-checkout`
 
 `create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.
