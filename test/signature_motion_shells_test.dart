@@ -134,6 +134,10 @@ void main() {
                   courierName: 'JNE',
                   courierCode: 'jne',
                 ),
+                const NeutralCourierBadge(
+                  courierName: 'SiCepat',
+                  courierCode: 'sicepat',
+                ),
               ],
             ),
           ),
@@ -144,6 +148,9 @@ void main() {
       expect(find.text('Belum aktif'), findsNWidgets(4));
       expect(find.textContaining('terpisah dari ETA'), findsOneWidget);
       expect(find.textContaining('berdasarkan ukuran'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -300));
+      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.local_shipping_outlined), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

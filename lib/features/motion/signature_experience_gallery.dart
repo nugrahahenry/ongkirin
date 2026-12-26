@@ -260,7 +260,7 @@ class _SignatureExperienceGalleryState
                   ),
                   SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Menunggu file logo resmi kurir terverifikasi sebelum menggantikan badge netral ini.',
+                    'Logo lokal aktif untuk JNE, J&T, Lion Parcel, POS, dan SAPX; kurir lain tetap memakai badge netral.',
                     style: TextStyle(color: AppColors.slate500, fontSize: 12),
                   ),
                 ],
