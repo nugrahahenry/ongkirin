@@ -4,6 +4,7 @@ import '../../core/config/supabase_config.dart';
 import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/order_detail.dart';
@@ -176,6 +177,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final color = kind == OrderStatusKind.review
         ? AppColors.warning
         : AppColors.teal700;
+    final stateAsset = detail.fulfillmentReview
+        ? null
+        : switch (kind) {
+            OrderStatusKind.pending =>
+              'assets/states/state-payment-pending-512.webp',
+            OrderStatusKind.paid =>
+              'assets/states/state-payment-success-512.webp',
+            _ => null,
+          };
+    final stateSemantic = kind == OrderStatusKind.pending
+        ? 'Ilustrasi menunggu pembayaran'
+        : 'Ilustrasi pembayaran berhasil terverifikasi';
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -194,60 +207,86 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final showArt =
+              stateAsset != null && constraints.maxWidth >= 300 && scale < 1.5;
+          final info = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                detail.invoiceNumber,
-                style: const TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.2,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: color.withAlpha(22),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: color.withAlpha(60)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.circle, size: 7, color: color),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  Text(
+                    detail.invoiceNumber,
+                    style: const TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.2,
                     ),
-                  ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withAlpha(22),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: color.withAlpha(60)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.circle, size: 7, color: color),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                detail.fulfillmentReview
+                    ? 'Pesanan sedang ditinjau. Status pembayaran tetap mengikuti verifikasi backend.'
+                    : 'Status pembayaran dan fulfillment ditampilkan dari snapshot order.',
+                style: const TextStyle(color: AppColors.slate500, height: 1.4),
+              ),
+            ],
+          );
+          if (!showArt) return info;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: info),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox(
+                width: 88,
+                height: 88,
+                child: AssetArtwork(
+                  key: ValueKey('order-status-artwork-${kind.name}'),
+                  assetPath: stateAsset,
+                  semanticLabel: stateSemantic,
+                  fit: BoxFit.contain,
+                  fallbackBuilder: (_) => const SizedBox.shrink(),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            detail.fulfillmentReview
-                ? 'Pesanan sedang ditinjau. Status pembayaran tetap mengikuti verifikasi backend.'
-                : 'Status pembayaran dan fulfillment ditampilkan dari snapshot order.',
-            style: const TextStyle(color: AppColors.slate500, height: 1.4),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

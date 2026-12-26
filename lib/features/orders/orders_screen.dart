@@ -160,6 +160,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
             title: 'Pesanan belum dapat dimuat',
             message: widget.controller.errorMessage!,
             icon: Icons.error_outline_rounded,
+            artworkAsset: 'assets/states/state-general-error-512.webp',
+            artworkLabel: 'Ilustrasi kendala saat memuat pesanan',
             onAction: () => widget.controller.load(refresh: true),
             actionLabel: 'Coba lagi',
           ),

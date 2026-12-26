@@ -1137,12 +1137,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
       title: 'Katalog belum dapat dimuat',
       message: catalog.errorMessage!,
       icon: Icons.error_outline_rounded,
+      artworkAsset: 'assets/states/state-general-error-512.webp',
+      artworkLabel: 'Ilustrasi kendala saat memuat katalog',
       onAction: () => catalog.load(refresh: true),
       actionLabel: 'Coba lagi',
     );
   }
 
   Widget _buildEmptyState() {
+    final isFiltered =
+        catalog.query.query.trim().isNotEmpty || catalog.query.hasActiveFilters;
     final message = catalog.query.query.trim().isEmpty
         ? 'Belum ada produk aktif yang tersedia.'
         : 'Tidak ada produk yang cocok dengan pencarian dan filter ini.';
@@ -1150,7 +1154,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
       title: 'Produk tidak ditemukan',
       message: message,
       icon: Icons.inventory_2_outlined,
-      onAction: catalog.query.hasActiveFilters || catalog.query.query.isNotEmpty
+      artworkAsset: isFiltered
+          ? 'assets/states/state-product-search-empty-512.webp'
+          : null,
+      artworkLabel: isFiltered ? 'Ilustrasi pencarian produk kosong' : null,
+      onAction: isFiltered
           ? () => catalog.load(nextQuery: const CatalogQuery())
           : null,
       actionLabel: 'Bersihkan pencarian',

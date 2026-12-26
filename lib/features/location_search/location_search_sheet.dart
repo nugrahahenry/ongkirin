@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/location_reference.dart';
 import '../../data/services/rajaongkir_service.dart';
@@ -302,22 +303,50 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                width: 54,
-                                height: 54,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.mint,
-                                  shape: BoxShape.circle,
+                              if (_hasSearched)
+                                SizedBox(
+                                  width: 112,
+                                  height: 112,
+                                  child: AssetArtwork(
+                                    key: const ValueKey(
+                                      'location-search-empty-artwork',
+                                    ),
+                                    assetPath:
+                                        'assets/states/state-location-search-empty-512.webp',
+                                    semanticLabel:
+                                        'Ilustrasi lokasi tidak ditemukan',
+                                    fit: BoxFit.contain,
+                                    fallbackBuilder: (_) => Container(
+                                      width: 54,
+                                      height: 54,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.mint,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.location_off_outlined,
+                                        color: AppColors.teal700,
+                                        size: 26,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.mint,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.search_rounded,
+                                    color: AppColors.teal700,
+                                    size: 26,
+                                  ),
                                 ),
-                                alignment: Alignment.center,
-                                child: Icon(
-                                  _hasSearched
-                                      ? Icons.location_off_outlined
-                                      : Icons.search_rounded,
-                                  color: AppColors.teal700,
-                                  size: 26,
-                                ),
-                              ),
                               const SizedBox(height: AppSpacing.md),
                               Text(
                                 _hasSearched

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'asset_artwork.dart';
 import 'brand_logo.dart';
 
 class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
@@ -522,6 +523,8 @@ class EmptyState extends StatelessWidget {
   final String title;
   final String message;
   final IconData icon;
+  final String? artworkAsset;
+  final String? artworkLabel;
   final VoidCallback? onAction;
   final String actionLabel;
 
@@ -530,18 +533,35 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     this.icon = Icons.inbox_outlined,
+    this.artworkAsset,
+    this.artworkLabel,
     this.onAction,
     this.actionLabel = 'Coba lagi',
   });
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final showArt = artworkAsset != null && scale < 1.8;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           children: [
-            Icon(icon, size: 42, color: AppColors.slate500),
+            if (showArt)
+              SizedBox(
+                width: 128,
+                height: 128,
+                child: AssetArtwork(
+                  assetPath: artworkAsset,
+                  semanticLabel: artworkLabel ?? title,
+                  fit: BoxFit.contain,
+                  fallbackBuilder: (_) =>
+                      Icon(icon, size: 42, color: AppColors.slate500),
+                ),
+              )
+            else
+              Icon(icon, size: 42, color: AppColors.slate500),
             const SizedBox(height: AppSpacing.md),
             Text(
               title,

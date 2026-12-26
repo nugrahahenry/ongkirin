@@ -7,6 +7,7 @@ import '../../core/navigation/route_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
@@ -997,6 +998,7 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildEmpty(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -1004,16 +1006,37 @@ class _ResultScreenState extends State<ResultScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.inventory_2_outlined, color: Color(0xFF64748B), size: 42),
-          SizedBox(height: 12),
-          Text(
+          if (scale < 1.8)
+            SizedBox(
+              width: 120,
+              height: 120,
+              child: AssetArtwork(
+                key: const ValueKey('no-courier-artwork'),
+                assetPath: 'assets/states/state-no-courier-512.webp',
+                semanticLabel: 'Ilustrasi belum ada layanan kurir tersedia',
+                fit: BoxFit.contain,
+                fallbackBuilder: (_) => const Icon(
+                  Icons.inventory_2_outlined,
+                  color: Color(0xFF64748B),
+                  size: 42,
+                ),
+              ),
+            )
+          else
+            const Icon(
+              Icons.inventory_2_outlined,
+              color: Color(0xFF64748B),
+              size: 42,
+            ),
+          const SizedBox(height: 12),
+          const Text(
             'Belum ada layanan tersedia',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
           ),
-          SizedBox(height: 6),
-          Text(
+          const SizedBox(height: 6),
+          const Text(
             'Coba ubah rute, berat, atau pilihan kurir.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF64748B)),

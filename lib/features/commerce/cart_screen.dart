@@ -103,6 +103,8 @@ class _CartScreenState extends State<CartScreen> {
             title: 'Keranjang belum dapat dimuat',
             message: controller.errorMessage!,
             icon: Icons.error_outline_rounded,
+            artworkAsset: 'assets/states/state-general-error-512.webp',
+            artworkLabel: 'Ilustrasi kendala saat memuat keranjang',
             onAction: controller.refreshCart,
             actionLabel: 'Coba lagi',
           ),
@@ -117,6 +119,8 @@ class _CartScreenState extends State<CartScreen> {
             title: 'Keranjang masih kosong',
             message: 'Produk yang kamu tambahkan akan tampil di sini.',
             icon: Icons.shopping_bag_outlined,
+            artworkAsset: 'assets/states/state-empty-cart-512.webp',
+            artworkLabel: 'Ilustrasi keranjang masih kosong',
           ),
         ],
       );
