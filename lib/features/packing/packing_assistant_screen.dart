@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import 'packing_rule_engine.dart';
@@ -110,6 +111,8 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
                 _buildProtectionSelector(),
                 const SizedBox(height: AppSpacing.md),
                 _buildRecommendationCard(),
+                const SizedBox(height: AppSpacing.md),
+                _buildExplodedLayerGuide(),
                 const SizedBox(height: AppSpacing.lg),
                 _buildFragileGuide(),
               ],
@@ -307,8 +310,9 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
                 _protectionCard(
                   choice: _ProtectionChoice.standard,
                   title: 'Standar',
-                  subtitle: 'Buffer dasar · gambar menunggu revisi',
-                  assetPath: null,
+                  subtitle: 'Buffer dasar · kardus standar',
+                  assetPath:
+                      'assets/packing/edu-packing-protection-standard-cr01-rc1-256w.webp',
                   fallbackIcon: Icons.inventory_2_outlined,
                 ),
                 _protectionCard(
@@ -365,73 +369,85 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
     required IconData fallbackIcon,
   }) {
     final selected = _protection == choice;
-    return Material(
-      color: selected ? const Color(0xFFEAF7F2) : const Color(0xFFF8FAFC),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        key: ValueKey('protection-${choice.name}'),
+    final subtitleColor = selected
+        ? UiPalette.textSecondary
+        : UiPalette.textMuted;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$title. $subtitle',
+      excludeSemantics: true,
+      onTap: () => _applyAndRecompute(() => _protection = choice),
+      child: Material(
+        color: selected ? const Color(0xFFEAF7F2) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(14),
-        onTap: () => _applyAndRecompute(() => _protection = choice),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? AppColors.teal700 : const Color(0xFFDCE6E2),
-              width: selected ? 1.6 : 1,
+        child: InkWell(
+          key: ValueKey('protection-${choice.name}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _applyAndRecompute(() => _protection = choice),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? AppColors.teal700 : const Color(0xFFDCE6E2),
+                width: selected ? 1.6 : 1,
+              ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 84,
-                height: 84,
-                child: assetPath == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFDCE6E2)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: assetPath == null
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFDCE6E2)),
+                          ),
+                          child: Icon(
+                            fallbackIcon,
+                            size: 34,
+                            color: UiPalette.textSecondary,
+                          ),
+                        )
+                      : AssetArtwork(
+                          assetPath: assetPath,
+                          semanticLabel: '',
+                          fit: BoxFit.contain,
+                          fallbackBuilder: (_) => Center(
+                            child: Icon(
+                              fallbackIcon,
+                              size: 34,
+                              color: UiPalette.textSecondary,
+                            ),
+                          ),
                         ),
-                        child: Icon(
-                          fallbackIcon,
-                          size: 34,
-                          color: AppColors.slate500,
-                        ),
-                      )
-                    : AssetArtwork(
-                        assetPath: assetPath,
-                        semanticLabel: 'Ilustrasi proteksi $title',
-                        fit: BoxFit.contain,
-                        fallbackBuilder: (_) => Icon(
-                          fallbackIcon,
-                          size: 34,
-                          color: AppColors.slate500,
-                        ),
-                      ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
                 ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.slate500,
-                  fontSize: 12,
-                  height: 1.35,
+                const SizedBox(height: 10),
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: subtitleColor,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -492,6 +508,132 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
     );
   }
 
+  Widget _buildExplodedLayerGuide() {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final showArt = scale < 1.6;
+    const layers = <String>[
+      '1. Barang rapuh di tengah (ilustrasi)',
+      '2. Lapisan bubble wrap',
+      '3. Kertas kraft / pengisi rongga',
+      '4. Kardus luar pelindung',
+    ];
+    final labels = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Ilustrasi susunan lapisan untuk membantu pemahaman posisi pelindung (tanpa klaim ukuran atau jaminan kekuatan):',
+          style: TextStyle(
+            color: UiPalette.textSecondary,
+            fontSize: 12.5,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (final layer in layers)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.layers_outlined,
+                  size: 16,
+                  color: AppColors.teal700,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    layer,
+                    style: const TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Susunan lapisan ilustratif',
+            style: TextStyle(
+              color: AppColors.navy900,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final art = showArt
+                  ? Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: 240,
+                          maxHeight: 300,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FBFA),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFDCE6E2)),
+                          ),
+                          child: ExcludeSemantics(
+                            child: AssetArtwork(
+                              assetPath:
+                                  'assets/packing/edu-packing-fragile-exploded-cr02-rc1-512w.webp',
+                              semanticLabel: '',
+                              fit: BoxFit.contain,
+                              fallbackBuilder: (_) => const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Icon(
+                                    Icons.layers_outlined,
+                                    size: 36,
+                                    color: UiPalette.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink();
+              if (!showArt) return labels;
+              if (constraints.maxWidth >= 560) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    art,
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(child: labels),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  art,
+                  const SizedBox(height: AppSpacing.md),
+                  labels,
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFragileGuide() {
     const steps = <_GuideStepData>[
       _GuideStepData(
@@ -500,8 +642,8 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
         body:
             'Lapisi barang dengan pelindung sesuai bentuk sebelum masuk kardus.',
         icon: Icons.layers_outlined,
-        assetPath: null,
-        holdNote: 'Ilustrasi menunggu koreksi logo topi.',
+        assetPath: 'assets/packing/edu-packing-fragile-wrap-cr03-rc1-512w.webp',
+        holdNote: null,
       ),
       _GuideStepData(
         step: 2,
@@ -517,8 +659,8 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
         body:
             'Tambahkan pengisi rongga agar barang tidak bergeser saat pengiriman.',
         icon: Icons.grid_view_rounded,
-        assetPath: null,
-        holdNote: 'Ilustrasi menunggu perbaikan kontinuitas objek.',
+        assetPath: 'assets/packing/edu-packing-fragile-fill-cr04-rc2-512w.webp',
+        holdNote: null,
       ),
       _GuideStepData(
         step: 4,
@@ -554,7 +696,7 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Langkah 1–3 memakai fallback teks sementara menunggu perbaikan aset HOLD; langkah 4–5 memakai kandidat visual REVIEW.',
+            'Langkah 2 memakai fallback teks menunggu persetujuan reuse icon; langkah 1, 3, 4, dan 5 memakai ilustrasi panduan.',
             style: TextStyle(color: AppColors.slate500, fontSize: 12.5),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -620,14 +762,20 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
                   height: sideBySide ? 92 : 120,
                   color: const Color(0xFFEAF7F2),
                   alignment: Alignment.bottomCenter,
-                  child: AssetArtwork(
-                    assetPath: data.assetPath,
-                    semanticLabel:
-                        'Ilustrasi langkah ${data.step}: ${data.title}',
-                    fit: BoxFit.contain,
-                    alignment: Alignment.bottomCenter,
-                    fallbackBuilder: (_) =>
-                        Icon(data.icon, size: 32, color: AppColors.teal700),
+                  child: ExcludeSemantics(
+                    child: AssetArtwork(
+                      assetPath: data.assetPath,
+                      semanticLabel: '',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomCenter,
+                      fallbackBuilder: (_) => Center(
+                        child: Icon(
+                          data.icon,
+                          size: 32,
+                          color: AppColors.teal700,
+                        ),
+                      ),
+                    ),
                   ),
                 );
                 if (!sideBySide) {

@@ -25,13 +25,13 @@ class PackingC7CorrectivePreview extends StatefulWidget {
   final bool simulateMissingAssets;
 
   static const String cr01Standard256 =
-      'assets/packing_c7_preview/edu-packing-protection-standard-cr01-rc1-256w.webp';
+      'assets/packing/edu-packing-protection-standard-cr01-rc1-256w.webp';
   static const String cr02Exploded512 =
-      'assets/packing_c7_preview/edu-packing-fragile-exploded-cr02-rc1-512w.webp';
+      'assets/packing/edu-packing-fragile-exploded-cr02-rc1-512w.webp';
   static const String cr03Wrap512 =
-      'assets/packing_c7_preview/edu-packing-fragile-wrap-cr03-rc1-512w.webp';
+      'assets/packing/edu-packing-fragile-wrap-cr03-rc1-512w.webp';
   static const String cr04FillRc2512 =
-      'assets/packing_c7_preview/edu-packing-fragile-fill-cr04-rc2-512w.webp';
+      'assets/packing/edu-packing-fragile-fill-cr04-rc2-512w.webp';
   static const String existingExtra512 =
       'assets/packing/edu-packing-protection-extra-512w.webp';
   static const String existingMaximum512 =
@@ -66,7 +66,7 @@ class _PackingC7CorrectivePreviewState
   );
 
   String _maybeMissing(String path) =>
-      _hideAssets ? 'assets/packing_c7_preview/__missing_probe__.webp' : path;
+      _hideAssets ? 'assets/packing/__missing_probe__.webp' : path;
 
   @override
   Widget build(BuildContext context) {

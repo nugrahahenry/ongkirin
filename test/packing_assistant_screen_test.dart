@@ -7,17 +7,24 @@ import 'package:ongkirin/features/packing/packing_assistant_screen.dart';
 import 'package:ongkirin/features/packing/packing_rule_engine.dart';
 
 void main() {
-  test('4 approved-review Packing 3.7.6 WebP files are staged locally', () {
-    const files = [
-      'assets/packing/edu-packing-protection-extra-512w.webp',
-      'assets/packing/edu-packing-protection-maximum-512w.webp',
-      'assets/packing/edu-packing-fragile-seal-512w.webp',
-      'assets/packing/edu-packing-fragile-label-512w.webp',
-    ];
-    for (final path in files) {
-      expect(File(path).existsSync(), isTrue, reason: 'Missing $path');
-    }
-  });
+  test(
+    '8 Packing WebP assets (3.7.6 + C.7) are staged under assets/packing',
+    () {
+      const files = [
+        'assets/packing/edu-packing-protection-standard-cr01-rc1-256w.webp',
+        'assets/packing/edu-packing-protection-extra-512w.webp',
+        'assets/packing/edu-packing-protection-maximum-512w.webp',
+        'assets/packing/edu-packing-fragile-exploded-cr02-rc1-512w.webp',
+        'assets/packing/edu-packing-fragile-wrap-cr03-rc1-512w.webp',
+        'assets/packing/edu-packing-fragile-fill-cr04-rc2-512w.webp',
+        'assets/packing/edu-packing-fragile-seal-512w.webp',
+        'assets/packing/edu-packing-fragile-label-512w.webp',
+      ];
+      for (final path in files) {
+        expect(File(path).existsSync(), isTrue, reason: 'Missing $path');
+      }
+    },
+  );
 
   testWidgets(
     'PackingAssistantScreen computes real recommendation and renders cleanly across viewports',
