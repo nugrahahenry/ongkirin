@@ -26,6 +26,17 @@ environment demo. Jalankan smoke operator, user biasa, dan sesi yang sudah
 dicabut melalui Edge gateway. Status rollout dan uji lokal ada di
 [catatan AD-05](../verification/ad05_backend_readiness.md).
 
+Jalankan `node supabase/verification/admin_a1_smoke.mjs` setelah Auth fixture,
+RPC dan function tersedia di demo. Atur `ONGKIRIN_A1_SMOKE_URL`,
+`ONGKIRIN_A1_SMOKE_DEMO_REF` untuk hosted, dan `ONGKIRIN_A1_SMOKE_PUBLISHABLE_KEY`
+untuk target tersebut. Masukkan `ONGKIRIN_A1_SMOKE_ADMIN_EMAIL`,
+`ONGKIRIN_A1_SMOKE_ADMIN_PASSWORD`, `ONGKIRIN_A1_SMOKE_USER_EMAIL`, dan
+`ONGKIRIN_A1_SMOKE_USER_PASSWORD` melalui environment proses sementara.
+Isi `ONGKIRIN_A1_SMOKE_STORE_IDS` dengan daftar ID fixture toko yang disetujui,
+dipisahkan koma. Runner menolak target production dan mencetak nama operasi,
+peran fixture, dan status HTTP. Logout menggunakan scope `local` pada sesi
+yang dibuat runner.
+
 ## `create-checkout`
 
 `create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.
