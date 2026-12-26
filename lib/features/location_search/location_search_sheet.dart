@@ -79,11 +79,19 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
       }
     } on ApiException catch (error) {
       if (mounted && requestEpoch == _searchEpoch) {
-        setState(() => _error = error.message);
+        setState(() {
+          _results = const [];
+          _hasSearched = false;
+          _error = error.message;
+        });
       }
     } on Exception {
       if (mounted && requestEpoch == _searchEpoch) {
-        setState(() => _error = 'Pencarian gagal. Coba lagi.');
+        setState(() {
+          _results = const [];
+          _hasSearched = false;
+          _error = 'Pencarian gagal. Coba lagi.';
+        });
       }
     } finally {
       if (mounted && requestEpoch == _searchEpoch) {
