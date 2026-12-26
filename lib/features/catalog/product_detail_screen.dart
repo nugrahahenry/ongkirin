@@ -303,14 +303,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Widget _buildSpecs(Product product) {
-    final specs = <String, String>{
+    final specs = <({IconData icon, String label, String value})>[
       if (product.weightGrams != null)
-        'Berat': OngkirinFormatters.grams(product.weightGrams),
-      if (product.unitLabel != null) 'Satuan': product.unitLabel!,
-      if (product.sku != null) 'SKU': product.sku!,
-    };
+        (
+          icon: Icons.scale_outlined,
+          label: 'Berat',
+          value: OngkirinFormatters.grams(product.weightGrams),
+        ),
+      if (product.unitLabel != null)
+        (
+          icon: Icons.straighten_rounded,
+          label: 'Satuan',
+          value: product.unitLabel!,
+        ),
+      if (product.sku != null)
+        (icon: Icons.qr_code_2_rounded, label: 'SKU', value: product.sku!),
+    ];
     if (specs.isEmpty) return const SizedBox.shrink();
-    return Container(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final card = Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -324,34 +335,54 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Spesifikasi',
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.2,
-            ),
+          const Row(
+            children: [
+              Icon(
+                Icons.inventory_2_outlined,
+                size: 19,
+                color: AppColors.teal700,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'Spesifikasi',
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.2,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          ...specs.entries.map(
+          ...specs.map(
             (entry) => Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs + 1),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.md,
-                runSpacing: 2,
+              child: Row(
                 children: [
-                  Text(
-                    entry.key,
-                    style: const TextStyle(color: UiPalette.textSecondary),
-                  ),
-                  Text(
-                    entry.value,
-                    style: const TextStyle(
-                      color: AppColors.navy900,
-                      fontWeight: FontWeight.w700,
+                  Icon(entry.icon, size: 17, color: AppColors.teal700),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.md,
+                      runSpacing: 2,
+                      children: [
+                        Text(
+                          entry.label,
+                          style: const TextStyle(
+                            color: UiPalette.textSecondary,
+                          ),
+                        ),
+                        Text(
+                          entry.value,
+                          style: const TextStyle(
+                            color: AppColors.navy900,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -360,6 +391,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
         ],
       ),
+    );
+    if (reduced) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 8),
+          child: child,
+        ),
+      ),
+      child: card,
     );
   }
 

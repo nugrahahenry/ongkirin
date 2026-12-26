@@ -484,7 +484,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Lihat gambaran rute kendaraan dan estimasi perjalanan. Estimasi paket tetap mengikuti RajaOngkir.',
+            'Lihat gambaran rute kendaraan dan estimasi perjalanan. Estimasi paket tetap mengikuti layanan kurir.',
             style: TextStyle(color: Color(0xFF334155), height: 1.4),
           ),
           if (canOpenRoute && SupabaseConfig.e8RouteMapEnabled) ...[
@@ -492,7 +492,7 @@ class _ResultScreenState extends State<ResultScreen> {
             RouteMapPreview(origin: origin, destination: destination),
             const SizedBox(height: 8),
             const Text(
-              'Rute mobil memakai Leaflet dan OpenStreetMap. Estimasi ongkir tetap mengikuti RajaOngkir.',
+              'Rute kendaraan ditampilkan melalui peta. Estimasi ongkir tetap mengikuti layanan kurir.',
               style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
             ),
           ] else ...[
@@ -532,7 +532,7 @@ class _ResultScreenState extends State<ResultScreen> {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Peta interaktif masih dikunci untuk review E8. Tombol rute eksternal hanya berjalan setelah Anda menekannya.',
+              'Peta interaktif sedang disiapkan. Tombol rute eksternal hanya dibuka setelah kamu menekannya.',
               style: TextStyle(
                 color: Color(0xFF334155),
                 fontSize: 12,
@@ -944,7 +944,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 const Text(
-                  'Tarif dan estimasi mengikuti respons RajaOngkir dan dapat berubah sesuai provider.',
+                  'Tarif dan estimasi bersumber dari layanan kurir dan dapat berubah sewaktu-waktu.',
                   style: TextStyle(
                     color: AppColors.slate500,
                     fontSize: 12,
