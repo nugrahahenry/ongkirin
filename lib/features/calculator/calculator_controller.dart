@@ -172,7 +172,7 @@ class CalculatorController extends ChangeNotifier {
 
   String? get validationMessage {
     if (!AppConfig.usesWebProxy && !hasApiKey) {
-      return 'Tambahkan API key RajaOngkir terlebih dahulu.';
+      return 'Atur koneksi layanan ongkir terlebih dahulu.';
     }
     if (origin == null) return 'Pilih kota asal pengiriman.';
     if (destination == null) return 'Pilih kota tujuan pengiriman.';

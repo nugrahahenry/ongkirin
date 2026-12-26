@@ -197,7 +197,7 @@ String friendlyCheckoutError(Object error, {required String fallback}) {
     if (code == 429 ||
         lower.contains('daily limit') ||
         lower.contains('kuota harian')) {
-      return 'Kuota harian layanan ongkir sedang habis. Coba lagi nanti atau periksa API key backend.';
+      return 'Kuota harian layanan ongkir sedang penuh. Silakan coba lagi nanti.';
     }
     if (code == 401 || lower.contains('sesi login')) {
       return 'Sesi login sudah berakhir. Silakan masuk kembali.';

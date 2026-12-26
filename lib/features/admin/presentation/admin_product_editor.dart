@@ -192,6 +192,13 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const AdminSectionHeader(
+              icon: Icons.inventory_2_outlined,
+              title: 'Informasi dasar',
+              subtitle:
+                  'Nama, kode SKU, slug URL, dan kategori kemasan produk.',
+            ),
+            const SizedBox(height: 14),
             _fieldLabel('Nama produk'),
             const SizedBox(height: 6),
             TextField(
@@ -199,6 +206,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
               controller: controller.name,
               decoration: InputDecoration(
                 hintText: 'Contoh: Kardus M',
+                prefixIcon: const Icon(
+                  Icons.edit_note_rounded,
+                  size: 20,
+                  color: AdminTokens.teal,
+                ),
                 errorText: errors['name'],
               ),
             ),
@@ -217,6 +229,13 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     readOnly: !controller.isCreateMode,
                     decoration: InputDecoration(
                       hintText: 'Contoh: PKG-031',
+                      prefixIcon: Icon(
+                        controller.isCreateMode
+                            ? Icons.qr_code_2_rounded
+                            : Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AdminTokens.subtle,
+                      ),
                       filled: !controller.isCreateMode,
                       fillColor: AdminTokens.surfaceMuted,
                       errorText: errors['sku'],
@@ -237,6 +256,13 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     readOnly: !controller.isCreateMode,
                     decoration: InputDecoration(
                       hintText: 'contoh-kardus-m',
+                      prefixIcon: Icon(
+                        controller.isCreateMode
+                            ? Icons.link_rounded
+                            : Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AdminTokens.subtle,
+                      ),
                       filled: !controller.isCreateMode,
                       fillColor: AdminTokens.surfaceMuted,
                       errorText: errors['slug'],
@@ -255,12 +281,33 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                   : controller.category,
               isExpanded: true,
               hint: const Text('Pilih kategori'),
-              decoration: InputDecoration(errorText: errors['category']),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(
+                  Icons.category_outlined,
+                  size: 18,
+                  color: AdminTokens.teal,
+                ),
+                errorText: errors['category'],
+              ),
               items: [
                 for (final cat in kAdminReferenceCategories)
-                  DropdownMenuItem(value: cat, child: Text(cat)),
+                  DropdownMenuItem(
+                    value: cat,
+                    child: _categoryDropdownItem(cat),
+                  ),
               ],
               onChanged: (v) => controller.setCategory(v ?? ''),
+            ),
+            const SizedBox(height: 20),
+            const Divider(height: 1, color: AdminTokens.border),
+            const SizedBox(height: 18),
+            const AdminSectionHeader(
+              icon: Icons.payments_outlined,
+              title: 'Harga, dimensi & media',
+              subtitle:
+                  'Pastikan harga dan berat berupa bilangan bulat sesuai aturan.',
+              tint: Color(0xFFE8F4FC),
+              iconColor: Color(0xFF0369A1),
             ),
             const SizedBox(height: 14),
             _twoCol(
@@ -275,6 +322,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       hintText: 'Bilangan bulat ≥ 0',
+                      prefixIcon: const Icon(
+                        Icons.sell_outlined,
+                        size: 18,
+                        color: AdminTokens.teal,
+                      ),
                       errorText: errors['price'],
                     ),
                   ),
@@ -291,6 +343,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       hintText: 'Bilangan bulat > 0',
+                      prefixIcon: const Icon(
+                        Icons.scale_outlined,
+                        size: 18,
+                        color: AdminTokens.teal,
+                      ),
                       errorText: errors['weight'],
                     ),
                   ),
@@ -306,7 +363,14 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                   const SizedBox(height: 6),
                   TextField(
                     controller: controller.unit,
-                    decoration: const InputDecoration(hintText: '1 pcs'),
+                    decoration: const InputDecoration(
+                      hintText: '1 pcs',
+                      prefixIcon: Icon(
+                        Icons.straighten_rounded,
+                        size: 18,
+                        color: AdminTokens.subtle,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -320,6 +384,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     controller: controller.imageUrl,
                     decoration: InputDecoration(
                       hintText: 'https://... (allowlist server)',
+                      prefixIcon: const Icon(
+                        Icons.image_outlined,
+                        size: 18,
+                        color: AdminTokens.subtle,
+                      ),
                       errorText: errors['imageUrl'],
                       errorMaxLines: 2,
                     ),
@@ -357,8 +426,8 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                   Expanded(
                     child: Text(
                       controller.imageUrl.text.trim().isEmpty
-                          ? 'Belum ada foto terverifikasi. Preview A0 tidak melakukan unduhan gambar jaringan.'
-                          : 'Origin & path gambar harus masuk allowlist storage server sebelum dimuat di produksi.',
+                          ? 'Belum ada foto terverifikasi. Ruang kerja lokal tidak mengunduh gambar dari jaringan.'
+                          : 'Origin & path gambar harus masuk daftar izin storage server sebelum tampil di produksi.',
                       style: const TextStyle(
                         color: AdminTokens.muted,
                         fontSize: 12,
@@ -369,7 +438,18 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
+            const Divider(height: 1, color: AdminTokens.border),
+            const SizedBox(height: 18),
+            const AdminSectionHeader(
+              icon: Icons.lock_outline_rounded,
+              title: 'Stok & status (read-only)',
+              subtitle:
+                  'Nilai stok dan flag status hanya berubah lewat operasi server.',
+              tint: AdminTokens.neutralBg,
+              iconColor: AdminTokens.muted,
+            ),
+            const SizedBox(height: 14),
             _fieldLabel('Stock'),
             const SizedBox(height: 6),
             TextField(
@@ -378,6 +458,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                 hintText:
                     existing?.stock?.toString() ??
                     'Server-only · perlu kontrak',
+                prefixIcon: const Icon(
+                  Icons.inventory_2_outlined,
+                  size: 18,
+                  color: AdminTokens.subtle,
+                ),
                 filled: true,
                 fillColor: AdminTokens.surfaceMuted,
               ),
@@ -393,6 +478,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     readOnly: true,
                     decoration: InputDecoration(
                       hintText: existing?.reservedStock?.toString() ?? '—',
+                      prefixIcon: const Icon(
+                        Icons.lock_outline_rounded,
+                        size: 18,
+                        color: AdminTokens.subtle,
+                      ),
                       filled: true,
                       fillColor: AdminTokens.surfaceMuted,
                     ),
@@ -408,6 +498,11 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                     readOnly: true,
                     decoration: InputDecoration(
                       hintText: existing?.availableQuantity?.toString() ?? '—',
+                      prefixIcon: const Icon(
+                        Icons.check_circle_outline_rounded,
+                        size: 18,
+                        color: AdminTokens.subtle,
+                      ),
                       filled: true,
                       fillColor: AdminTokens.surfaceMuted,
                     ),
@@ -419,19 +514,22 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
             _readonlyFlag(
               'Aktif (belum diketahui)',
               checked: existing?.isActive ?? false,
+              icon: Icons.toggle_on_outlined,
             ),
             _readonlyFlag(
               'Bundle (BOM perlu validasi)',
               checked: existing?.isBundle ?? false,
+              icon: Icons.all_inbox_outlined,
             ),
             _readonlyFlag(
               'Demo (scope dari server)',
               checked: existing?.isDemo ?? false,
+              icon: Icons.science_outlined,
             ),
             const SizedBox(height: 14),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(
+              child: OutlinedButton.icon(
                 key: const ValueKey('admin-validate-draft-btn'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(160, 44),
@@ -444,7 +542,8 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                   ),
                 ),
                 onPressed: controller.validateLocally,
-                child: const Text('Periksa draft lokal'),
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: const Text('Periksa draft lokal'),
               ),
             ),
             if (validation != null) ...[
@@ -468,15 +567,27 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Draft perlu diperbaiki',
-                        style: TextStyle(
-                          color: AdminTokens.dangerFg,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.error_outline_rounded,
+                            size: 18,
+                            color: AdminTokens.dangerFg,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Draft perlu diperbaiki',
+                              style: TextStyle(
+                                color: AdminTokens.dangerFg,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       for (final err in validation.summaryErrors)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 3),
@@ -500,13 +611,26 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
   }
 
   Widget _fieldLabel(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: AdminTokens.ink,
-        fontSize: 12.5,
-        fontWeight: FontWeight.w700,
-      ),
+    return Text(text, style: AdminTokens.labelStyle);
+  }
+
+  Widget _categoryDropdownItem(String category) {
+    final (icon, bg, fg) = AdminTokens.categoryVisual(category);
+    return Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 14, color: fg),
+        ),
+        const SizedBox(width: 10),
+        Flexible(child: Text(category, overflow: TextOverflow.ellipsis)),
+      ],
     );
   }
 
@@ -532,7 +656,7 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
     );
   }
 
-  Widget _readonlyFlag(String label, {required bool checked}) {
+  Widget _readonlyFlag(String label, {required bool checked, IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -544,6 +668,10 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
             size: 20,
             color: AdminTokens.subtle,
           ),
+          if (icon != null) ...[
+            const SizedBox(width: 8),
+            Icon(icon, size: 16, color: AdminTokens.muted),
+          ],
           const SizedBox(width: 8),
           Expanded(
             child: Text(

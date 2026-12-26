@@ -129,50 +129,79 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
           tone: AdminPillTone.teal,
         ),
         const SizedBox(height: 16),
+        const AdminSectionHeader(
+          icon: Icons.warehouse_outlined,
+          title: 'Ringkasan stok produk',
+          subtitle: 'Batas stok fisik, reservasi aktif, dan unit tersedia.',
+        ),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
-            _metricTile('Stock saat ini', p.stock?.toString() ?? '—'),
+            _metricTile(
+              'Stock saat ini',
+              p.stock?.toString() ?? '—',
+              icon: Icons.inventory_2_outlined,
+              tint: AdminTokens.mintSoft,
+              iconColor: AdminTokens.teal,
+            ),
             _metricTile(
               'Reserved (read-only)',
               p.reservedStock?.toString() ?? '—',
+              icon: Icons.lock_outline_rounded,
+              tint: AdminTokens.warningBg,
+              iconColor: AdminTokens.warningFg,
             ),
             _metricTile(
               'Stok tersedia',
               p.availableQuantity?.toString() ?? '—',
+              icon: Icons.check_circle_outline_rounded,
+              tint: AdminTokens.successBg,
+              iconColor: AdminTokens.successFg,
             ),
           ],
         ),
+        const SizedBox(height: 20),
+        const Divider(height: 1, color: AdminTokens.border),
         const SizedBox(height: 16),
-        const Text(
-          'Target stock baru',
-          style: TextStyle(
-            color: AdminTokens.ink,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-          ),
+        const AdminSectionHeader(
+          icon: Icons.tune_rounded,
+          title: 'Parameter penyesuaian',
+          subtitle:
+              'Isi angka target fisik dan alasan singkat tanpa data pribadi.',
+          tint: Color(0xFFE8F4FC),
+          iconColor: Color(0xFF0369A1),
         ),
+        const SizedBox(height: 14),
+        const Text('Target stock baru', style: AdminTokens.labelStyle),
         const SizedBox(height: 6),
         TextField(
           key: const ValueKey('admin-stock-target'),
           controller: _targetController,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(hintText: 'Bilangan bulat ≥ 0'),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'Alasan penyesuaian',
-          style: TextStyle(
-            color: AdminTokens.ink,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
+          decoration: const InputDecoration(
+            hintText: 'Bilangan bulat ≥ 0',
+            prefixIcon: Icon(
+              Icons.pin_outlined,
+              size: 18,
+              color: AdminTokens.teal,
+            ),
           ),
         ),
+        const SizedBox(height: 14),
+        const Text('Alasan penyesuaian', style: AdminTokens.labelStyle),
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: _reasonCategory,
           isExpanded: true,
+          decoration: const InputDecoration(
+            prefixIcon: Icon(
+              Icons.assignment_outlined,
+              size: 18,
+              color: AdminTokens.teal,
+            ),
+          ),
           items: const [
             DropdownMenuItem(
               value: 'Stock opname',
@@ -201,6 +230,14 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
           maxLines: 2,
           decoration: const InputDecoration(
             hintText: 'Catatan opsional (tanpa PII)',
+            prefixIcon: Padding(
+              padding: EdgeInsets.only(bottom: 20),
+              child: Icon(
+                Icons.notes_rounded,
+                size: 18,
+                color: AdminTokens.subtle,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -208,6 +245,7 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
           children: [
             Expanded(
               child: _ReadOnlyMeta(
+                icon: Icons.history_rounded,
                 label: 'Expected revision',
                 value: '— (dari server)',
               ),
@@ -215,6 +253,7 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
             SizedBox(width: 10),
             Expanded(
               child: _ReadOnlyMeta(
+                icon: Icons.fingerprint_rounded,
                 label: 'Idempotency key',
                 value: '— (dibuat saat A3)',
               ),
@@ -224,9 +263,10 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerLeft,
-          child: OutlinedButton(
+          child: OutlinedButton.icon(
             onPressed: _checkLocal,
-            child: const Text('Periksa batas lokal'),
+            icon: const Icon(Icons.fact_check_outlined, size: 18),
+            label: const Text('Periksa batas lokal'),
           ),
         ),
         if (_validationMessage != null) ...[
@@ -246,31 +286,56 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
     );
   }
 
-  Widget _metricTile(String label, String value) {
+  Widget _metricTile(
+    String label,
+    String value, {
+    required IconData icon,
+    required Color tint,
+    required Color iconColor,
+  }) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 140),
+      constraints: const BoxConstraints(minWidth: 148),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AdminTokens.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AdminTokens.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: const TextStyle(color: AdminTokens.muted, fontSize: 11.5),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: tint,
+              borderRadius: BorderRadius.circular(10),
             ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AdminTokens.muted,
+                  fontSize: 11.5,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: AdminTokens.ink,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -279,8 +344,13 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
 }
 
 class _ReadOnlyMeta extends StatelessWidget {
-  const _ReadOnlyMeta({required this.label, required this.value});
+  const _ReadOnlyMeta({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
+  final IconData icon;
   final String label;
   final String value;
 
@@ -293,20 +363,31 @@ class _ReadOnlyMeta extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AdminTokens.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            label,
-            style: const TextStyle(color: AdminTokens.muted, fontSize: 11),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AdminTokens.inkSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          Icon(icon, size: 16, color: AdminTokens.subtle),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AdminTokens.muted,
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: AdminTokens.inkSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

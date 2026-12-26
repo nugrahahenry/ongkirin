@@ -257,15 +257,15 @@ class RajaOngkirService {
       case 400:
         return 'Parameter request tidak valid atau layanan tidak tersedia.';
       case 401:
-        return 'API key tidak valid atau belum diisi.';
+        return 'Koneksi layanan ongkir belum aktif atau tidak sesuai. Periksa pengaturan koneksi.';
       case 404:
-        return 'Endpoint RajaOngkir tidak ditemukan.';
+        return 'Layanan ongkir yang diminta tidak ditemukan.';
       case 422:
         return 'Kurir atau parameter pengiriman tidak valid.';
       case 502:
         return 'Proxy tidak bisa menghubungi RajaOngkir. Periksa terminal proxy dan koneksi internet.';
       default:
-        return 'Layanan RajaOngkir sedang bermasalah (HTTP $statusCode). Coba lagi.';
+        return 'Layanan ongkir sedang mengalami gangguan (HTTP $statusCode). Silakan coba lagi.';
     }
   }
 }

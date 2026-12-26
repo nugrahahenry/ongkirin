@@ -68,12 +68,12 @@ class _ApiSetupScreenState extends State<ApiSetupScreen> {
             ),
             const SizedBox(height: 24),
             const Text(
-              'Hubungkan RajaOngkir',
+              'Sambungkan layanan cek ongkir',
               style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Masukkan API key Shipping Cost dari dashboard RajaOngkir. Key disimpan secara lokal di perangkat.',
+              'Khusus mode lokal tanpa server: tempel API key Shipping Cost dari dashboard RajaOngkir. Key hanya disimpan di perangkat ini.',
               style: TextStyle(
                 color: Color(0xFF64748B),
                 height: 1.5,

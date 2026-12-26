@@ -335,11 +335,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.key_rounded, color: Color(0xFFA16207)),
+          const Icon(Icons.cloud_off_rounded, color: Color(0xFFA16207)),
           const SizedBox(width: AppSpacing.md),
           const Expanded(
             child: Text(
-              'API key RajaOngkir belum diatur.',
+              'Layanan cek ongkir belum terhubung.',
               style: TextStyle(
                 color: Color(0xFF854D0E),
                 fontWeight: FontWeight.w700,

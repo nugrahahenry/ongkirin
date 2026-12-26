@@ -641,7 +641,8 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final showArt = artworkAsset != null && scale < 1.8;
-    return Card(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final card = Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
@@ -679,6 +680,20 @@ class EmptyState extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (reduced) return card;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 10),
+          child: child,
+        ),
+      ),
+      child: card,
     );
   }
 }
