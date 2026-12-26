@@ -105,63 +105,33 @@ class _AdminProductListState extends State<AdminProductList> {
   }
 
   Widget _buildHeading() {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'OPERASIONAL ONGKIRIN',
-              style: TextStyle(
-                color: AdminTokens.teal,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-              ),
+    return AdminPageHeading(
+      eyebrow: 'Operasional Ongkirin',
+      title: 'Produk',
+      subtitle:
+          'Kelola katalog kemasan, pantau stok tersedia, dan atur status tayang produk.',
+      icon: Icons.inventory_2_rounded,
+      trailing: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
+        child: FilledButton.icon(
+          focusNode: _createFocusNode,
+          style: FilledButton.styleFrom(
+            backgroundColor: AdminTokens.teal,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AdminTokens.controlRadius),
             ),
-            SizedBox(height: 2),
-            Text(
-              'Produk',
-              style: TextStyle(
-                color: AdminTokens.ink,
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-              ),
-            ),
-            SizedBox(height: 2),
-            Text(
-              'Kelola katalog, stok tersedia, dan status produk.',
-              style: TextStyle(color: AdminTokens.muted, fontSize: 13.5),
-            ),
-          ],
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
-          child: FilledButton.icon(
-            focusNode: _createFocusNode,
-            style: FilledButton.styleFrom(
-              backgroundColor: AdminTokens.teal,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AdminTokens.controlRadius),
-              ),
-            ),
-            onPressed: widget.state.phase == AdminReadPhase.denied
-                ? null
-                : () => showAdminProductEditorDrawer(
-                    context: context,
-                    returnFocusNode: _createFocusNode,
-                  ),
-            icon: const Icon(Icons.add_rounded, size: 19),
-            label: const Text('Tambah produk (preview)'),
           ),
+          onPressed: widget.state.phase == AdminReadPhase.denied
+              ? null
+              : () => showAdminProductEditorDrawer(
+                  context: context,
+                  returnFocusNode: _createFocusNode,
+                ),
+          icon: const Icon(Icons.add_rounded, size: 19),
+          label: const Text('Tambah produk (preview)'),
         ),
-      ],
+      ),
     );
   }
 
@@ -222,18 +192,11 @@ class _AdminProductListState extends State<AdminProductList> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Daftar produk',
-                  style: TextStyle(
-                    color: AdminTokens.ink,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Nama dan SKU dari katalog desain v0.2; harga dan stok tidak dimuat.',
-                  style: TextStyle(color: AdminTokens.muted, fontSize: 13),
+                const AdminSectionHeader(
+                  icon: Icons.view_list_rounded,
+                  title: 'Daftar produk',
+                  subtitle:
+                      'Cari cepat berdasarkan nama, SKU, kategori, tipe, maupun status tayang.',
                 ),
                 const SizedBox(height: 16),
                 AdminCatalogFilterBar(
@@ -536,39 +499,34 @@ class _AdminProductListState extends State<AdminProductList> {
   }
 
   Widget _productIdentity(AdminReferenceProduct item) {
+    final (catIcon, catBg, catFg) = AdminTokens.categoryVisual(item.category);
     return Row(
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 42,
+          height: 42,
           decoration: BoxDecoration(
-            color: AdminTokens.mintSoft,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AdminTokens.border),
+            color: catBg,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: catFg.withAlpha(38)),
           ),
           alignment: Alignment.center,
-          child: const Icon(
-            Icons.image_outlined,
-            size: 18,
-            color: AdminTokens.subtle,
-          ),
+          child: Icon(catIcon, size: 20, color: catFg),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                item.name,
-                style: const TextStyle(
-                  color: AdminTokens.ink,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              Text(item.name, style: AdminTokens.cardTitleStyle),
+              const SizedBox(height: 1),
               Text(
                 '${item.sku} · ${item.unit}',
-                style: const TextStyle(color: AdminTokens.muted, fontSize: 12),
+                style: const TextStyle(
+                  color: AdminTokens.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ),

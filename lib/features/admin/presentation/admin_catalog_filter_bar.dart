@@ -39,10 +39,25 @@ class AdminCatalogFilterBar extends StatelessWidget {
             key: const ValueKey('admin-product-search'),
             controller: searchController,
             onChanged: onSearchChanged,
-            decoration: const InputDecoration(
-              hintText: 'Nama atau SKU',
+            decoration: InputDecoration(
+              hintText: 'Cari nama atau SKU...',
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 19,
+                color: AdminTokens.teal,
+              ),
+              suffixIcon: searchController.text.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Hapus pencarian',
+                      onPressed: () {
+                        searchController.clear();
+                        onSearchChanged('');
+                      },
+                      icon: const Icon(Icons.close_rounded, size: 17),
+                    )
+                  : null,
               isDense: true,
-              contentPadding: EdgeInsets.symmetric(
+              contentPadding: const EdgeInsets.symmetric(
                 horizontal: 12,
                 vertical: 13,
               ),
@@ -56,6 +71,11 @@ class AdminCatalogFilterBar extends StatelessWidget {
             initialValue: selectedCategory ?? '',
             isExpanded: true,
             decoration: const InputDecoration(
+              prefixIcon: Icon(
+                Icons.category_outlined,
+                size: 18,
+                color: AdminTokens.teal,
+              ),
               isDense: true,
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 12,
@@ -84,6 +104,11 @@ class AdminCatalogFilterBar extends StatelessWidget {
             initialValue: typeFilter,
             isExpanded: true,
             decoration: const InputDecoration(
+              prefixIcon: Icon(
+                Icons.widgets_outlined,
+                size: 18,
+                color: AdminTokens.teal,
+              ),
               isDense: true,
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 12,
@@ -116,6 +141,11 @@ class AdminCatalogFilterBar extends StatelessWidget {
             initialValue: statusFilter,
             isExpanded: true,
             decoration: const InputDecoration(
+              prefixIcon: Icon(
+                Icons.tune_rounded,
+                size: 18,
+                color: AdminTokens.teal,
+              ),
               isDense: true,
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 12,

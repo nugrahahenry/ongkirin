@@ -378,8 +378,128 @@ class AdminCard extends StatelessWidget {
         color: AdminTokens.surface,
         borderRadius: BorderRadius.circular(AdminTokens.cardRadius),
         border: Border.all(color: AdminTokens.border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x080F172A),
+            blurRadius: 12,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: child,
+    );
+  }
+}
+
+/// Shared friendly page heading with icon badge, eyebrow label, title, subtitle,
+/// and optional trailing action button.
+class AdminPageHeading extends StatelessWidget {
+  const AdminPageHeading({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.trailing,
+  });
+
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final titleBlock = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AdminTokens.mint, AdminTokens.mintSoft],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AdminTokens.mintBorder),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 23, color: AdminTokens.tealDark),
+        ),
+        const SizedBox(width: 14),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(eyebrow.toUpperCase(), style: AdminTokens.eyebrowStyle),
+              const SizedBox(height: 2),
+              Text(title, style: AdminTokens.pageTitleStyle),
+              const SizedBox(height: 3),
+              Text(subtitle, style: AdminTokens.pageSubtitleStyle),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (trailing == null) return titleBlock;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 14,
+      runSpacing: 12,
+      children: [titleBlock, trailing!],
+    );
+  }
+}
+
+/// Reusable section title row with soft pastel icon chip.
+class AdminSectionHeader extends StatelessWidget {
+  const AdminSectionHeader({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.tint = AdminTokens.mintSoft,
+    this.iconColor = AdminTokens.teal,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color tint;
+  final Color iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 18, color: iconColor),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: AdminTokens.sectionTitleStyle),
+              const SizedBox(height: 1),
+              Text(subtitle, style: AdminTokens.sectionSubtitleStyle),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

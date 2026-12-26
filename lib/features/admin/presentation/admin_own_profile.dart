@@ -18,36 +18,19 @@ class AdminOwnProfile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'OPERASIONAL ONGKIRIN',
-          style: TextStyle(
-            color: AdminTokens.teal,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.7,
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'Profil admin',
-          style: TextStyle(
-            color: AdminTokens.ink,
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'Ringkasan profil milik sesi aktif sendiri (tanpa direktori pengguna atau editor role).',
-          style: TextStyle(color: AdminTokens.muted, fontSize: 13.5),
+        const AdminPageHeading(
+          eyebrow: 'Akun Operator',
+          title: 'Profil admin',
+          subtitle:
+              'Ringkasan identitas sesi milikmu sendiri beserta status verifikasi akses server.',
+          icon: Icons.manage_accounts_rounded,
         ),
         const SizedBox(height: 16),
         const AdminNoticeBanner(
-          title: 'Role UI bukan bukti otorisasi',
+          title: 'Otorisasi diverifikasi di server',
           message:
-              'UserProfile.isAdmin di klien hanya digunakan untuk presentasi. Otorisasi admin produksi wajib diverifikasi ulang oleh server pada setiap request.',
-          icon: Icons.security_outlined,
+              'Tampilan role pada aplikasi hanya membantu navigasi. Hak akses operasional produksi selalu diverifikasi ulang oleh server pada setiap permintaan.',
+          icon: Icons.verified_user_outlined,
           tone: AdminPillTone.warning,
         ),
         const SizedBox(height: 16),
@@ -92,16 +75,17 @@ class AdminOwnProfile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Profil preview (offline)',
+                          'Operator Ongkirin',
                           style: TextStyle(
                             color: AdminTokens.ink,
-                            fontSize: 17,
+                            fontSize: 18,
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
                         ),
                         SizedBox(height: 4),
                         AdminStatusPill(
-                          label: 'Preview · belum terverifikasi',
+                          label: 'Menunggu verifikasi sesi',
                           tone: AdminPillTone.warning,
                           compact: true,
                         ),
@@ -110,15 +94,28 @@ class AdminOwnProfile extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 28, color: AdminTokens.border),
-                const _ProfileField(label: 'ID pengguna', value: '—'),
-                const SizedBox(height: 10),
-                const _ProfileField(label: 'Nama lengkap', value: '—'),
-                const SizedBox(height: 10),
-                const _ProfileField(label: 'Telepon', value: '—'),
+                const _ProfileField(
+                  icon: Icons.badge_outlined,
+                  label: 'ID pengguna',
+                  value: '—',
+                ),
                 const SizedBox(height: 10),
                 const _ProfileField(
-                  label: 'Role (read-only)',
-                  value: '— (menunggu ADM-PROFILE / verifikasi server)',
+                  icon: Icons.person_outline_rounded,
+                  label: 'Nama lengkap',
+                  value: '—',
+                ),
+                const SizedBox(height: 10),
+                const _ProfileField(
+                  icon: Icons.phone_outlined,
+                  label: 'Nomor telepon',
+                  value: '—',
+                ),
+                const SizedBox(height: 10),
+                const _ProfileField(
+                  icon: Icons.admin_panel_settings_outlined,
+                  label: 'Peran operasional (baca saja)',
+                  value: '— (ditetapkan oleh server saat login)',
                 ),
               ],
             ),
@@ -129,8 +126,13 @@ class AdminOwnProfile extends StatelessWidget {
 }
 
 class _ProfileField extends StatelessWidget {
-  const _ProfileField({required this.label, required this.value});
+  const _ProfileField({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
+  final IconData icon;
   final String label;
   final String value;
 
@@ -138,26 +140,48 @@ class _ProfileField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AdminTokens.surfaceMuted,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AdminTokens.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            label,
-            style: const TextStyle(color: AdminTokens.muted, fontSize: 11.5),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AdminTokens.mintSoft,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 17, color: AdminTokens.teal),
           ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: const TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AdminTokens.muted,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    color: AdminTokens.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

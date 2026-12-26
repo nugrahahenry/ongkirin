@@ -115,7 +115,7 @@ class _AuthScreenState extends State<AuthScreen> {
       }
     } catch (_) {
       _message =
-          'Koneksi ke Supabase gagal. Periksa internet dan konfigurasi aplikasi.';
+          'Tidak dapat terhubung ke layanan akun saat ini. Periksa koneksi internetmu lalu coba lagi.';
       _messageTone = OngkirinFeedbackTone.error;
       if (mounted) OngkirinFeedback.showError(context, _message!);
     } finally {
@@ -150,7 +150,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _signInWithGoogle() async {
     if (!service.usesSdkAuth) {
       setState(() {
-        _message = 'Login Google belum dikonfigurasi untuk aplikasi ini.';
+        _message = 'Masuk dengan Google segera hadir di aplikasi ini.';
         _messageTone = OngkirinFeedbackTone.info;
       });
       return;
@@ -372,7 +372,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            session.email ?? 'Sesi Supabase aktif',
+            session.email ?? 'Sesi akun aktif',
             style: const TextStyle(color: AppColors.slate500),
           ),
           const SizedBox(height: AppSpacing.lg),

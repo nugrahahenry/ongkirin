@@ -112,8 +112,8 @@ class AdminAboutView extends StatelessWidget {
           child: const AdminNoticeBanner(
             title: 'Status koneksi',
             message:
-                'Halaman admin saat ini berjalan terisolasi tanpa panggilan ke Supabase, RajaOngkir, maupun Midtrans. Seluruh aksi ubah data menunggu persetujuan kontrak backend.',
-            icon: Icons.cloud_off_outlined,
+                'Halaman admin saat ini berjalan dalam mode lokal tanpa panggilan ke layanan cloud, ongkir, maupun pembayaran. Seluruh aksi perubahan data akan aktif setelah backend siap.',
+            icon: Icons.cloud_sync_outlined,
             tone: AdminPillTone.teal,
           ),
         ),

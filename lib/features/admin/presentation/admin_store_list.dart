@@ -18,36 +18,70 @@ class AdminStoreList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'OPERASIONAL ONGKIRIN',
-          style: TextStyle(
-            color: AdminTokens.teal,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.7,
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'Toko pengiriman',
-          style: TextStyle(
-            color: AdminTokens.ink,
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 2),
-        const Text(
-          'Node demo aktif untuk asal checkout dan perhitungan ongkos kirim (read-only).',
-          style: TextStyle(color: AdminTokens.muted, fontSize: 13.5),
+        const AdminPageHeading(
+          eyebrow: 'Operasional Ongkirin',
+          title: 'Toko pengiriman',
+          subtitle:
+              'Kelola titik asal pengiriman untuk perhitungan ongkos kirim dan pemenuhan pesanan.',
+          icon: Icons.storefront_rounded,
         ),
         const SizedBox(height: 16),
         const AdminNoticeBanner(
-          title: 'Mode baca saja',
+          title: 'Data toko siap disambungkan',
           message:
-              'Tidak ada alamat toko, koordinat, maupun panggilan quote RajaOngkir yang dibuat di tahap A0. Hanya node demo aktif terverifikasi server yang akan ditampilkan setelah ADM-STORES disetujui.',
-          icon: Icons.storefront_outlined,
+              'Tampilan ini bekerja dalam mode baca saja tanpa memanggil kuota ongkir. Titik asal resmi dan koordinat akan muncul setelah layanan toko aktif.',
+          icon: Icons.location_on_outlined,
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final cols = constraints.maxWidth >= 780 && scale < 1.5 ? 3 : 1;
+            const items = [
+              (
+                Icons.my_location_rounded,
+                Color(0xFFE7F6F0),
+                AdminTokens.tealDark,
+                'Asal Pengiriman',
+                'Menentukan kota dan kecamatan awal untuk tarif kurir checkout.',
+              ),
+              (
+                Icons.map_outlined,
+                Color(0xFFE8F4FC),
+                Color(0xFF0369A1),
+                'Cakupan Wilayah',
+                'Memastikan area layanan aktif tervalidasi tanpa koordinat fiktif.',
+              ),
+              (
+                Icons.sync_rounded,
+                Color(0xFFFFF4DE),
+                Color(0xFFB45309),
+                'Sinkronisasi Layanan',
+                'Status kesiapan toko diperbarui otomatis tanpa menghabiskan kuota API.',
+              ),
+            ];
+            if (cols == 1) {
+              return Column(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 10),
+                    _StoreCapabilityCard(item: items[i]),
+                  ],
+                ],
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    Expanded(child: _StoreCapabilityCard(item: items[i])),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 16),
         switch (phase) {
@@ -79,13 +113,59 @@ class AdminStoreList extends StatelessWidget {
           _ => const AdminStatePanel(
             phase: AdminReadPhase.unavailable,
             icon: Icons.storefront_outlined,
-            badgeLabel: 'ADM-STORES · belum aktif',
+            badgeLabel: 'Menunggu sinkronisasi',
             title: 'Daftar node toko belum terhubung',
             message:
-                'Kontrak pembacaan node toko demo aktif sedang menunggu review backend Codex. Tidak ada koordinat atau alamat fiktif ditampilkan.',
+                'Daftar titik asal pengiriman akan tampil di sini begitu layanan backend selesai ditinjau. Belum ada koordinat atau alamat yang ditampilkan.',
           ),
         },
       ],
+    );
+  }
+}
+
+class _StoreCapabilityCard extends StatelessWidget {
+  const _StoreCapabilityCard({required this.item});
+
+  final (IconData, Color, Color, String, String) item;
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminHoverCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: item.$2,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            alignment: Alignment.center,
+            child: Icon(item.$1, size: 19, color: item.$3),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.$4, style: AdminTokens.cardTitleStyle),
+                const SizedBox(height: 3),
+                Text(
+                  item.$5,
+                  style: const TextStyle(
+                    color: AdminTokens.muted,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

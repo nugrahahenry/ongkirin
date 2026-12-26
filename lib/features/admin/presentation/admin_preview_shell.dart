@@ -94,14 +94,14 @@ class AdminPreviewShell extends StatelessWidget {
         final animatedBody = AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
-              : const Duration(milliseconds: 240),
+              : const Duration(milliseconds: 280),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
             child: SlideTransition(
               position: Tween<Offset>(
-                begin: const Offset(0, 0.02),
+                begin: const Offset(0.015, 0.015),
                 end: Offset.zero,
               ).animate(animation),
               child: child,
@@ -269,71 +269,11 @@ class AdminPreviewShell extends StatelessWidget {
     required AdminPreviewPage item,
     required bool expanded,
   }) {
-    final selected = page == item;
-    final fg = selected ? AdminTokens.tealDark : AdminTokens.muted;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: item.label,
-        onTap: () => onPageChanged(item),
-        excludeSemantics: true,
-        child: Tooltip(
-          message: item.label,
-          child: Material(
-            color: selected ? AdminTokens.mint : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => onPageChanged(item),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AdminTokens.minTouch,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: expanded ? 12 : 0,
-                    vertical: 10,
-                  ),
-                  child: expanded
-                      ? Row(
-                          children: [
-                            Icon(
-                              selected ? item.selectedIcon : item.icon,
-                              size: 20,
-                              color: fg,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                item.label,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: fg,
-                                  fontSize: 13.5,
-                                  fontWeight: selected
-                                      ? FontWeight.w700
-                                      : FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : Center(
-                          child: Icon(
-                            selected ? item.selectedIcon : item.icon,
-                            size: 22,
-                            color: fg,
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return _AdminSidebarNavItem(
+      item: item,
+      selected: page == item,
+      expanded: expanded,
+      onTap: () => onPageChanged(item),
     );
   }
 
@@ -372,8 +312,8 @@ class AdminPreviewShell extends StatelessWidget {
             ),
           ),
           const AdminStatusPill(
-            label: 'Offline · A0',
-            tone: AdminPillTone.neutral,
+            label: 'Ruang Kerja · Lokal',
+            tone: AdminPillTone.teal,
             compact: true,
           ),
         ],
@@ -684,20 +624,26 @@ class AdminPreviewShell extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  AnimatedContainer(
+                  AnimatedScale(
+                    scale: selected ? 1.1 : 1.0,
                     duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected ? AdminTokens.mint : Colors.transparent,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Icon(
-                      selected ? item.selectedIcon : item.icon,
-                      size: 20,
-                      color: fg,
+                    curve: Curves.easeOutBack,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected ? AdminTokens.mint : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Icon(
+                        selected ? item.selectedIcon : item.icon,
+                        size: 20,
+                        color: fg,
+                      ),
                     ),
                   ),
                   if (showLabel) ...[
@@ -716,6 +662,153 @@ class AdminPreviewShell extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminSidebarNavItem extends StatefulWidget {
+  const _AdminSidebarNavItem({
+    required this.item,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  final AdminPreviewPage item;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  State<_AdminSidebarNavItem> createState() => _AdminSidebarNavItemState();
+}
+
+class _AdminSidebarNavItemState extends State<_AdminSidebarNavItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final expanded = widget.expanded;
+    final item = widget.item;
+    final fg = selected || _hovered ? AdminTokens.tealDark : AdminTokens.muted;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: item.label,
+        onTap: widget.onTap,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: item.label,
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: widget.onTap,
+                child: AnimatedContainer(
+                  duration: reduced
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  constraints: const BoxConstraints(
+                    minHeight: AdminTokens.minTouch,
+                  ),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: expanded ? 12 : 0,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: selected
+                        ? const LinearGradient(
+                            colors: [Color(0xFFCDEEE3), Color(0xFFE7F6F0)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          )
+                        : null,
+                    color: !selected && _hovered
+                        ? AdminTokens.teal.withAlpha(14)
+                        : null,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: selected
+                          ? AdminTokens.mintBorder
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: expanded
+                      ? Row(
+                          children: [
+                            AnimatedContainer(
+                              duration: reduced
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              width: 3.5,
+                              height: selected ? 22 : (_hovered ? 12 : 0),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AdminTokens.teal
+                                    : AdminTokens.teal.withAlpha(100),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            AnimatedScale(
+                              scale: reduced
+                                  ? 1.0
+                                  : (selected ? 1.1 : (_hovered ? 1.06 : 1.0)),
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutBack,
+                              child: Icon(
+                                selected ? item.selectedIcon : item.icon,
+                                size: 20,
+                                color: fg,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                item.label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontSize: 13.5,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      : Center(
+                          child: AnimatedScale(
+                            scale: reduced
+                                ? 1.0
+                                : (selected ? 1.1 : (_hovered ? 1.06 : 1.0)),
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutBack,
+                            child: Icon(
+                              selected ? item.selectedIcon : item.icon,
+                              size: 22,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                ),
               ),
             ),
           ),

@@ -478,7 +478,7 @@ class AuthRequiredPanel extends StatelessWidget {
   }
 }
 
-class FeatureUnavailablePanel extends StatelessWidget {
+class FeatureUnavailablePanel extends StatefulWidget {
   final String title;
   final String message;
 
@@ -489,28 +489,126 @@ class FeatureUnavailablePanel extends StatelessWidget {
   });
 
   @override
+  State<FeatureUnavailablePanel> createState() =>
+      _FeatureUnavailablePanelState();
+}
+
+class _FeatureUnavailablePanelState extends State<FeatureUnavailablePanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.stop();
+      _pulse.value = 0;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: reduced ? 1 : 0, end: 1),
+      duration: Duration(milliseconds: reduced ? 0 : 280),
+      curve: Curves.easeOutCubic,
+      builder: (_, value, child) => Opacity(
+        opacity: value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - value) * 10),
+          child: child,
+        ),
+      ),
+      child: Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFFFFFF), Color(0xFFF3FAF7)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+          borderRadius: BorderRadius.circular(AppRadii.card + 4),
+          border: Border.all(color: const Color(0xFFD5E8E1)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.teal700.withAlpha(14),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.hourglass_empty_rounded,
-              size: 42,
-              color: AppColors.slate500,
+            AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, child) {
+                final t = Curves.easeInOut.transform(_pulse.value);
+                return Transform.scale(
+                  scale: 1 + t * 0.06,
+                  child: Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: AppColors.mint,
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.teal700.withAlpha(
+                            (22 + t * 28).round(),
+                          ),
+                          blurRadius: 14 + t * 10,
+                          spreadRadius: t * 2,
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: child,
+                  ),
+                );
+              },
+              child: const Icon(
+                Icons.cloud_sync_outlined,
+                size: 30,
+                color: AppColors.teal700,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              title,
+              widget.title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.navy900,
+                letterSpacing: -0.2,
+              ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.slate500, height: 1.4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Text(
+                widget.message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppColors.slate500,
+                  height: 1.45,
+                  fontSize: 13.5,
+                ),
+              ),
             ),
           ],
         ),

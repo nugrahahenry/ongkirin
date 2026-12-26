@@ -32,13 +32,17 @@ class _AdminOrderListState extends State<AdminOrderList> {
     super.dispose();
   }
 
-  static const _tabs = <(OrderStatusGroup?, String)>[
-    (null, 'Semua'),
-    (OrderStatusGroup.pending, 'Menunggu Pembayaran'),
-    (OrderStatusGroup.processing, 'Diproses'),
-    (OrderStatusGroup.completed, 'Selesai'),
-    (OrderStatusGroup.cancelled, 'Dibatalkan/Kedaluwarsa'),
-    (OrderStatusGroup.review, 'Perlu Review'),
+  static const _tabs = <(OrderStatusGroup?, String, IconData)>[
+    (null, 'Semua', Icons.apps_rounded),
+    (OrderStatusGroup.pending, 'Menunggu Pembayaran', Icons.schedule_rounded),
+    (OrderStatusGroup.processing, 'Diproses', Icons.local_shipping_outlined),
+    (OrderStatusGroup.completed, 'Selesai', Icons.check_circle_outline_rounded),
+    (
+      OrderStatusGroup.cancelled,
+      'Dibatalkan/Kedaluwarsa',
+      Icons.cancel_outlined,
+    ),
+    (OrderStatusGroup.review, 'Perlu Review', Icons.report_problem_outlined),
   ];
 
   @override
@@ -76,65 +80,35 @@ class _AdminOrderListState extends State<AdminOrderList> {
   }
 
   Widget _buildHeading() {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 12,
-      children: [
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'OPERASIONAL ONGKIRIN',
-              style: TextStyle(
-                color: AdminTokens.teal,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-              ),
+    return AdminPageHeading(
+      eyebrow: 'Operasional Ongkirin',
+      title: 'Pesanan',
+      subtitle:
+          'Pantau alur pesanan, status pembayaran, dan tinjauan pengiriman dengan aman.',
+      icon: Icons.receipt_long_rounded,
+      trailing: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
+        child: OutlinedButton.icon(
+          focusNode: _drawerTriggerFocus,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: AdminTokens.surface,
+            foregroundColor: AdminTokens.ink,
+            side: const BorderSide(color: AdminTokens.borderStrong),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AdminTokens.controlRadius),
             ),
-            SizedBox(height: 2),
-            Text(
-              'Pesanan',
-              style: TextStyle(
-                color: AdminTokens.ink,
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-              ),
-            ),
-            SizedBox(height: 2),
-            Text(
-              'Tinjau status pesanan dan pembayaran tanpa mengubah state transaksi.',
-              style: TextStyle(color: AdminTokens.muted, fontSize: 13.5),
-            ),
-          ],
-        ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
-          child: OutlinedButton.icon(
-            focusNode: _drawerTriggerFocus,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: AdminTokens.surface,
-              foregroundColor: AdminTokens.ink,
-              side: const BorderSide(color: AdminTokens.borderStrong),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AdminTokens.controlRadius),
-              ),
-            ),
-            onPressed: widget.phase == AdminReadPhase.denied
-                ? null
-                : () => showAdminOrderDetailDrawer(
-                    context: context,
-                    scenario: _selectedScenario,
-                    returnFocusNode: _drawerTriggerFocus,
-                  ),
-            icon: const Icon(Icons.receipt_long_outlined, size: 18),
-            label: const Text('Preview drawer detail'),
           ),
+          onPressed: widget.phase == AdminReadPhase.denied
+              ? null
+              : () => showAdminOrderDetailDrawer(
+                  context: context,
+                  scenario: _selectedScenario,
+                  returnFocusNode: _drawerTriggerFocus,
+                ),
+          icon: const Icon(Icons.receipt_long_outlined, size: 18),
+          label: const Text('Preview drawer detail'),
         ),
-      ],
+      ),
     );
   }
 
@@ -149,18 +123,11 @@ class _AdminOrderListState extends State<AdminOrderList> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Daftar pesanan',
-                  style: TextStyle(
-                    color: AdminTokens.ink,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Tab mengikuti statusGroup yang sudah ada.',
-                  style: TextStyle(color: AdminTokens.muted, fontSize: 13),
+                const AdminSectionHeader(
+                  icon: Icons.filter_list_rounded,
+                  title: 'Daftar pesanan',
+                  subtitle:
+                      'Filter berdasarkan tahap pembayaran dan pemenuhan pesanan.',
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -169,13 +136,20 @@ class _AdminOrderListState extends State<AdminOrderList> {
                   children: [
                     for (final tab in _tabs)
                       ChoiceChip(
+                        avatar: Icon(
+                          tab.$3,
+                          size: 16,
+                          color: _selectedTab == tab.$1
+                              ? AdminTokens.tealDark
+                              : AdminTokens.muted,
+                        ),
                         label: Text(tab.$2),
                         selected: _selectedTab == tab.$1,
                         selectedColor: AdminTokens.mintSoft,
                         side: BorderSide(
                           color: _selectedTab == tab.$1
                               ? AdminTokens.mintBorder
-                              : Colors.transparent,
+                              : AdminTokens.border,
                         ),
                         labelStyle: TextStyle(
                           color: _selectedTab == tab.$1
@@ -247,9 +221,11 @@ class _AdminOrderListState extends State<AdminOrderList> {
               ),
               _ => const AdminStatePanel(
                 phase: AdminReadPhase.unavailable,
+                icon: Icons.receipt_long_outlined,
+                badgeLabel: 'Menunggu sinkronisasi',
                 title: 'Data belum tersedia',
                 message:
-                    'Kontrak admin belum aktif. Tidak ada pembacaan data produksi pada prototype A0.',
+                    'Daftar transaksi pelanggan akan tampil di sini setelah akses pesanan server aktif dan terverifikasi.',
               ),
             },
           ),
@@ -263,18 +239,12 @@ class _AdminOrderListState extends State<AdminOrderList> {
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Legenda status',
-            style: TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          SizedBox(height: 2),
-          Text(
-            'Label dan warna; bukan jumlah atau kondisi pesanan aktual.',
-            style: TextStyle(color: AdminTokens.muted, fontSize: 12.5),
+          AdminSectionHeader(
+            icon: Icons.palette_outlined,
+            title: 'Legenda status',
+            subtitle: 'Arti warna dan label pada daftar pesanan.',
+            tint: Color(0xFFE8F4FC),
+            iconColor: Color(0xFF0369A1),
           ),
           SizedBox(height: 12),
           Wrap(
@@ -319,18 +289,13 @@ class _AdminOrderListState extends State<AdminOrderList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Reviewer status pesanan',
-            style: TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Skenario classifier · bukan record atau respons Midtrans.',
-            style: TextStyle(color: AdminTokens.muted, fontSize: 12.5),
+          const AdminSectionHeader(
+            icon: Icons.rule_rounded,
+            title: 'Simulasi aturan status pesanan',
+            subtitle:
+                'Uji kombinasi status pembayaran dan pengiriman menggunakan aturan klasifikasi resmi.',
+            tint: Color(0xFFF3EEFE),
+            iconColor: Color(0xFF6D28D9),
           ),
           const SizedBox(height: 14),
           const Text(

@@ -58,4 +58,94 @@ abstract final class AdminTokens {
   static const double minTouch = 48;
   static const double cardRadius = 16;
   static const double controlRadius = 10;
+
+  // Typography scale
+  static const TextStyle eyebrowStyle = TextStyle(
+    color: teal,
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.75,
+    height: 1.2,
+  );
+  static const TextStyle pageTitleStyle = TextStyle(
+    color: ink,
+    fontSize: 27,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+    height: 1.18,
+  );
+  static const TextStyle pageSubtitleStyle = TextStyle(
+    color: muted,
+    fontSize: 13.5,
+    fontWeight: FontWeight.w500,
+    height: 1.45,
+  );
+  static const TextStyle sectionTitleStyle = TextStyle(
+    color: ink,
+    fontSize: 17.5,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.25,
+    height: 1.25,
+  );
+  static const TextStyle sectionSubtitleStyle = TextStyle(
+    color: muted,
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    height: 1.4,
+  );
+  static const TextStyle cardTitleStyle = TextStyle(
+    color: ink,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    letterSpacing: -0.1,
+    height: 1.3,
+  );
+  static const TextStyle labelStyle = TextStyle(
+    color: ink,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+  );
+
+  /// Friendly category icon and pastel badge colors mirroring consumer Store UI.
+  static (IconData, Color, Color) categoryVisual(String category) {
+    return switch (category) {
+      'Kemasan' => (
+        Icons.inventory_2_rounded,
+        const Color(0xFFE7F6F0),
+        tealDark,
+      ),
+      'Pelindung' => (
+        Icons.shield_outlined,
+        const Color(0xFFE8F4FC),
+        const Color(0xFF0369A1),
+      ),
+      'Perekat' => (
+        Icons.layers_rounded,
+        const Color(0xFFFFF4DE),
+        const Color(0xFFB45309),
+      ),
+      'Alat Seller' => (
+        Icons.print_rounded,
+        const Color(0xFFF3EEFE),
+        const Color(0xFF6D28D9),
+      ),
+      'Label & Branding' => (
+        Icons.label_outline_rounded,
+        const Color(0xFFFDECF4),
+        const Color(0xFFBE185D),
+      ),
+      'Gift & Hampers' => (
+        Icons.card_giftcard_rounded,
+        const Color(0xFFFFEFEA),
+        const Color(0xFFC2410C),
+      ),
+      'Paket Bundling' => (
+        Icons.all_inbox_rounded,
+        const Color(0xFFE9F8EE),
+        const Color(0xFF15803D),
+      ),
+      _ => (Icons.category_outlined, mintSoft, teal),
+    };
+  }
 }

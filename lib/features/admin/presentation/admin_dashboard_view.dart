@@ -38,10 +38,10 @@ class AdminDashboardView extends StatelessWidget {
         AdminEntrance(
           delayMs: 60,
           child: const AdminNoticeBanner(
-            title: 'Akses admin belum aktif',
+            title: 'Status sinkronisasi data',
             message:
-                'Ringkasan di bawah adalah struktur read-only. Tidak ada angka dummy, perubahan stok, atau akses pesanan pelanggan.',
-            icon: Icons.verified_user_outlined,
+                'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
+            icon: Icons.cloud_sync_outlined,
           ),
         ),
         const SizedBox(height: 18),
@@ -282,41 +282,39 @@ class AdminDashboardView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kesiapan akses',
-            style: TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
+          const AdminSectionHeader(
+            icon: Icons.checklist_rounded,
+            title: 'Kesiapan akses',
+            subtitle: 'Tahapan otorisasi layanan sebelum data aktif.',
+            tint: Color(0xFFFFF4DE),
+            iconColor: Color(0xFFB45309),
           ),
-          const SizedBox(height: 2),
-          const Text(
-            'Hak akses dan data harus disetujui backend.',
-            style: TextStyle(color: AdminTokens.muted, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _ReadinessRow(
-            title: 'Identitas admin',
-            subtitle: 'Verifikasi server dan role authoritative.',
+            icon: Icons.admin_panel_settings_outlined,
+            title: 'Identitas operator',
+            subtitle: 'Verifikasi sesi dan peran resmi dari server.',
             compact: compact,
           ),
           const Divider(height: 18, color: AdminTokens.border),
           _ReadinessRow(
+            icon: Icons.inventory_2_outlined,
             title: 'Katalog dan stok',
-            subtitle: 'Write server-only; reservasi terlindungi.',
+            subtitle: 'Perubahan stok terkunci agar reservasi aman.',
             compact: compact,
           ),
           const Divider(height: 18, color: AdminTokens.border),
           _ReadinessRow(
+            icon: Icons.receipt_long_outlined,
             title: 'Pesanan dan pembayaran',
-            subtitle: 'Data pribadi owner-only saat ini.',
+            subtitle: 'Privasi penerima terlindungi secara default.',
             compact: compact,
           ),
           const Divider(height: 18, color: AdminTokens.border),
           _ReadinessRow(
-            title: 'Toko aktif',
-            subtitle: 'Node demo perlu scope terverifikasi.',
+            icon: Icons.storefront_outlined,
+            title: 'Toko pengiriman',
+            subtitle: 'Titik asal terverifikasi tanpa koordinat fiktif.',
             compact: compact,
           ),
         ],
@@ -327,39 +325,46 @@ class AdminDashboardView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Akses cepat',
-            style: TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Area yang diusulkan untuk operasional.',
-            style: TextStyle(color: AdminTokens.muted, fontSize: 13),
+          const AdminSectionHeader(
+            icon: Icons.bolt_rounded,
+            title: 'Akses cepat',
+            subtitle: 'Navigasi langsung ke area operasional harian.',
           ),
           const SizedBox(height: 14),
           _quickLink(
-            icon: Icons.inventory_2_outlined,
+            icon: Icons.inventory_2_rounded,
+            tint: const Color(0xFFE7F6F0),
+            iconColor: AdminTokens.tealDark,
             title: 'Kelola produk',
-            subtitle: 'Katalog, harga, stok dan status.',
+            subtitle: 'Katalog, harga, berat, stok dan status tayang.',
             onTap: () => onNavigate(AdminPreviewPage.products),
           ),
           const SizedBox(height: 10),
           _quickLink(
-            icon: Icons.receipt_long_outlined,
+            icon: Icons.receipt_long_rounded,
+            tint: const Color(0xFFE8F4FC),
+            iconColor: const Color(0xFF0369A1),
             title: 'Tinjau pesanan',
-            subtitle: 'Pembayaran, kurir dan fulfillment review.',
+            subtitle: 'Pantau pembayaran, kurir, dan tinjauan kirim.',
             onTap: () => onNavigate(AdminPreviewPage.orders),
           ),
           const SizedBox(height: 10),
           _quickLink(
-            icon: Icons.storefront_outlined,
+            icon: Icons.storefront_rounded,
+            tint: const Color(0xFFFFF4DE),
+            iconColor: const Color(0xFFB45309),
             title: 'Toko pengiriman',
-            subtitle: 'Node demo dan asal pengiriman.',
+            subtitle: 'Lihat titik asal pengiriman dan status lokasi.',
             onTap: () => onNavigate(AdminPreviewPage.stores),
+          ),
+          const SizedBox(height: 10),
+          _quickLink(
+            icon: Icons.info_rounded,
+            tint: const Color(0xFFF3EEFE),
+            iconColor: const Color(0xFF6D28D9),
+            title: 'Tentang workspace',
+            subtitle: 'Standar keamanan, privasi, dan info sistem.',
+            onTap: () => onNavigate(AdminPreviewPage.about),
           ),
         ],
       ),
@@ -396,65 +401,119 @@ class AdminDashboardView extends StatelessWidget {
 
   Widget _quickLink({
     required IconData icon,
+    required Color tint,
+    required Color iconColor,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: AdminTokens.surfaceMuted,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AdminTokens.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AdminTokens.mintSoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 19, color: AdminTokens.teal),
+    return _AdminQuickLinkTile(
+      icon: icon,
+      tint: tint,
+      iconColor: iconColor,
+      title: title,
+      subtitle: subtitle,
+      onTap: onTap,
+    );
+  }
+}
+
+class _AdminQuickLinkTile extends StatefulWidget {
+  const _AdminQuickLinkTile({
+    required this.icon,
+    required this.tint,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color tint;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  State<_AdminQuickLinkTile> createState() => _AdminQuickLinkTileState();
+}
+
+class _AdminQuickLinkTileState extends State<_AdminQuickLinkTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: _hovered ? AdminTokens.mintSoft : AdminTokens.surfaceMuted,
+        borderRadius: BorderRadius.circular(13),
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: AnimatedContainer(
+            duration: reduced
+                ? Duration.zero
+                : const Duration(milliseconds: 170),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: _hovered ? AdminTokens.mintBorder : AdminTokens.border,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: AdminTokens.ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
+            ),
+            child: Row(
+              children: [
+                AnimatedScale(
+                  scale: !reduced && _hovered ? 1.07 : 1.0,
+                  duration: const Duration(milliseconds: 170),
+                  curve: Curves.easeOutBack,
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: widget.tint,
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: AdminTokens.muted,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ],
+                    alignment: Alignment.center,
+                    child: Icon(widget.icon, size: 20, color: widget.iconColor),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-                color: AdminTokens.subtle,
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.title, style: AdminTokens.cardTitleStyle),
+                      const SizedBox(height: 1),
+                      Text(
+                        widget.subtitle,
+                        style: const TextStyle(
+                          color: AdminTokens.muted,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                AnimatedSlide(
+                  offset: !reduced && _hovered
+                      ? const Offset(0.18, 0)
+                      : Offset.zero,
+                  duration: const Duration(milliseconds: 170),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 18,
+                    color: _hovered ? AdminTokens.teal : AdminTokens.subtle,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -529,11 +588,13 @@ class _FloatingMascotBadgeState extends State<_FloatingMascotBadge>
 
 class _ReadinessRow extends StatelessWidget {
   const _ReadinessRow({
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.compact,
   });
 
+  final IconData icon;
   final String title;
   final String subtitle;
   final bool compact;
@@ -544,27 +605,22 @@ class _ReadinessRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 2),
-          child: Icon(
-            Icons.lock_outline_rounded,
-            size: 16,
-            color: AdminTokens.teal,
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: AdminTokens.mintSoft,
+            borderRadius: BorderRadius.circular(8),
           ),
+          alignment: Alignment.center,
+          child: Icon(icon, size: 16, color: AdminTokens.teal),
         ),
         const SizedBox(width: 10),
         Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AdminTokens.ink,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              Text(title, style: AdminTokens.cardTitleStyle),
               const SizedBox(height: 2),
               Text(
                 subtitle,

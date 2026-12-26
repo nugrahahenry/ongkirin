@@ -1122,8 +1122,7 @@ class SupabaseRestService {
   void _ensureConfigured() {
     if (!SupabaseConfig.isConfigured) {
       throw const SupabaseRestException(
-        'Supabase belum dikonfigurasi. Jalankan aplikasi dengan '
-        'SUPABASE_URL dan SUPABASE_PUBLISHABLE_KEY.',
+        'Layanan akun sedang dalam persiapan. Silakan coba lagi beberapa saat lagi.',
       );
     }
   }
@@ -1241,12 +1240,12 @@ class SupabaseRestService {
           ? payload['msg'] ?? payload['message']
           : null;
       throw SupabaseRestException(
-        '${message ?? 'Permintaan Supabase gagal.'}',
+        '${message ?? 'Layanan belum merespons. Silakan coba lagi sebentar lagi.'}',
         statusCode: response.statusCode,
       );
     }
     if (payload is! Map<String, dynamic>) {
-      throw const SupabaseRestException('Response Supabase tidak valid.');
+      throw const SupabaseRestException('Respons layanan tidak valid.');
     }
     return payload;
   }
@@ -1270,7 +1269,7 @@ class SupabaseRestService {
       return jsonDecode(response.body);
     } catch (_) {
       throw SupabaseRestException(
-        'Response Supabase tidak dapat dibaca (${response.statusCode}).',
+        'Respons layanan tidak dapat dibaca (${response.statusCode}).',
         statusCode: response.statusCode,
       );
     }

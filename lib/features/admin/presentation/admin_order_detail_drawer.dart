@@ -115,41 +115,37 @@ class _AdminOrderDetailBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        const Text(
-          'Informasi pesanan',
-          style: TextStyle(
-            color: AdminTokens.ink,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w800,
-          ),
+        const AdminSectionHeader(
+          icon: Icons.receipt_long_rounded,
+          title: 'Informasi pesanan',
+          subtitle: 'Ringkasan invoice, jadwal pembayaran, dan layanan kurir.',
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         _gridPairs(const [
-          ('Invoice number', '—'),
-          ('ID pesanan', '—'),
-          ('Status pesanan', '—'),
-          ('Payment status', '—'),
-          ('Checkout version', '—'),
-          ('Payment expires at (WIB)', '—'),
-          ('Created at (WIB)', '—'),
-          ('Kurir', '—'),
-          ('Layanan', '—'),
-          ('Estimasi kurir', '—'),
+          (Icons.tag_rounded, 'Invoice number', '—'),
+          (Icons.fingerprint_rounded, 'ID pesanan', '—'),
+          (Icons.flag_outlined, 'Status pesanan', '—'),
+          (Icons.payments_outlined, 'Payment status', '—'),
+          (Icons.history_rounded, 'Checkout version', '—'),
+          (Icons.timer_outlined, 'Payment expires at (WIB)', '—'),
+          (Icons.calendar_today_outlined, 'Created at (WIB)', '—'),
+          (Icons.local_shipping_outlined, 'Kurir', '—'),
+          (Icons.miscellaneous_services_outlined, 'Layanan', '—'),
+          (Icons.schedule_rounded, 'Estimasi kurir', '—'),
         ]),
         const SizedBox(height: 18),
-        const Text(
-          'Biaya',
-          style: TextStyle(
-            color: AdminTokens.ink,
-            fontSize: 14.5,
-            fontWeight: FontWeight.w800,
-          ),
+        const AdminSectionHeader(
+          icon: Icons.account_balance_wallet_outlined,
+          title: 'Rincian biaya',
+          subtitle: 'Subtotal produk, ongkos kirim, dan total tagihan.',
+          tint: Color(0xFFFFF4DE),
+          iconColor: Color(0xFFB45309),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         _gridPairs(const [
-          ('Subtotal', '—'),
-          ('Ongkos kirim', '—'),
-          ('Total', '—'),
+          (Icons.shopping_bag_outlined, 'Subtotal', '—'),
+          (Icons.local_shipping_outlined, 'Ongkos kirim', '—'),
+          (Icons.receipt_outlined, 'Total', '—'),
         ]),
         const SizedBox(height: 18),
         const AdminNoticeBanner(
@@ -163,7 +159,7 @@ class _AdminOrderDetailBody extends StatelessWidget {
     );
   }
 
-  Widget _gridPairs(List<(String, String)> pairs) {
+  Widget _gridPairs(List<(IconData, String, String)> pairs) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -181,26 +177,36 @@ class _AdminOrderDetailBody extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AdminTokens.surfaceMuted,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(11),
                     border: Border.all(color: AdminTokens.border),
                   ),
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        pair.$1,
-                        style: const TextStyle(
-                          color: AdminTokens.muted,
-                          fontSize: 11.5,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        pair.$2,
-                        style: const TextStyle(
-                          color: AdminTokens.ink,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
+                      Icon(pair.$1, size: 16, color: AdminTokens.teal),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              pair.$2,
+                              style: const TextStyle(
+                                color: AdminTokens.muted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              pair.$3,
+                              style: const TextStyle(
+                                color: AdminTokens.ink,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],

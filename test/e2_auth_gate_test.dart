@@ -29,7 +29,7 @@ void main() {
     await tester.tap(find.text('Lanjutkan dengan Google'));
     await tester.pump();
     expect(
-      find.text('Login Google belum dikonfigurasi untuk aplikasi ini.'),
+      find.text('Masuk dengan Google segera hadir di aplikasi ini.'),
       findsOneWidget,
     );
 

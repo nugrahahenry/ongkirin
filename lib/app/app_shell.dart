@@ -245,7 +245,10 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppSizes.compactBreakpoint;
         final desktop = constraints.maxWidth >= AppSizes.wideBreakpoint;
-        final content = IndexedStack(index: _selectedIndex, children: _roots);
+        final content = _AnimatedRootSwitcher(
+          index: _selectedIndex,
+          children: _roots,
+        );
         return Scaffold(
           body: wide && !hideChrome
               ? Row(
@@ -403,17 +406,23 @@ class _AppShellState extends State<AppShell> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedContainer(
+                AnimatedScale(
+                  scale: selected ? 1.08 : 1.0,
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 3,
+                  curve: Curves.easeOutBack,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.mint : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(selected ? selectedIcon : icon, color: color),
                   ),
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.mint : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Icon(selected ? selectedIcon : icon, color: color),
                 ),
                 const SizedBox(height: 2),
                 Flexible(
@@ -623,90 +632,213 @@ class _AppShellState extends State<AppShell> {
     required bool expanded,
   }) {
     final selected = _selectedIndex == index;
-    final fg = selected ? AppColors.teal700 : const Color(0xFF334155);
+    return _ConsumerSidebarItem(
+      icon: icon,
+      selectedIcon: selectedIcon,
+      label: label,
+      selected: selected,
+      expanded: expanded,
+      onTap: () => _selectRoot(index),
+    );
+  }
+}
+
+class _AnimatedRootSwitcher extends StatefulWidget {
+  final int index;
+  final List<Widget> children;
+
+  const _AnimatedRootSwitcher({required this.index, required this.children});
+
+  @override
+  State<_AnimatedRootSwitcher> createState() => _AnimatedRootSwitcherState();
+}
+
+class _AnimatedRootSwitcherState extends State<_AnimatedRootSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    value: 1,
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _offset = Tween<Offset>(
+    begin: const Offset(0, 0.018),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  @override
+  void didUpdateWidget(covariant _AnimatedRootSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stack = IndexedStack(index: widget.index, children: widget.children);
+    if (MediaQuery.disableAnimationsOf(context)) return stack;
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _offset, child: stack),
+    );
+  }
+}
+
+class _ConsumerSidebarItem extends StatefulWidget {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  const _ConsumerSidebarItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  @override
+  State<_ConsumerSidebarItem> createState() => _ConsumerSidebarItemState();
+}
+
+class _ConsumerSidebarItemState extends State<_ConsumerSidebarItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final expanded = widget.expanded;
+    final activeColor = selected || _hovered
+        ? AppColors.teal700
+        : const Color(0xFF334155);
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () => _selectRoot(index),
+      label: widget.label,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: Material(
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.symmetric(
-              horizontal: expanded ? 12 : 6,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              gradient: selected
-                  ? const LinearGradient(
-                      colors: [Color(0xFFCDEEE3), Color(0xFFE6F6F0)],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.symmetric(
+                horizontal: expanded ? 12 : 6,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                gradient: selected
+                    ? const LinearGradient(
+                        colors: [Color(0xFFCDEEE3), Color(0xFFE6F6F0)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      )
+                    : null,
+                color: !selected && _hovered
+                    ? AppColors.teal700.withAlpha(14)
+                    : null,
+                borderRadius: BorderRadius.circular(14),
+                border: selected
+                    ? Border.all(color: const Color(0xFF9CD4C1))
+                    : Border.all(color: Colors.transparent),
+              ),
+              child: expanded
+                  ? Row(
+                      children: [
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          width: 4,
+                          height: selected ? 22 : (_hovered ? 12 : 0),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? AppColors.teal700
+                                : AppColors.teal700.withAlpha(90),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        AnimatedScale(
+                          scale: selected ? 1.1 : (_hovered ? 1.06 : 1.0),
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            selected ? widget.selectedIcon : widget.icon,
+                            color: activeColor,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: activeColor,
+                              fontSize: 14,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     )
-                  : null,
-              borderRadius: BorderRadius.circular(14),
-              border: selected
-                  ? Border.all(color: const Color(0xFF9CD4C1))
-                  : Border.all(color: Colors.transparent),
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedScale(
+                          scale: selected ? 1.1 : (_hovered ? 1.06 : 1.0),
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOutBack,
+                          child: Icon(
+                            selected ? widget.selectedIcon : widget.icon,
+                            color: activeColor,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: activeColor,
+                              fontSize: 11,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
             ),
-            child: expanded
-                ? Row(
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 4,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.teal700
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Icon(selected ? selectedIcon : icon, color: fg, size: 22),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 14,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(selected ? selectedIcon : icon, color: fg, size: 22),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 11,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
           ),
         ),
       ),
