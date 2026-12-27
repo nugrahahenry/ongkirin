@@ -135,8 +135,8 @@ void main() {
                   courierCode: 'jne',
                 ),
                 const NeutralCourierBadge(
-                  courierName: 'SiCepat',
-                  courierCode: 'sicepat',
+                  courierName: 'REX',
+                  courierCode: 'rex',
                 ),
               ],
             ),

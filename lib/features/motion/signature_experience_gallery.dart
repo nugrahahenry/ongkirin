@@ -256,11 +256,23 @@ class _SignatureExperienceGalleryState
                         courierName: 'Wahana',
                         courierCode: 'wahana',
                       ),
+                      NeutralCourierBadge(
+                        courierName: 'Ninja Xpress',
+                        courierCode: 'ninja',
+                      ),
+                      NeutralCourierBadge(
+                        courierName: 'Sentral Cargo',
+                        courierCode: 'sentral',
+                      ),
+                      NeutralCourierBadge(
+                        courierName: 'REX',
+                        courierCode: 'rex',
+                      ),
                     ],
                   ),
                   SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Logo lokal aktif untuk JNE, J&T, Lion Parcel, POS, dan SAPX; kurir lain tetap memakai badge netral.',
+                    'Logo lokal aktif untuk 12 kurir (termasuk Ninja Xpress, SiCepat, IDE, TIKI, SPX, Wahana, Sentral Cargo); REX tetap memakai badge netral.',
                     style: TextStyle(color: AppColors.slate500, fontSize: 12),
                   ),
                 ],
