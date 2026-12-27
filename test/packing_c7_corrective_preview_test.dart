@@ -98,9 +98,9 @@ void main() {
     expect(
       tester.getSemantics(find.byKey(const ValueKey('c7-tier-standard'))),
       matchesSemantics(
-        isButton: true,
-        isSelected: true,
-        hasSelectedState: true,
+        isChecked: true,
+        hasCheckedState: true,
+        isInMutuallyExclusiveGroup: true,
         hasTapAction: true,
       ),
     );

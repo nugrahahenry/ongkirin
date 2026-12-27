@@ -15,14 +15,17 @@ import 'packing_rule_engine.dart';
 /// - `Ekstra` and `Maksimal` intentionally share the exact same `extraProtection`
 ///   boolean in [PackingRuleEngine].
 /// - CR-04 RC1, donor attempts, and CR-05 Payment Failed are excluded.
-/// - Step 2 (`Siapkan Kardus`) remains fallback awaiting reuse-icon approval.
+/// - Step 2 (`Siapkan Kardus`) previews reuse of existing category icon
+///   `ic-commerce-packaging-128.webp` (isolated preview only).
 class PackingC7CorrectivePreview extends StatefulWidget {
   const PackingC7CorrectivePreview({
     super.key,
     this.simulateMissingAssets = false,
+    this.rowArtSize = const Size(140, 116),
   });
 
   final bool simulateMissingAssets;
+  final Size rowArtSize;
 
   static const String cr01Standard256 =
       'assets/packing/edu-packing-protection-standard-cr01-rc1-256w.webp';
@@ -32,6 +35,8 @@ class PackingC7CorrectivePreview extends StatefulWidget {
       'assets/packing/edu-packing-fragile-wrap-cr03-rc1-512w.webp';
   static const String cr04FillRc2512 =
       'assets/packing/edu-packing-fragile-fill-cr04-rc2-512w.webp';
+  static const String step2CategoryIconReuse =
+      'assets/category_icons/ic-commerce-packaging-128.webp';
   static const String existingExtra512 =
       'assets/packing/edu-packing-protection-extra-512w.webp';
   static const String existingMaximum512 =
@@ -226,25 +231,33 @@ class _PackingC7CorrectivePreviewState
                 ),
               ];
               if (!rowMode) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < cards.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 10),
-                      cards[i],
+                return Semantics(
+                  container: true,
+                  label: 'Pilihan tingkat bantalan',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        cards[i],
+                      ],
                     ],
-                  ],
+                  ),
                 );
               }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < cards.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 10),
-                      Expanded(child: cards[i]),
+              return Semantics(
+                container: true,
+                label: 'Pilihan tingkat bantalan',
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < cards.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        Expanded(child: cards[i]),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               );
             },
@@ -262,85 +275,16 @@ class _PackingC7CorrectivePreviewState
     required IconData fallbackIcon,
   }) {
     final selected = _tier == choice;
-    final bg = selected ? const Color(0xFFEAF7F2) : const Color(0xFFF8FAFC);
-    // Uses UiPalette.textSecondary (#475569) on selected mint (#EAF7F2) so
-    // contrast stays comfortably above WCAG AA 4.5:1 (fixes 4.325:1 finding).
-    final subtitleColor = selected
-        ? UiPalette.textSecondary
-        : UiPalette.textMuted;
-
-    return Semantics(
-      button: true,
+    return _TierOptionCard(
+      key: ValueKey('c7-tier-wrapper-${choice.name}'),
+      inkWellKey: ValueKey('c7-tier-${choice.name}'),
+      artKey: ValueKey('c7-tier-art-${choice.name}'),
+      title: title,
+      subtitle: subtitle,
       selected: selected,
-      label: '$title. $subtitle',
-      excludeSemantics: true,
-      onTap: () => setState(() => _tier = choice),
-      child: Material(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          key: ValueKey('c7-tier-${choice.name}'),
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _tier = choice),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? AppColors.teal700 : const Color(0xFFDCE6E2),
-                width: selected ? 1.6 : 1,
-              ),
-            ),
-            child: Column(
-              children: [
-                SizedBox(
-                  key: ValueKey('c7-tier-art-${choice.name}'),
-                  width: 84,
-                  height: 84,
-                  child: AssetArtwork(
-                    assetPath: _maybeMissing(assetPath),
-                    semanticLabel: '',
-                    fit: BoxFit.contain,
-                    fallbackBuilder: (_) => DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFDCE6E2)),
-                      ),
-                      child: Icon(
-                        fallbackIcon,
-                        size: 34,
-                        color: UiPalette.textSecondary,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: subtitleColor,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      assetPath: _maybeMissing(assetPath),
+      fallbackIcon: fallbackIcon,
+      onSelect: () => setState(() => _tier = choice),
     );
   }
 
@@ -450,7 +394,7 @@ class _PackingC7CorrectivePreviewState
           ),
           const SizedBox(height: 4),
           const Text(
-            'Status: PLACEMENT_PROPOSAL_HOLD — tidak dimasukkan ke selector 84 dp maupun thumbnail panduan.',
+            'G02: APPROVED (isolated preview only · bukan production) — tidak dimasukkan ke selector 84 dp maupun thumbnail panduan.',
             style: TextStyle(
               color: Color(0xFF8A5A00),
               fontSize: 12,
@@ -553,8 +497,8 @@ class _PackingC7CorrectivePreviewState
         title: 'Siapkan Kardus',
         body: 'Gunakan kardus dengan ruang buffer di seluruh sisi dalam.',
         icon: Icons.inventory_2_outlined,
-        assetPath: null,
-        note: 'Tetap fallback · menunggu persetujuan reuse icon.',
+        assetPath: PackingC7CorrectivePreview.step2CategoryIconReuse,
+        note: 'Reuse preview · ic-commerce-packaging-128.webp (isolated only).',
       ),
       _C7StepData(
         step: 3,
@@ -598,9 +542,12 @@ class _PackingC7CorrectivePreviewState
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Row: 116 × 92 dp · Stack (< 340 dp): lebar penuh × 120 dp · Text scale ≥ 1.6x kembali ke ikon + teks.',
-            style: TextStyle(color: UiPalette.textSecondary, fontSize: 12.5),
+          Text(
+            'Row: ${widget.rowArtSize.width.toInt()} × ${widget.rowArtSize.height.toInt()} dp · Stack (< 340 dp): lebar penuh × 120 dp · Text scale ≥ 1.6x kembali ke ikon + teks.',
+            style: const TextStyle(
+              color: UiPalette.textSecondary,
+              fontSize: 12.5,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           for (var i = 0; i < steps.length; i++) ...[
@@ -663,17 +610,29 @@ class _PackingC7CorrectivePreviewState
                 final art = ExcludeSemantics(
                   child: Container(
                     key: ValueKey('c7-step-art-${data.step}'),
-                    width: sideBySide ? 116 : double.infinity,
-                    height: sideBySide ? 92 : 120,
+                    width: sideBySide
+                        ? widget.rowArtSize.width
+                        : double.infinity,
+                    height: sideBySide ? widget.rowArtSize.height : 120,
                     color: const Color(0xFFEAF7F2),
                     alignment: Alignment.bottomCenter,
+                    padding: data.step == 2
+                        ? const EdgeInsets.all(14)
+                        : EdgeInsets.zero,
                     child: AssetArtwork(
                       assetPath: _maybeMissing(data.assetPath!),
                       semanticLabel: '',
                       fit: BoxFit.contain,
-                      alignment: Alignment.bottomCenter,
-                      fallbackBuilder: (_) =>
-                          Icon(data.icon, size: 32, color: AppColors.teal700),
+                      alignment: data.step == 2
+                          ? Alignment.center
+                          : Alignment.bottomCenter,
+                      fallbackBuilder: (_) => Center(
+                        child: Icon(
+                          data.icon,
+                          size: 32,
+                          color: AppColors.teal700,
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -723,6 +682,141 @@ class _PackingC7CorrectivePreviewState
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _TierOptionCard extends StatefulWidget {
+  const _TierOptionCard({
+    super.key,
+    required this.inkWellKey,
+    required this.artKey,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.assetPath,
+    required this.fallbackIcon,
+    required this.onSelect,
+  });
+
+  final Key inkWellKey;
+  final Key artKey;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final String assetPath;
+  final IconData fallbackIcon;
+  final VoidCallback onSelect;
+
+  @override
+  State<_TierOptionCard> createState() => _TierOptionCardState();
+}
+
+class _TierOptionCardState extends State<_TierOptionCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final bg = selected ? const Color(0xFFEAF7F2) : const Color(0xFFF8FAFC);
+    // Uses UiPalette.textSecondary (#475569) on selected mint (#EAF7F2) so
+    // contrast stays comfortably above WCAG AA 4.5:1 (fixes 4.325:1 finding).
+    final subtitleColor = selected
+        ? UiPalette.textSecondary
+        : UiPalette.textMuted;
+
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      label: '${widget.title}. ${widget.subtitle}',
+      excludeSemantics: true,
+      onTap: widget.onSelect,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: _focused
+              ? const [
+                  BoxShadow(
+                    color: Color(0x550F766E),
+                    blurRadius: 0,
+                    spreadRadius: 3,
+                  ),
+                ]
+              : const [],
+        ),
+        child: Material(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            key: widget.inkWellKey,
+            borderRadius: BorderRadius.circular(14),
+            onFocusChange: (value) {
+              if (mounted) setState(() => _focused = value);
+            },
+            onTap: widget.onSelect,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _focused || selected
+                      ? AppColors.teal700
+                      : const Color(0xFFDCE6E2),
+                  width: _focused ? 2.2 : (selected ? 1.6 : 1),
+                ),
+              ),
+              child: Column(
+                children: [
+                  SizedBox(
+                    key: widget.artKey,
+                    width: 84,
+                    height: 84,
+                    child: AssetArtwork(
+                      assetPath: widget.assetPath,
+                      semanticLabel: '',
+                      fit: BoxFit.contain,
+                      fallbackBuilder: (_) => DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFDCE6E2)),
+                        ),
+                        child: Icon(
+                          widget.fallbackIcon,
+                          size: 34,
+                          color: UiPalette.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.navy900,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    widget.subtitle,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: subtitleColor,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
