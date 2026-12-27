@@ -1,18 +1,18 @@
 # AD-05 Backend Admin Contract
 
-Status peninjauan pada basis backend **b4b68f5**. Kontrak v1 di bawah siap untuk binding DTO dengan fixture offline. Aktivasi A1 memerlukan verifikasi hosted dan persetujuan owner. Nama ADM adalah ID operasi logis. URL serta transport Edge/RPC ditetapkan saat deployment disetujui.
+Peninjauan dimulai pada basis backend **b4b68f5**. Kontrak v1 siap untuk binding DTO dengan fixture offline. Route A1 lokal adalah `admin-read-v1`. Aktivasi hosted memerlukan verifikasi pada proyek demo dan persetujuan owner.
 
 Sumber pengambilan keputusan: AD-05 v1.0, khususnya Decision Gates, Operation Contract dan Field Allowlist. SHA-256 arsip: AFF5DE5079EE559B8F795C48D9679DD670CC704B5B23C63C13349254246B01BD. A1 hanya ADM-CAP (ADM-AUTH), ADM-STORES dan ADM-PROFILE. A2 menangani katalog. A3 menangani mutasi katalog. A4 menangani pesanan. A5 sign-off.
 
 | Gate | Status | Keputusan dan bukti yang diperlukan |
 | --- | --- | --- |
-| G02 | Blocker hosted dan keputusan owner | Inspeksi grants, RLS, definisi RPC, hash/source Edge dan status autentikasi deployment. Owner memilih environment dan operator UUID. Uji sesi dicabut dan operator diturunkan rolenya sebelum live binding. |
+| G02 | Lulus Auth lokal, verifikasi hosted tertahan | Periksa grants, definisi RPC, konfigurasi Auth dan target demo. Owner menetapkan operator demo. Smoke hosted memeriksa sesi dicabut dan role akses sebelum live binding. |
 | G03 | Kontrak A1/A2 siap untuk fixture, aktivasi tertahan | Pisahkan audit lama dari kontrak v1. Gunakan scope katalog demo eksplisit, keyset paging dan query SQL snapshot untuk metrik. Buktikan data hosted dan batas akses dahulu. |
 | G04 | Keputusan owner | Usulan T=5 inklusif. Harga nol diizinkan pada draft, aktivasi mensyaratkan harga positif. Allowlist gambar kosong hingga origin dan bucket publik disetujui. Category ID authoritative dari DB. |
 | G05 | Disabled dan menunggu owner | Kontrak empat mutasi dirancang. Tambahkan baseline concurrency, revision, audit dan idempotency terlebih dahulu di DB disposable setelah implementasi. |
 | G06 | Blocker scope dan keputusan owner | Tentukan tujuan, cohort demo yang dapat dibuktikan dan grants terpisah. PII tetap disabled. |
 | G07 | Kontrak kandidat, paritas belum disahkan | A1 store demo dan own profile siap untuk fixture. A4 membutuhkan classifier identik dan sumber resumability/rotation yang terverifikasi. |
-| G08 | Validasi lokal dan hosted terpisah | Status suite pada catatan pengujian. Transport ADM baru memerlukan pengujian per status dan invalidasi sesi secara aktual. |
+| G08 | Tujuh skenario Supabase lokal lulus | Runner membuktikan admin 200 dan user biasa 403 pada tiga operasi, serta 401 setelah sesi admin dicabut. Smoke hosted menunggu target demo yang terverifikasi. |
 | G09 | Menunggu verifikasi dan persetujuan owner | Data-plane tetap gated. Aktifkan A1 per operasi setelah review, dengan rollback yang bisa diuji. |
 
 ## Kondisi admin-audit-v2
@@ -108,7 +108,7 @@ Response v1 error berisi code dari allowlist, request correlation ID generik, da
 | `psql` service_role, `apply_verified_payment_v2` pada order fixture | deny → ignored dengan stok held, capture dengan provider transaction ID baru → applied, kirim ulang event yang sama → duplicate. Order processing/paid, sesi terminal, reservation dan cart claim consumed satu kali, stok 4 → 3 dan reserved_stock 0. |
 | `curl` OPTIONS ke Edge hosted | HTTP 204. Dashboard Supabase ditolak oleh saved origin policy, sehingga SQL hosted, deployed grants/RLS/definisi dan versi Edge tidak bisa diverifikasi dari sesi ini. |
 
-Tes database memakai quote dan event sintetis, termasuk ID lokasi, tanpa memanggil provider. E2E consumer melalui login Supabase asli, Edge hosted, Midtrans Sandbox, dan browser belum dijalankan dalam review ini. Capability v1, 401/403/404/409/422/429/503, revocation dan cross-user read ADM baru belum diuji pada runtime karena endpoint belum ada. Tidak ada deploy, provisioning, aktivasi, perubahan RLS/privilege remote, akses PII atau transaksi provider dalam review ini.
+Tes database awal memakai quote dan event sintetis, termasuk ID lokasi, tanpa memanggil provider. E2E consumer melalui Edge hosted, Midtrans Sandbox, dan browser belum dijalankan dalam review ini. Endpoint ADM v1 ditambahkan setelah pengujian awal ini. Bukti runtime A1 tercatat di bawah. Tidak ada deploy, provisioning, aktivasi, perubahan RLS/privilege remote, akses PII atau transaksi provider dalam review awal.
 
 Hash definisi PostgreSQL 18.4 disposable untuk pembanding. Bila versi server atau deparser berbeda dan hash tidak cocok, tinjau definisinya sebelum menyimpulkan drift.
 
@@ -138,4 +138,35 @@ migration repo, lalu jalankan `ad05_local_fixture.sql` dan
 [ad05_admin_a1_local.sql](ad05_admin_a1_local.sql) dengan `psql -X -v ON_ERROR_STOP=1 -f`.
 Uji SQL mencakup grants tertutup, role/capability, scope toko, profil sendiri,
 dan sesi dicabut. Stub Auth dan test handler Node dipakai di lokal. Smoke
-Supabase Auth serta Edge gateway yang terpasang masih menjadi gate demo.
+Supabase Auth serta Edge gateway yang terpasang masih menjadi gate demo hosted.
+
+## Bukti smoke Supabase lokal dan gate demo hosted
+
+Commit `8c78686` diuji lewat Supabase CLI 3.7.0, Docker Linux 29.7.2 dan
+Edge Runtime 1.82.0. Seluruh 25 migrasi berhasil jalan dalam stack disposable.
+Runner membuat sesi melalui Auth lokal sungguhan. Ketiga operasi mengembalikan
+200 untuk admin dan 403 untuk buyer. Profil admin cocok dengan ID caller.
+Daftar toko hanya memuat fixture yang disetujui dalam scope demo. Token admin
+yang sama menerima `401 AUTH_REQUIRED` setelah logout. Kedua sesi fixture sudah
+tidak ada pada pemeriksaan database. Stack dan fixture sementara dibersihkan.
+
+SDK Supabase JS 2.121.0 dibundel dari paket terverifikasi hanya di workdir uji
+karena trust store container menolak sertifikat npm. Validasi TLS tetap aktif.
+Source repository yang diuji tetap pada `8c78686`.
+
+1. Verifikasi identitas proyek hosted demo dan akses yang sesuai. Sampai tahap ini selesai, status A1 hosted tertahan.
+2. Untuk proyek demo tersebut, jalankan [SQL preflight A1](ad05_a1_database_preflight.sql) sebelum dan sesudah migrasi yang disetujui. Sebelum instalasi A1, objek A1 bisa tercatat belum ada. Setelah instalasi, `database_checks_pass` harus `true`. Selidiki selisih hash fungsi dengan membandingkan definisi yang dipasang terhadap baseline dan versi PostgreSQL.
+3. Periksa konfigurasi Auth dan Edge pada demo. Pastikan `ongkirin_admin` tidak diekspos di pengaturan Data API. Siapkan operator dan toko yang hanya dipakai untuk demo setelah ada persetujuan. Jalankan runner dengan sesi Auth asli, lalu verifikasi gate kembali tertutup bila smoke gagal.
+
+SQL preflight hanya membaca katalog PostgreSQL. Hasil metadata tidak menjadi
+bukti health Edge, kecocokan issuer, atau penegakan revocation hosted.
+
+Preflight lulus pada PostgreSQL 18 disposable setelah 25 migrasi. Ia gagal
+sebelum migrasi A1, saat `PUBLIC` diberi `EXECUTE`, saat `authenticated`
+mendapat grant kolom allowlist, dan saat `auth.sessions.not_after` hilang.
+Ketiga simulasi drift dibatalkan dan hasil baseline kembali lulus.
+
+| RPC A1 | SHA-256 definisi dengan line ending LF pada PostgreSQL 18 |
+| --- | --- |
+| `public.admin_read_v1(uuid,uuid,text)` | `f8d8d3060795e81d40bf47b5538b8349d6a68c77a402cecee1c997fb3c90f9b1` |
+| `ongkirin_admin.read_a1(uuid,uuid,text)` | `86be079d170fcff73a46a6e16411d0a36e574b08b04bb70dbd20875c7fdbbeb5` |
