@@ -356,7 +356,7 @@ void main() {
   );
 
   testWidgets(
-    'Mobile uses bottom navigation bar with Tentang and Profil menu',
+    'Mobile uses bottom navigation bar with Analitik and Profil/Tentang menu',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -374,8 +374,11 @@ void main() {
 
       expect(find.text('Beranda'), findsOneWidget);
       expect(find.text('Toko'), findsOneWidget);
-      expect(find.text('Tentang'), findsOneWidget);
+      expect(find.text('Analitik'), findsOneWidget);
       expect(find.byTooltip('Menu profil'), findsOneWidget);
+      await tester.tap(find.byTooltip('Menu profil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tentang'), findsOneWidget);
       expect(find.text('State preview'), findsNothing);
       expect(tester.takeException(), isNull);
     },

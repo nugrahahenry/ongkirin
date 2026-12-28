@@ -24,6 +24,14 @@ class AdminStoreList extends StatelessWidget {
           subtitle:
               'Kelola titik asal pengiriman untuk perhitungan ongkos kirim dan pemenuhan pesanan.',
           icon: Icons.storefront_rounded,
+          gradient: LinearGradient(
+            colors: [Color(0xFFD9F2E8), Color(0xFFEEF8F4), Color(0xFFFFF7E8)],
+            stops: [0.0, 0.6, 1.0],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderColor: Color(0xFFBCE2D5),
+          motifAsset: 'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
         ),
         const SizedBox(height: 16),
         const AdminNoticeBanner(

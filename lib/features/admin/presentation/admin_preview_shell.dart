@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/brand_logo.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
 import 'admin_tokens.dart';
 
-enum AdminPreviewPage { dashboard, products, orders, stores, profile, about }
+enum AdminPreviewPage {
+  dashboard,
+  products,
+  orders,
+  stores,
+  analytics,
+  profile,
+  about,
+}
 
 extension AdminPreviewPageLabel on AdminPreviewPage {
   String get label => switch (this) {
@@ -13,6 +22,7 @@ extension AdminPreviewPageLabel on AdminPreviewPage {
     AdminPreviewPage.products => 'Produk',
     AdminPreviewPage.orders => 'Pesanan',
     AdminPreviewPage.stores => 'Toko pengiriman',
+    AdminPreviewPage.analytics => 'Analitik',
     AdminPreviewPage.profile => 'Profil',
     AdminPreviewPage.about => 'Tentang',
   };
@@ -22,6 +32,7 @@ extension AdminPreviewPageLabel on AdminPreviewPage {
     AdminPreviewPage.products => 'Produk',
     AdminPreviewPage.orders => 'Pesanan',
     AdminPreviewPage.stores => 'Toko',
+    AdminPreviewPage.analytics => 'Analitik',
     AdminPreviewPage.profile => 'Profil',
     AdminPreviewPage.about => 'Tentang',
   };
@@ -31,6 +42,7 @@ extension AdminPreviewPageLabel on AdminPreviewPage {
     AdminPreviewPage.products => Icons.inventory_2_outlined,
     AdminPreviewPage.orders => Icons.receipt_long_outlined,
     AdminPreviewPage.stores => Icons.storefront_outlined,
+    AdminPreviewPage.analytics => Icons.insights_outlined,
     AdminPreviewPage.profile => Icons.person_outline_rounded,
     AdminPreviewPage.about => Icons.info_outline_rounded,
   };
@@ -40,6 +52,7 @@ extension AdminPreviewPageLabel on AdminPreviewPage {
     AdminPreviewPage.products => Icons.inventory_2_rounded,
     AdminPreviewPage.orders => Icons.receipt_long_rounded,
     AdminPreviewPage.stores => Icons.storefront_rounded,
+    AdminPreviewPage.analytics => Icons.insights_rounded,
     AdminPreviewPage.profile => Icons.person_rounded,
     AdminPreviewPage.about => Icons.info_rounded,
   };
@@ -50,7 +63,16 @@ const List<AdminPreviewPage> _primaryNavPages = [
   AdminPreviewPage.products,
   AdminPreviewPage.orders,
   AdminPreviewPage.stores,
+  AdminPreviewPage.analytics,
   AdminPreviewPage.about,
+];
+
+const List<AdminPreviewPage> _mobileNavPages = [
+  AdminPreviewPage.dashboard,
+  AdminPreviewPage.products,
+  AdminPreviewPage.orders,
+  AdminPreviewPage.stores,
+  AdminPreviewPage.analytics,
 ];
 
 /// Mobile-first Modern Operational Workspace shell for AD-05 / A0.
@@ -200,8 +222,8 @@ class AdminPreviewShell extends StatelessWidget {
   }) {
     return SizedBox(
       width: railWidth,
-      child: ColoredBox(
-        color: AdminTokens.surface,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppGradients.sidebarVertical),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -504,6 +526,8 @@ class AdminPreviewShell extends StatelessWidget {
                 onSelected: (action) {
                   if (action == 'account') {
                     onPageChanged(AdminPreviewPage.profile);
+                  } else if (action == 'about') {
+                    onPageChanged(AdminPreviewPage.about);
                   } else if (action == 'logout') {
                     _showLogoutPreviewDialog(headerContext);
                   }
@@ -520,6 +544,20 @@ class AdminPreviewShell extends StatelessWidget {
                         ),
                         SizedBox(width: 10),
                         Text('Ke akun'),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem<String>(
+                    value: 'about',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 19,
+                          color: AdminTokens.ink,
+                        ),
+                        SizedBox(width: 10),
+                        Text('Tentang'),
                       ],
                     ),
                   ),
@@ -588,7 +626,7 @@ class AdminPreviewShell extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
             children: [
-              for (final item in _primaryNavPages)
+              for (final item in _mobileNavPages)
                 Expanded(
                   child: _buildBottomNavItem(item: item, showLabel: showLabels),
                 ),
@@ -730,13 +768,7 @@ class _AdminSidebarNavItemState extends State<_AdminSidebarNavItem> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    gradient: selected
-                        ? const LinearGradient(
-                            colors: [Color(0xFFCDEEE3), Color(0xFFE7F6F0)],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          )
-                        : null,
+                    gradient: selected ? AppGradients.activeNavPill : null,
                     color: !selected && _hovered
                         ? AdminTokens.teal.withAlpha(14)
                         : null,

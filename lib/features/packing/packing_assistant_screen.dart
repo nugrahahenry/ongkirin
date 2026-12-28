@@ -125,48 +125,104 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
 
   Widget _buildIntroBanner() {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: AppGradients.signatureMint,
         borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'ASISTEN PACKING · PREVIEW',
-            style: TextStyle(
-              color: AppColors.teal700,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.7,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Panduan ukuran kemasan',
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
-          ),
-          SizedBox(height: 6),
-          Text(
-            PackingRecommendation.sizeOnlyNotice,
-            style: TextStyle(
-              color: AppColors.slate500,
-              fontSize: 13.5,
-              height: 1.45,
-            ),
+        border: Border.all(color: const Color(0xFFC2E3D7)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.teal700.withAlpha(14),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadii.card + 4),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.24,
+                  child: Image.asset(
+                    'assets/brand/motifs/brand-bg-header-wave-mint.png',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topRight,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withAlpha(224),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFC2E3D7)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.teal700.withAlpha(18),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.inventory_2_rounded,
+                      color: AppColors.teal700,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ASISTEN PACKING · PREVIEW',
+                          style: TextStyle(
+                            color: AppColors.teal700,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Panduan ukuran kemasan',
+                          style: TextStyle(
+                            color: AppColors.navy900,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          PackingRecommendation.sizeOnlyNotice,
+                          style: TextStyle(
+                            color: UiPalette.textSecondary,
+                            fontSize: 13.5,
+                            height: 1.42,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -177,7 +233,14 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadii.card + 2),
-        border: Border.all(color: const Color(0xFFE2ECE8)),
+        border: Border.all(color: const Color(0xFFDDEAE5)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(9),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: child,
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'admin_about_view.dart';
+import 'admin_analytics_view.dart';
 import 'admin_dashboard_view.dart';
 import 'admin_order_list.dart';
 import 'admin_own_profile.dart';
@@ -99,6 +100,10 @@ class _AdminPreviewWorkspaceState extends State<AdminPreviewWorkspace> {
         onRetryPreview: _refreshPreview,
       ),
       AdminPreviewPage.stores => AdminStoreList(
+        phase: _nonCatalogPhase(),
+        onRetryPreview: _refreshPreview,
+      ),
+      AdminPreviewPage.analytics => AdminAnalyticsView(
         phase: _nonCatalogPhase(),
         onRetryPreview: _refreshPreview,
       ),

@@ -392,7 +392,8 @@ class AdminCard extends StatelessWidget {
 }
 
 /// Shared friendly page heading with icon badge, eyebrow label, title, subtitle,
-/// and optional trailing action button.
+/// Branded subtle gradient hero card with icon badge, eyebrow, title, subtitle,
+/// optional decorative brand motif, and optional trailing action button.
 class AdminPageHeading extends StatelessWidget {
   const AdminPageHeading({
     super.key,
@@ -401,6 +402,9 @@ class AdminPageHeading extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     this.trailing,
+    this.gradient,
+    this.borderColor,
+    this.motifAsset = 'assets/brand/motifs/brand-bg-header-wave-mint.png',
   });
 
   final String eyebrow;
@@ -408,6 +412,9 @@ class AdminPageHeading extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final Widget? trailing;
+  final Gradient? gradient;
+  final Color? borderColor;
+  final String? motifAsset;
 
   @override
   Widget build(BuildContext context) {
@@ -416,19 +423,24 @@ class AdminPageHeading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 46,
-          height: 46,
+          width: 48,
+          height: 48,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AdminTokens.mint, AdminTokens.mintSoft],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: Colors.white.withAlpha(224),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AdminTokens.mintBorder),
+            border: Border.all(
+              color: (borderColor ?? AdminTokens.mintBorder).withAlpha(220),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x140F766E),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            ],
           ),
           alignment: Alignment.center,
-          child: Icon(icon, size: 23, color: AdminTokens.tealDark),
+          child: Icon(icon, size: 24, color: AdminTokens.tealDark),
         ),
         const SizedBox(width: 14),
         Flexible(
@@ -445,13 +457,60 @@ class AdminPageHeading extends StatelessWidget {
         ),
       ],
     );
-    if (trailing == null) return titleBlock;
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 14,
-      runSpacing: 12,
-      children: [titleBlock, trailing!],
+    return Container(
+      decoration: BoxDecoration(
+        gradient:
+            gradient ??
+            const LinearGradient(
+              colors: [AdminTokens.mint, Color(0xFFEEF8F4), Colors.white],
+              stops: [0.0, 0.58, 1.0],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor ?? AdminTokens.mintBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0E0F766E),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          children: [
+            if (motifAsset != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: 0.24,
+                    child: Image.asset(
+                      motifAsset!,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.topRight,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              child: trailing == null
+                  ? titleBlock
+                  : Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 14,
+                      runSpacing: 12,
+                      children: [titleBlock, trailing!],
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

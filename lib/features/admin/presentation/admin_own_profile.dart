@@ -24,6 +24,13 @@ class AdminOwnProfile extends StatelessWidget {
           subtitle:
               'Ringkasan identitas sesi milikmu sendiri beserta status verifikasi akses server.',
           icon: Icons.manage_accounts_rounded,
+          gradient: LinearGradient(
+            colors: [Color(0xFFD9F2E8), Color(0xFFF3FAF7), Color(0xFFFFFFFF)],
+            stops: [0.0, 0.58, 1.0],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderColor: Color(0xFFC4E4D8),
         ),
         const SizedBox(height: 16),
         const AdminNoticeBanner(

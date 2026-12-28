@@ -205,13 +205,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: AppGradients.premiumTealSoft,
         borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
+        border: Border.all(color: const Color(0xFFBCE3DA)),
         boxShadow: [
           BoxShadow(
             color: AppColors.teal700.withAlpha(16),
@@ -225,28 +221,56 @@ class _OrdersScreenState extends State<OrdersScreen> {
           ),
           fit: BoxFit.cover,
           alignment: Alignment.topRight,
-          opacity: .24,
+          opacity: .28,
         ),
       ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            'Riwayat Pesanan',
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: AppGradients.premiumTeal,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.teal700.withAlpha(48),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.receipt_long_rounded,
+              color: Colors.white,
+              size: 24,
             ),
           ),
-          SizedBox(height: AppSpacing.xs),
-          Text(
-            'Lihat status dan ringkasan pesanan dari akun yang sedang aktif.',
-            style: TextStyle(
-              color: AppColors.slate500,
-              height: 1.38,
-              fontWeight: FontWeight.w500,
+          const SizedBox(width: AppSpacing.md),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Riwayat Pesanan',
+                  style: TextStyle(
+                    color: AppColors.navy900,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.4,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Lihat status dan ringkasan pesanan dari akun yang sedang aktif.',
+                  style: TextStyle(
+                    color: AppColors.slate500,
+                    height: 1.38,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

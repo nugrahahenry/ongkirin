@@ -111,6 +111,13 @@ class _AdminProductListState extends State<AdminProductList> {
       subtitle:
           'Kelola katalog kemasan, pantau stok tersedia, dan atur status tayang produk.',
       icon: Icons.inventory_2_rounded,
+      gradient: const LinearGradient(
+        colors: [Color(0xFFD9F2E8), Color(0xFFF3FAF7), Color(0xFFFFF5DF)],
+        stops: [0.0, 0.56, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderColor: const Color(0xFFC2E3D7),
       trailing: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
         child: FilledButton.icon(

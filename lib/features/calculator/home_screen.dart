@@ -259,11 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
               );
         return DecoratedBox(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            gradient: AppGradients.signatureMint,
             borderRadius: BorderRadius.circular(AppRadii.card + 4),
             border: Border.all(color: const Color(0xFFC8E7DC)),
             boxShadow: [

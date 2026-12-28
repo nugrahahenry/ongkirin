@@ -4,8 +4,9 @@ import 'admin_preview_state.dart';
 import 'admin_tokens.dart';
 
 /// Filter controls for `AdminProductList`. Any change resets pagination cursor
-/// (page 1 in offline preview).
-class AdminCatalogFilterBar extends StatelessWidget {
+/// (page 1 in offline preview). On narrow viewports, secondary filters collapse
+/// behind a compact toggle pill so product cards appear immediately above the fold.
+class AdminCatalogFilterBar extends StatefulWidget {
   const AdminCatalogFilterBar({
     super.key,
     required this.searchController,
@@ -28,7 +29,34 @@ class AdminCatalogFilterBar extends StatelessWidget {
   final ValueChanged<AdminProductStatusFilter> onStatusChanged;
 
   @override
+  State<AdminCatalogFilterBar> createState() => _AdminCatalogFilterBarState();
+}
+
+class _AdminCatalogFilterBarState extends State<AdminCatalogFilterBar> {
+  bool _filtersExpanded = false;
+
+  int get _activeSecondaryCount {
+    var count = 0;
+    if (widget.selectedCategory != null &&
+        widget.selectedCategory!.isNotEmpty) {
+      count++;
+    }
+    if (widget.typeFilter != AdminProductTypeFilter.all) count++;
+    if (widget.statusFilter != AdminProductStatusFilter.all) count++;
+    return count;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final searchController = widget.searchController;
+    final selectedCategory = widget.selectedCategory;
+    final typeFilter = widget.typeFilter;
+    final statusFilter = widget.statusFilter;
+    final onSearchChanged = widget.onSearchChanged;
+    final onCategoryChanged = widget.onCategoryChanged;
+    final onTypeChanged = widget.onTypeChanged;
+    final onStatusChanged = widget.onStatusChanged;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -211,16 +239,105 @@ class AdminCatalogFilterBar extends StatelessWidget {
             ],
           );
         }
+        final activeCount = _activeSecondaryCount;
+        final reduced = MediaQuery.disableAnimationsOf(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            searchField,
-            const SizedBox(height: 12),
-            categoryField,
-            const SizedBox(height: 12),
-            typeField,
-            const SizedBox(height: 12),
-            statusField,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('admin-product-search'),
+                    controller: searchController,
+                    onChanged: onSearchChanged,
+                    decoration: InputDecoration(
+                      hintText: 'Cari nama atau SKU...',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 19,
+                        color: AdminTokens.teal,
+                      ),
+                      suffixIcon: searchController.text.isNotEmpty
+                          ? IconButton(
+                              tooltip: 'Hapus pencarian',
+                              onPressed: () {
+                                searchController.clear();
+                                onSearchChanged('');
+                              },
+                              icon: const Icon(Icons.close_rounded, size: 17),
+                            )
+                          : null,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('admin-filter-toggle'),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _filtersExpanded || activeCount > 0
+                        ? AdminTokens.mintSoft
+                        : AdminTokens.surface,
+                    foregroundColor: _filtersExpanded || activeCount > 0
+                        ? AdminTokens.tealDark
+                        : AdminTokens.ink,
+                    side: BorderSide(
+                      color: _filtersExpanded || activeCount > 0
+                          ? AdminTokens.teal
+                          : AdminTokens.borderStrong,
+                    ),
+                    minimumSize: const Size(0, AdminTokens.minTouch),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AdminTokens.controlRadius,
+                      ),
+                    ),
+                  ),
+                  onPressed: () =>
+                      setState(() => _filtersExpanded = !_filtersExpanded),
+                  icon: Badge(
+                    isLabelVisible: activeCount > 0,
+                    label: Text('$activeCount'),
+                    backgroundColor: AdminTokens.teal,
+                    child: Icon(
+                      _filtersExpanded
+                          ? Icons.expand_less_rounded
+                          : Icons.tune_rounded,
+                      size: 18,
+                    ),
+                  ),
+                  label: const Text('Filter'),
+                ),
+              ],
+            ),
+            AnimatedSize(
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _filtersExpanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          categoryField,
+                          const SizedBox(height: 10),
+                          typeField,
+                          const SizedBox(height: 10),
+                          statusField,
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           ],
         );
       },

@@ -86,6 +86,13 @@ class _AdminOrderListState extends State<AdminOrderList> {
       subtitle:
           'Pantau alur pesanan, status pembayaran, dan tinjauan pengiriman dengan aman.',
       icon: Icons.receipt_long_rounded,
+      gradient: const LinearGradient(
+        colors: [Color(0xFFD3ECE8), Color(0xFFECF8F6), Color(0xFFFFF1D6)],
+        stops: [0.0, 0.58, 1.0],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderColor: const Color(0xFFBCE0DA),
       trailing: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
         child: OutlinedButton.icon(
