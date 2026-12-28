@@ -1,0 +1,49 @@
+# Kontrak Admin A1–A2
+
+Baseline `origin/main` pada `105a2ba`. [AD-05](ad05_backend_readiness.md) memuat keputusan G02–G09. [Fixture v1](ad05_read_contract_v1.json) tetap menjadi referensi bentuk A1 dan ilustrasi DTO fase selanjutnya.
+
+## A1 yang tersedia di source
+
+`POST admin-read-v1` menerima body `{"operation":"ADM-CAP"}` atau salah satu operasi di bawah. Scope ditentukan server. A1 menolak filter, ID target, query string, dan field tambahan.
+
+| Operation | Scope | Data |
+| --- | --- | --- |
+| `ADM-CAP` | `own` | `role`, `capabilities[]` dari capability database terkini. |
+| `ADM-PROFILE` | `own` | `id`, `full_name`, `role` milik caller. |
+| `ADM-STORES` | `demo` | `items[]` berisi `id`, `name`, `district`, `city`, `province`, `address_line`, `rajaongkir_location_id`, `packing_weight_grams`. Hanya toko aktif yang di-allowlist dengan alamat fasilitas cocok. Koordinat diperiksa rentangnya di DB tetapi tidak dikirim. Lokasi peta tetap membutuhkan bukti koordinat terverifikasi. Urutan nama lalu ID. |
+
+Envelope v1 memuat `schema_version`, `operation`, `scope_label`, `as_of`, `data_status`, dan `data`. Auth memverifikasi bearer sebelum Edge meneruskan subject/session ke RPC service-only. SQL mengecek kecocokan sesi, `not_after`, konfirmasi, ban, role, dan capability saat request. `UserProfile.isAdmin` tidak dipakai sebagai otorisasi. `Cache-Control: no-store`. Gate `ONGKIRIN_ADMIN_A1_ENABLED` default tertutup. Pada gate terbuka, sesi invalid/dicabut mendapat 401 dan caller tanpa capability mendapat 403. Gate tertutup atau backend tidak sehat memberi 503. Preflight DB tidak menggantikan smoke Auth/Edge pada target demo.
+
+## A2 kandidat read-only
+
+| Operation | Scope | Definisi dan kesiapan |
+| --- | --- | --- |
+| `ADM-METRICS-P` | `demo` | `active_products` = jumlah SKU demo aktif. `low_stock` = jumlah SKU demo aktif dengan `available_qty <= T`. Usulan `T=5`, termasuk nol, menunggu owner. Agregat pada snapshot SQL yang sama. |
+| `ADM-CATALOG-L` | `demo` | DTO katalog AD-05 dengan ID/slug/SKU, nama/deskripsi, `category_id` authoritative, harga Rupiah integer, berat gram nullable, unit, image URL nullable, `stock`, `reserved_stock`, `available_qty`, `is_active`, `is_bundle`, `is_demo`, `integrity_flags`. `available_qty = stock - reserved_stock` hanya saat valid. Nilai hilang atau `reserved_stock > stock` memberi `null` + flag; jangan jepit agar tampak valid. |
+| `ADM-METRICS-O` | `isolated_demo` | Fase akses order (AD-05 A4, G06–G07). `pending_payment` = v2 `status_kind = pending` atau `attemptFailed` yang masih dapat dibayar, dengan review precedence. `fulfillment_review` = jumlah v2 dengan flag database `true`, terpisah dari classifier review gabungan. Jika evidence belum cukup untuk menentukan jumlah exact, metrik tersebut unavailable. |
+| `ADM-ORDER-L` | `isolated_demo` | Fase A4. Allowlist default: `id`, `invoice_number`, `status`, `payment_status`, `fulfillment_review`, `total`, `courier_name`, `courier_service`, `checkout_version`, `created_at`, `status_kind`, `status_group`. Tidak menyertakan data penerima, alamat, telepon, email, user ID, token/URL Snap atau ID/payload provider. Detail, PII dan ekspor di luar scope, masing-masing perlu keputusan owner. |
+
+Nama snake_case di atas adalah target wire untuk kontrak baru yang belum deploy. Adapter fixture v1 memetakan `activeProducts` → `active_products`, `lowStock` → `low_stock`, `pendingPayment` → `pending_payment`, `reviewFlag` → `fulfillment_review`, `available_quantity` → `available_qty`. Pertahankan bentuk A1 v1. Metrik produk dan pesanan dipanggil dengan capability terpisah, lalu dipetakan ke dashboard. Contoh agregat produk sintetis dengan scope terverifikasi kosong:
+
+```json
+{
+  "schema_version": 2,
+  "operation": "ADM-METRICS-P",
+  "scope_label": "demo",
+  "as_of": "2026-01-01T00:00:00Z",
+  "data_status": "ready",
+  "data": {
+    "active_products": { "value": 0, "status": "ready" },
+    "low_stock": { "value": null, "status": "unavailable" },
+    "low_stock_threshold": null
+  }
+}
+```
+
+`ready/0` memerlukan scope dan sumber yang valid serta hasil hitung exact nol. `unavailable/null` berlaku untuk metrik yang sumber, scope, threshold, atau classifier belum sah. Bila seluruh operasi gagal/tertutup kembalikan envelope error dengan `data: null` dan kode tetap. Jangan menghitung dari halaman list atau merge hasil delapan request REST. Gunakan satu statement snapshot, allowlist kolom dan capability spesifik per operasi. Katalog `is_demo IS TRUE` wajib. Order memakai proyek demo terisolasi yang telah dibuktikan, atau lineage immutable yang akan ditetapkan terpisah. Jangan infer scope dari flag kosong, Midtrans Sandbox, lokasi checkout, atau produk saat ini.
+
+List memakai `limit=25` default, maksimum 50. Urut produk `slug COLLATE "C", id` naik dan order `created_at, id` turun dengan keyset yang mengikuti urutan. Cursor opaque berversi, diberi integritas server, berisi scope, filter yang sudah dinormalisasi, sort, dan tuple terakhir. Beri 422 bagi cursor rusak atau mismatch dengan filter/scope/sort. Autentikasi dan periksa capability kembali setiap halaman. `as_of` adalah snapshot per request; perubahan katalog antarhalaman dapat memindahkan item. Query agregat exact terpisah dari halaman. Untuk urutan dan filter baru, uji `EXPLAIN` pada data demo sebelum menambah indeks. Harga nol hanya kandidat untuk draft; aktivasi memerlukan harga positif sampai owner memutuskan sebaliknya. Image URL kosong sampai origin/bucket disetujui.
+
+`admin-audit-v2` masih kontrak operator legacy. Auth `getUser` dan `profiles.role` server-side dengan no-store, tetapi tanpa fencing revocation dan capability per operasi. Delapan query REST independen tidak punya snapshot/paging bersama, sehingga dapat terpotong dan salah hitung. Claim paid yang sah `preserved` bisa ditandai anomali. Pertahankan untuk audit existing sesuai otorisasi yang berlaku; A1/A2 baru tidak bergantung pada hasilnya. Jangan promosikan legacy ke dashboard. Sebelum A2/A4: buktikan `401/403`, validasi scope/PII, kasus kosong/unavailable, pagination mismatch dan page boundary, snapshot count, paritas classifier pending/review/expiry dan rotasi transaksi. Operasi Admin ini tidak memanggil provider dan tidak merekonsiliasi order.
+
+Rujukan platform: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Data API grants dan RLS](https://supabase.com/docs/guides/api/securing-your-api), [Auth sessions](https://supabase.com/docs/guides/auth/sessions).

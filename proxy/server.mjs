@@ -195,6 +195,70 @@ function validateGetQuery(requestUrl, allowedKeys) {
   }
 }
 
+async function forwardRajaOngkir(request, response, requestUrl) {
+  const key = process.env.RAJAONGKIR_API_KEY?.trim();
+  if (!key) {
+    writeJson(response, 500, {
+      code: 'RAJAONGKIR_NOT_CONFIGURED',
+      message: 'Proxy belum memiliki konfigurasi upstream.',
+    });
+    return;
+  }
+
+  const body = request.method === 'GET' ? undefined : await readBody(request);
+  const upstreamUrl = `${upstreamOrigin}${requestUrl.pathname}${requestUrl.search}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+
+  try {
+    const upstream = await fetch(upstreamUrl, {
+      method: request.method,
+      headers: {
+        key,
+        ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      },
+      body,
+      redirect: 'error',
+      signal: controller.signal,
+    });
+
+    if (!upstream.ok) {
+      void upstream.body?.cancel().catch(() => {});
+      if (upstream.status === 429) {
+        writeJson(response, 429, {
+          code: 'RAJAONGKIR_RATE_LIMITED',
+          message: 'RajaOngkir sedang membatasi permintaan. Coba lagi nanti.',
+        });
+      } else if (upstream.status >= 400 && upstream.status < 500) {
+        writeJson(response, upstream.status, {
+          code: 'RAJAONGKIR_UPSTREAM_REJECTED',
+          message: 'RajaOngkir menolak permintaan.',
+        });
+      } else {
+        writeJson(response, 502, {
+          code: 'RAJAONGKIR_UPSTREAM_UNAVAILABLE',
+          message: 'Layanan RajaOngkir belum tersedia.',
+        });
+      }
+      return;
+    }
+
+    const payload = Buffer.from(await upstream.arrayBuffer());
+    response.writeHead(upstream.status, {
+      'Content-Type': upstream.headers.get('content-type') || 'application/json',
+    });
+    response.end(payload);
+  } catch {
+    const timedOut = controller.signal.aborted;
+    writeJson(response, timedOut ? 504 : 502, {
+      code: timedOut ? 'RAJAONGKIR_UPSTREAM_TIMEOUT' : 'RAJAONGKIR_UPSTREAM_UNAVAILABLE',
+      message: timedOut ? 'RajaOngkir tidak merespons tepat waktu.' : 'Layanan RajaOngkir belum tersedia.',
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const server = http.createServer(async (request, response) => {
   addCorsHeaders(request, response);
   try {
@@ -270,23 +334,7 @@ const server = http.createServer(async (request, response) => {
     }
 
     validateApiRoute(requestUrl, request);
-    if (!process.env.RAJAONGKIR_API_KEY) {
-      throw new HttpError(500, 'Proxy belum memiliki konfigurasi upstream.');
-    }
-    const body = request.method === 'GET' ? undefined : await readBody(request);
-    const upstreamUrl = `${upstreamOrigin}${requestUrl.pathname}${requestUrl.search}`;
-    const upstreamResponse = await fetchWithTimeout(upstreamUrl, {
-      method: request.method,
-      headers: {
-        key: process.env.RAJAONGKIR_API_KEY,
-        ...(body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-      },
-      body,
-    });
-    response.writeHead(upstreamResponse.status, {
-      'Content-Type': upstreamResponse.headers.get('content-type') || 'application/json',
-    });
-    response.end(Buffer.from(await upstreamResponse.arrayBuffer()));
+    await forwardRajaOngkir(request, response, requestUrl);
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 502;
     const message = error?.name === 'AbortError'
@@ -297,8 +345,8 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`RajaOngkir proxy aktif di http://${host}:${port}`);
-  if (!process.env.RAJAONGKIR_API_KEY) {
+  console.log(`RajaOngkir proxy aktif di http://${host}:${server.address().port}`);
+  if (!process.env.RAJAONGKIR_API_KEY?.trim()) {
     console.log('RAJAONGKIR_API_KEY belum ada di proxy/.env. Request API akan ditolak.');
   }
 });
