@@ -9,6 +9,7 @@ const functionSources = new Map(
     'create-payment-v2',
     'refresh-payment-status-v2',
     'midtrans-webhook-v2',
+    'admin-audit-v2',
   ].map((name) => [
     name,
     fs.readFileSync(
@@ -24,6 +25,7 @@ test('browser-facing v2 functions expose exact-origin CORS', () => {
     'commit-checkout-v2',
     'create-payment-v2',
     'refresh-payment-status-v2',
+    'admin-audit-v2',
   ]) {
     const source = functionSources.get(name);
     assert.match(source, /Access-Control-Allow-Origin/, name);
@@ -56,14 +58,20 @@ test('quote provider calls have a bounded timeout and retryable failure response
   assert.match(source, /AbortController/);
   assert.match(source, /PROVIDER_TIMEOUT_MS = 15_000/);
   assert.match(source, /RAJAONGKIR_UNAVAILABLE/);
-  assert.match(source, /providerErrorContext/);
   assert.match(source, /RajaOngkir rejected request/);
   assert.match(source, /RajaOngkir request failed/);
   assert.match(source, /PROVIDER_MAX_ATTEMPTS = 3/);
   assert.match(source, /shouldRetryProviderStatus/);
-  assert.match(source, /daily limit/);
+  assert.match(source, /isDailyQuotaExceeded/);
   assert.match(source, /RAJAONGKIR_RATE_LIMITED/);
   assert.match(source, /status === 429/);
   assert.doesNotMatch(source, /status === 400.*invalid api key/);
   assert.match(source, /Accept: "application\/json"/);
+});
+
+test('quote provider diagnostics omit upstream message and code', () => {
+  const source = functionSources.get('create-checkout-quote-v2');
+  assert.match(source, /console\.error\("create-checkout-quote-v2 RajaOngkir rejected request", \{\s*status: rajaResponse\.status,\s*attempts: providerAttempts,\s*daily_quota_exceeded: dailyQuotaExceeded,\s*\}\);/);
+  assert.doesNotMatch(source, /providerErrorContext/);
+  assert.match(source, /return status === 408 \|\| status === 425 \|\| status >= 500;/);
 });

@@ -9,13 +9,17 @@ from public.e3_checkout_requests
 group by user_id, idempotency_key
 having count(*) <> 1 or count(distinct quote_id) <> 1 or count(distinct order_id) <> 1;
 
--- The hardened RPC should lock the user row before its first idempotency lookup.
--- This returns one row with has_user_lock=false until that candidate migration is applied.
-select p.oid::regprocedure as routine,
-       position('from public.profiles' in pg_get_functiondef(p.oid)) > 0 as has_user_lock
-from pg_proc p
-join pg_namespace n on n.oid = p.pronamespace
-where n.nspname = 'public' and p.proname = 'commit_checkout_v2';
+-- Returns one metadata row. The checkout RPC must acquire its owner lock before the first request lookup.
+with rpc as (
+  select to_regprocedure('public.commit_checkout_v2(uuid,uuid,uuid)') as routine
+), definition as (
+  select routine, regexp_replace(lower(pg_get_functiondef(routine)), '\s+', ' ', 'g') as sql
+  from rpc
+)
+select routine,
+       coalesce(position('from public.profiles where id = p_user_id for update' in sql)
+         between 1 and position('from public.e3_checkout_requests' in sql) - 1, false) as has_user_lock
+from definition;
 
 -- A quote and order are one-to-one in the checkout request ledger.
 select quote_id, count(*) as request_count
@@ -27,6 +31,12 @@ select order_id, count(*) as request_count
 from public.e3_checkout_requests
 group by order_id
 having count(*) <> 1;
+
+-- The request ledger must retain the exact quote hash that was committed.
+select r.order_id, r.quote_id, r.request_hash, q.request_hash as quote_hash
+from public.e3_checkout_requests r
+join public.e3_checkout_quotes q on q.id = r.quote_id
+where r.request_hash is distinct from q.request_hash;
 
 -- Active cart claims must not coexist with another payable cart order.
 select r1.user_id, r1.order_id as first_order_id, r2.order_id as second_order_id
@@ -50,6 +60,22 @@ left join public.e3_payment_sessions s on s.order_id = o.id
 where o.checkout_version = 2
   and (s.order_id is null or s.merchant_order_id <> o.invoice_number);
 
+-- Paid orders must agree across the terminal payment session, Midtrans payment and invoice.
+select o.id, o.invoice_number, s.state as session_state, i.status as invoice_status,
+       p.status as payment_record_status,
+       coalesce(p.transaction_id = s.provider_transaction_id, false) as transaction_matches
+from public.orders o
+left join public.e3_payment_sessions s on s.order_id = o.id
+left join public.invoices i on i.order_id = o.id
+left join public.payments p on p.order_id = o.id and p.provider = 'midtrans'
+where o.checkout_version = 2
+  and o.payment_status = 'paid'
+  and (s.state is distinct from 'terminal'
+       or i.status is distinct from 'paid'
+       or p.status is distinct from 'paid'
+       or p.transaction_id is null
+       or p.transaction_id is distinct from s.provider_transaction_id);
+
 -- Paid, non-review orders must have consumed every held reservation.
 select o.id, o.invoice_number, r.product_id, r.status, r.quantity
 from public.orders o
@@ -69,6 +95,16 @@ where r.status in ('held', 'consumed')
 group by r.order_id, r.product_id, r.quantity
 having r.quantity <> coalesce(sum(i.quantity), 0)::integer;
 
+-- After payment, only an unchanged cart line is consumed. A changed line can be preserved.
+select c.order_id, c.product_id, c.resolution, o.payment_status, r.active_cart_claim
+from public.e3_cart_claims c
+join public.orders o on o.id = c.order_id
+join public.e3_checkout_requests r on r.order_id = c.order_id
+where (o.payment_status = 'paid'
+       and (c.resolution not in ('consumed', 'preserved') or r.active_cart_claim))
+   or (o.payment_status in ('pending', 'failed')
+       and r.active_cart_claim and c.resolution not in ('pending', 'preserved'));
+
 -- Same payment event hash must never occur more than once.
 select event_hash, count(*) as event_count
 from public.e3_payment_events
@@ -80,6 +116,21 @@ select id, order_id, event_hash, processed_at, result
 from public.e3_payment_events
 where (processed_at is null and result is not null)
    or (processed_at is not null and result is null);
+
+-- Applied events also include expiry and historical terminal failure observations.
+select e.id, e.order_id, e.observed_status, e.result, o.payment_status
+from public.e3_payment_events e
+join public.orders o on o.id = e.order_id
+where e.result = 'applied'
+  and case
+    when e.observed_status in ('capture', 'settlement')
+      then o.payment_status not in ('paid', 'refunded')
+    when e.observed_status = 'expire'
+      then o.payment_status not in ('expired', 'paid', 'refunded')
+    when e.observed_status in ('deny', 'cancel', 'failure')
+      then o.payment_status not in ('failed', 'paid', 'refunded')
+    else true
+  end;
 
 -- Review stale holds manually. This is evidence only and does not release them.
 select order_id, min(review_after) as due_at,
@@ -98,7 +149,7 @@ left join lateral (
   select result
   from public.e3_payment_events e0
   where e0.order_id = o.id
-  order by e0.received_at desc
+  order by e0.received_at desc, e0.id desc
   limit 1
 ) e on true
 where o.checkout_version = 2

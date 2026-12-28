@@ -26,6 +26,7 @@ class _FakePaymentRepository implements PaymentRepository {
       const PaymentRefreshResult(
         orderId: 'order-demo',
         result: 'unchanged',
+        providerStatus: null,
         cartPreserved: true,
         retryable: false,
       );

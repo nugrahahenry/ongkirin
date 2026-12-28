@@ -59,22 +59,19 @@ function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function providerErrorContext(payload: unknown): { code?: string; message?: string } {
-  if (!isObject(payload)) return {};
+function isDailyQuotaExceeded(payload: unknown): boolean {
+  if (!isObject(payload)) return false;
   const meta = isObject(payload.meta) ? payload.meta : {};
-  const code = asString(meta.code) || asString(payload.code) || asString(payload.status_code);
-  const message = asString(meta.message) || asString(payload.message) || asString(payload.status_message);
-  return {
-    ...(code ? { code: code.slice(0, 64) } : {}),
-    ...(message ? { message: message.slice(0, 160) } : {}),
-  };
+  return [meta.message, payload.message, payload.status_message].some(
+    (message) => asString(message).toLowerCase().includes("daily limit"),
+  );
 }
 
 function shouldRetryProviderStatus(status: number): boolean {
   return status === 408 || status === 425 || status >= 500;
 }
 
-async function waitBeforeProviderRetry(attempt = 1): Promise<void> {
+async function waitBeforeProviderRetry(attempt: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, PROVIDER_RETRY_DELAY_MS * attempt));
 }
 
@@ -411,7 +408,6 @@ async function createQuote(request: Request): Promise<Response> {
       console.warn("create-checkout-quote-v2 retrying RajaOngkir response", {
         status: rajaResponse.status,
         attempt: providerAttempts,
-        ...providerErrorContext(rajaPayload),
       });
       await waitBeforeProviderRetry(providerAttempts);
     } catch (_) {
@@ -433,18 +429,21 @@ async function createQuote(request: Request): Promise<Response> {
     return fail(request, 503, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
   }
   if (!rajaResponse.ok) {
+    const dailyQuotaExceeded = rajaResponse.status === 429 && isDailyQuotaExceeded(rajaPayload);
     console.error("create-checkout-quote-v2 RajaOngkir rejected request", {
       status: rajaResponse.status,
       attempts: providerAttempts,
-      ...providerErrorContext(rajaPayload),
+      daily_quota_exceeded: dailyQuotaExceeded,
     });
-    const ctx = providerErrorContext(rajaPayload);
     if (rajaResponse.status === 429) {
-      const message = (ctx.message ?? "").toLowerCase();
-      const quotaMessage = message.includes("daily limit")
-        ? "Kuota harian RajaOngkir sedang habis."
-        : "RajaOngkir sedang membatasi permintaan. Coba lagi nanti.";
-      return fail(request, 429, "RAJAONGKIR_RATE_LIMITED", quotaMessage);
+      return fail(
+        request,
+        429,
+        "RAJAONGKIR_RATE_LIMITED",
+        dailyQuotaExceeded
+          ? "Kuota harian RajaOngkir sedang habis."
+          : "RajaOngkir sedang membatasi permintaan. Coba lagi nanti.",
+      );
     }
     return fail(request, 502, "RAJAONGKIR_UNAVAILABLE", "Quote RajaOngkir belum tersedia.");
   }
@@ -454,7 +453,6 @@ async function createQuote(request: Request): Promise<Response> {
       console.error("create-checkout-quote-v2 RajaOngkir returned no services", {
         status: rajaResponse.status,
         attempts: providerAttempts,
-        ...providerErrorContext(rajaPayload),
       });
       return fail(request, 422, "SERVICE_UNAVAILABLE", "Tidak ada layanan kurir untuk rute ini.");
     }

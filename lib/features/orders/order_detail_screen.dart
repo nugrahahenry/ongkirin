@@ -477,7 +477,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     } on UnsupportedError catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message ?? 'Download nota tersedia di Web/Chrome.')),
+        SnackBar(
+          content: Text(error.message ?? 'Download nota tersedia di Web/Chrome.'),
+        ),
       );
     }
   }

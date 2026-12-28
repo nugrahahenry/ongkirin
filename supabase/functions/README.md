@@ -1,5 +1,42 @@
 # Supabase Edge Functions
 
+## `admin-read-v1`
+
+AD-05 A1 menerima `POST` dengan bearer sesi pengguna dan body JSON seperti
+`{"operation":"ADM-CAP"}`. Operation lain yang didukung adalah `ADM-STORES`
+dan `ADM-PROFILE`. Gunakan envelope v1 dari
+[fixture kontrak AD-05](../verification/ad05_read_contract_v1.json).
+
+Secara default endpoint terkunci. `ONGKIRIN_ADMIN_A1_ENABLED` harus bernilai
+`true` agar handler melakukan request Auth dan RPC. Jalur ini memakai konfigurasi
+Supabase server yang sudah ada. `ONGKIRIN_APP_ORIGIN` membatasi CORS. Issuer JWT
+default adalah `SUPABASE_URL` ditambah `/auth/v1`. Override server
+`ONGKIRIN_ADMIN_A1_JWT_ISSUER` tersedia bila URL Auth publik berbeda dari URL API
+internal, misalnya pada stack lokal.
+
+Setiap request memeriksa token melalui Supabase Auth. RPC service-only memeriksa
+baris sesi, expiry, status akun, role admin, dan capability operasi pada snapshot
+yang sama dengan pembacaan. Kedua allowlist migration mulai kosong. Owner hanya
+memberikan capability pada operator demo yang disetujui dan menyetujui alamat
+fasilitas toko yang dapat tampil. Perubahan alamat mengeluarkan toko dari hasil
+sampai disetujui ulang. Profil hanya memuat ID, nama, dan role milik caller.
+
+Sebelum binding live, verifikasi JWT dan konfigurasi masa berlaku sesi di
+environment demo. Jalankan smoke operator, user biasa, dan sesi yang sudah
+dicabut melalui Edge gateway. Status rollout dan uji lokal ada di
+[catatan AD-05](../verification/ad05_backend_readiness.md).
+
+Jalankan `node supabase/verification/admin_a1_smoke.mjs` setelah Auth fixture,
+RPC dan function tersedia di demo. Atur `ONGKIRIN_A1_SMOKE_URL`,
+`ONGKIRIN_A1_SMOKE_DEMO_REF` untuk hosted, dan `ONGKIRIN_A1_SMOKE_PUBLISHABLE_KEY`
+untuk target tersebut. Masukkan `ONGKIRIN_A1_SMOKE_ADMIN_EMAIL`,
+`ONGKIRIN_A1_SMOKE_ADMIN_PASSWORD`, `ONGKIRIN_A1_SMOKE_USER_EMAIL`, dan
+`ONGKIRIN_A1_SMOKE_USER_PASSWORD` melalui environment proses sementara.
+Isi `ONGKIRIN_A1_SMOKE_STORE_IDS` dengan daftar ID fixture toko yang disetujui,
+dipisahkan koma. Runner menolak target production dan mencetak nama operasi,
+peran fixture, dan status HTTP. Logout menggunakan scope `local` pada sesi
+yang dibuat runner.
+
 ## `create-checkout`
 
 `create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.
@@ -79,6 +116,16 @@ duplicate atau `review_required` di-acknowledge setelah tercatat supaya provider
 tidak membuat retry tanpa batas. Legacy `midtrans-webhook` tidak digunakan untuk
 order v2. Function belum dideploy.
 
+## `admin-audit-v2`
+
+Authenticated read-only admin audit. The function checks the bearer session and
+server-managed `profiles.role`, then returns aggregate catalog, order,
+reservation, payment-session, invoice, and cart-claim integrity evidence.
+It does not return recipient data and does not mutate any table.
+
+The academic-demo implementation loads bounded demo data in the Edge Function.
+Production-scale use should move these aggregates into a server-side SQL RPC.
+
 ## `midtrans-webhook`
 
 Pasang URL berikut pada pengaturan notification Midtrans:
@@ -122,6 +169,7 @@ supabase functions deploy commit-checkout-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy create-payment-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy refresh-payment-status-v2 --project-ref ayqkjvvlsyblpekmencd
 supabase functions deploy midtrans-webhook-v2 --project-ref ayqkjvvlsyblpekmencd --no-verify-jwt
+supabase functions deploy admin-audit-v2 --project-ref ayqkjvvlsyblpekmencd
 ```
 
 The Supabase runtime provides `SUPABASE_URL` automatically. Keep the service
