@@ -4,6 +4,7 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/location_reference.dart';
@@ -233,31 +234,32 @@ class _HomeScreenState extends State<HomeScreen> {
         );
         final largeText =
             MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
-        final content = constraints.maxWidth < 360 || largeText
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  copy,
-                  const Align(
-                    alignment: Alignment.centerRight,
-                    child: OngkirinParcelIllustration(compact: true),
-                  ),
-                ],
-              )
+        final showArt = constraints.maxWidth >= 340 && !largeText;
+        final artSize = constraints.maxWidth < 400 ? 84.0 : 108.0;
+        final content = !showArt
+            ? copy
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   const Expanded(child: copy),
-                  const OngkirinParcelIllustration(compact: true),
+                  const SizedBox(width: AppSpacing.sm),
+                  SizedBox(
+                    width: artSize,
+                    height: artSize,
+                    child: AssetArtwork(
+                      key: const ValueKey('rin-calculator-artwork'),
+                      assetPath: 'assets/hero/rin-calculator-branded-512.webp',
+                      semanticLabel: 'Ilustrasi Rin untuk Cek Ongkir',
+                      fit: BoxFit.contain,
+                      fallbackBuilder: (_) =>
+                          const OngkirinParcelIllustration(compact: true),
+                    ),
+                  ),
                 ],
               );
         return DecoratedBox(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            gradient: AppGradients.signatureMint,
             borderRadius: BorderRadius.circular(AppRadii.card + 4),
             border: Border.all(color: const Color(0xFFC8E7DC)),
             boxShadow: [
@@ -329,11 +331,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.key_rounded, color: Color(0xFFA16207)),
+          const Icon(Icons.cloud_off_rounded, color: Color(0xFFA16207)),
           const SizedBox(width: AppSpacing.md),
           const Expanded(
             child: Text(
-              'API key RajaOngkir belum diatur.',
+              'Layanan cek ongkir belum terhubung.',
               style: TextStyle(
                 color: Color(0xFF854D0E),
                 fontWeight: FontWeight.w700,

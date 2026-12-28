@@ -81,6 +81,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Bikin setiap paket lebih berarti'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Masuk untuk beli'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Masuk untuk beli'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.binding.setSurfaceSize(null);

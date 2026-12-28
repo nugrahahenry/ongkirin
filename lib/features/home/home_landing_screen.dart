@@ -11,6 +11,8 @@ import '../../data/models/catalog_page.dart';
 import '../../data/models/product.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_product_card.dart';
+import '../favorites/favorites_screen.dart';
+import '../info/notifications_screen.dart';
 import '../commerce/commerce_controller.dart';
 
 class HomeLandingScreen extends StatefulWidget {
@@ -148,12 +150,22 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                   HeaderPillAction(
                     tooltip: 'Notifikasi',
                     icon: Icons.notifications_none_rounded,
-                    onPressed: () => _showUnavailable('Notifikasi'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const NotificationsScreen(),
+                      ),
+                    ),
                   ),
                   HeaderPillAction(
                     tooltip: 'Favorit',
                     icon: Icons.favorite_border_rounded,
-                    onPressed: widget.onOpenAccount,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => FavoritesScreen(
+                          onExploreProducts: () => widget.onOpenCommerce(null),
+                        ),
+                      ),
+                    ),
                   ),
                   HeaderPillAction(
                     tooltip: 'Keranjang',

@@ -7,6 +7,7 @@ import '../../core/navigation/route_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
@@ -483,7 +484,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Lihat gambaran rute kendaraan dan estimasi perjalanan. Estimasi paket tetap mengikuti RajaOngkir.',
+            'Lihat gambaran rute kendaraan dan estimasi perjalanan. Estimasi paket tetap mengikuti layanan kurir.',
             style: TextStyle(color: Color(0xFF334155), height: 1.4),
           ),
           if (canOpenRoute && SupabaseConfig.e8RouteMapEnabled) ...[
@@ -491,7 +492,7 @@ class _ResultScreenState extends State<ResultScreen> {
             RouteMapPreview(origin: origin, destination: destination),
             const SizedBox(height: 8),
             const Text(
-              'Rute mobil memakai Leaflet dan OpenStreetMap. Estimasi ongkir tetap mengikuti RajaOngkir.',
+              'Rute kendaraan ditampilkan melalui peta. Estimasi ongkir tetap mengikuti layanan kurir.',
               style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
             ),
           ] else ...[
@@ -531,7 +532,7 @@ class _ResultScreenState extends State<ResultScreen> {
           SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Peta interaktif masih dikunci untuk review E8. Tombol rute eksternal hanya berjalan setelah Anda menekannya.',
+              'Peta interaktif sedang disiapkan. Tombol rute eksternal hanya dibuka setelah kamu menekannya.',
               style: TextStyle(
                 color: Color(0xFF334155),
                 fontSize: 12,
@@ -943,7 +944,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 const Text(
-                  'Tarif dan estimasi mengikuti respons RajaOngkir dan dapat berubah sesuai provider.',
+                  'Tarif dan estimasi bersumber dari layanan kurir dan dapat berubah sewaktu-waktu.',
                   style: TextStyle(
                     color: AppColors.slate500,
                     fontSize: 12,
@@ -997,6 +998,7 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Widget _buildEmpty(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -1004,16 +1006,37 @@ class _ResultScreenState extends State<ResultScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.inventory_2_outlined, color: Color(0xFF64748B), size: 42),
-          SizedBox(height: 12),
-          Text(
+          if (scale < 1.8)
+            SizedBox(
+              width: 120,
+              height: 120,
+              child: AssetArtwork(
+                key: const ValueKey('no-courier-artwork'),
+                assetPath: 'assets/states/state-no-courier-512.webp',
+                semanticLabel: 'Ilustrasi belum ada layanan kurir tersedia',
+                fit: BoxFit.contain,
+                fallbackBuilder: (_) => const Icon(
+                  Icons.inventory_2_outlined,
+                  color: Color(0xFF64748B),
+                  size: 42,
+                ),
+              ),
+            )
+          else
+            const Icon(
+              Icons.inventory_2_outlined,
+              color: Color(0xFF64748B),
+              size: 42,
+            ),
+          const SizedBox(height: 12),
+          const Text(
             'Belum ada layanan tersedia',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
           ),
-          SizedBox(height: 6),
-          Text(
+          const SizedBox(height: 6),
+          const Text(
             'Coba ubah rute, berat, atau pilihan kurir.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Color(0xFF64748B)),

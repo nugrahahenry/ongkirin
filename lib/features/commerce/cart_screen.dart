@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../core/widgets/product_artwork_placeholder.dart';
 import '../../data/models/cart_item.dart';
 import 'commerce_controller.dart';
@@ -93,7 +94,7 @@ class _CartScreenState extends State<CartScreen> {
 
   Widget _buildBody() {
     if (controller.isLoading && controller.cartItems.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const OngkirinOrdersSkeleton();
     }
     if (controller.errorMessage != null && controller.cartItems.isEmpty) {
       return ListView(
@@ -103,6 +104,8 @@ class _CartScreenState extends State<CartScreen> {
             title: 'Keranjang belum dapat dimuat',
             message: controller.errorMessage!,
             icon: Icons.error_outline_rounded,
+            artworkAsset: 'assets/states/state-general-error-512.webp',
+            artworkLabel: 'Ilustrasi kendala saat memuat keranjang',
             onAction: controller.refreshCart,
             actionLabel: 'Coba lagi',
           ),
@@ -117,6 +120,8 @@ class _CartScreenState extends State<CartScreen> {
             title: 'Keranjang masih kosong',
             message: 'Produk yang kamu tambahkan akan tampil di sini.',
             icon: Icons.shopping_bag_outlined,
+            artworkAsset: 'assets/states/state-empty-cart-512.webp',
+            artworkLabel: 'Ilustrasi keranjang masih kosong',
           ),
         ],
       );

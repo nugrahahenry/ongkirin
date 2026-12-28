@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/widgets/brand_logo.dart';
+import '../core/widgets/cek_ongkir_centerpiece.dart';
 import '../core/widgets/ongkirin_components.dart';
 import '../data/models/catalog_page.dart';
 import '../data/models/order_detail.dart';
@@ -57,9 +58,10 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  static const _centerActionSize = 56.0;
+  static const _centerActionSize = 58.0;
   int _selectedIndex = 0;
   OrderStatusGroup? _ordersFocusFilter;
+  bool _sidebarCollapsed = false;
 
   List<Widget> get _roots => [
     HomeLandingScreen(
@@ -245,7 +247,10 @@ class _AppShellState extends State<AppShell> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= AppSizes.compactBreakpoint;
         final desktop = constraints.maxWidth >= AppSizes.wideBreakpoint;
-        final content = IndexedStack(index: _selectedIndex, children: _roots);
+        final content = _AnimatedRootSwitcher(
+          index: _selectedIndex,
+          children: _roots,
+        );
         return Scaffold(
           body: wide && !hideChrome
               ? Row(
@@ -260,66 +265,9 @@ class _AppShellState extends State<AppShell> {
               : _buildNavigationBar(),
           floatingActionButton: wide || hideChrome
               ? null
-              : Semantics(
-                  button: true,
-                  label: 'Cek Ongkir. Buka kalkulator pengiriman.',
-                  child: Container(
-                    width: _centerActionSize + 4,
-                    height: _centerActionSize + 4,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0F766E), Color(0xFF0D9488)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      border: Border.all(color: Colors.white, width: 3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.teal700.withAlpha(88),
-                          blurRadius: 14,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        onTap: _openCalculator,
-                        customBorder: const CircleBorder(),
-                        child: const Tooltip(
-                          message: 'Cek ongkir',
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.calculate_rounded,
-                                size: 22,
-                                color: Colors.white,
-                              ),
-                              SizedBox(height: 1),
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 4),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    'Cek Ongkir',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+              : CekOngkirCenterpiece.docked(
+                  onTap: _openCalculator,
+                  size: _centerActionSize + 2,
                 ),
           floatingActionButtonLocation:
               FloatingActionButtonLocation.centerDocked,
@@ -403,17 +351,23 @@ class _AppShellState extends State<AppShell> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                AnimatedContainer(
+                AnimatedScale(
+                  scale: selected ? 1.08 : 1.0,
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 3,
+                  curve: Curves.easeOutBack,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.mint : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(selected ? selectedIcon : icon, color: color),
                   ),
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.mint : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Icon(selected ? selectedIcon : icon, color: color),
                 ),
                 const SizedBox(height: 2),
                 Flexible(
@@ -441,26 +395,25 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _buildSidebar({required bool expanded}) {
+    final showExpanded = expanded && !_sidebarCollapsed;
     const items = <(int, IconData, IconData, String)>[
       (0, Icons.home_outlined, Icons.home_rounded, 'Home'),
       (1, Icons.storefront_outlined, Icons.storefront_rounded, 'Toko'),
       (2, Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Pesanan'),
       (3, Icons.account_circle_outlined, Icons.account_circle_rounded, 'Akun'),
     ];
-    return Container(
-      width: expanded ? 228 : 84,
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: showExpanded ? 240 : 86,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFDEF3EB), Color(0xFFF3FAF7), Color(0xFFFFFFFF)],
-          stops: [0, .38, 1],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+        gradient: AppGradients.sidebarVertical,
         border: const Border(right: BorderSide(color: Color(0xFFD5E8E1))),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy900.withAlpha(8),
-            blurRadius: 16,
+            blurRadius: 18,
             offset: const Offset(2, 0),
           ),
         ],
@@ -468,147 +421,132 @@ class _AppShellState extends State<AppShell> {
       child: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(
-            horizontal: expanded ? 16 : 10,
+            horizontal: showExpanded ? 14 : 10,
             vertical: 16,
           ),
           child: Column(
-            crossAxisAlignment: expanded
+            crossAxisAlignment: showExpanded
                 ? CrossAxisAlignment.stretch
                 : CrossAxisAlignment.center,
             children: [
-              Align(
-                alignment: expanded ? Alignment.centerLeft : Alignment.center,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: expanded ? 4 : 0),
-                  child: expanded
-                      ? const BrandLogo(
+              if (showExpanded)
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: BrandLogo(
                           variant: BrandLogoVariant.horizontal,
-                          width: 150,
-                        )
-                      : const OngkirinBrandMark(
-                          compact: true,
-                          showWordmark: false,
+                          width: 146,
                         ),
+                      ),
+                    ),
+                    if (expanded)
+                      IconButton(
+                        tooltip: 'Ciutkan sidebar',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            setState(() => _sidebarCollapsed = true),
+                        icon: const Icon(
+                          Icons.menu_open_rounded,
+                          color: AppColors.slate500,
+                          size: 20,
+                        ),
+                      ),
+                  ],
+                )
+              else
+                Column(
+                  children: [
+                    const OngkirinBrandMark(compact: true, showWordmark: false),
+                    if (expanded) ...[
+                      const SizedBox(height: 6),
+                      IconButton(
+                        tooltip: 'Luaskan sidebar',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            setState(() => _sidebarCollapsed = false),
+                        icon: const Icon(
+                          Icons.menu_rounded,
+                          color: AppColors.slate500,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
+              const SizedBox(height: 18),
+              showExpanded
+                  ? CekOngkirCenterpiece.sidebarExpanded(onTap: _openCalculator)
+                  : CekOngkirCenterpiece.sidebarCompact(onTap: _openCalculator),
               const SizedBox(height: 20),
-              Semantics(
-                button: true,
-                label: 'Cek Ongkir. Buka kalkulator pengiriman.',
-                child: _buildSidebarCalculatorButton(expanded: expanded),
-              ),
-              const SizedBox(height: 20),
+              if (showExpanded)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(10, 0, 10, 6),
+                  child: Text(
+                    'NAVIGASI',
+                    style: TextStyle(
+                      color: AppColors.slate500,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+                ),
               for (final item in items) ...[
                 _buildSidebarItem(
                   index: item.$1,
                   icon: item.$2,
                   selectedIcon: item.$3,
                   label: item.$4,
-                  expanded: expanded,
+                  expanded: showExpanded,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
               ],
               const Spacer(),
-              if (expanded)
+              if (showExpanded)
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.mint.withAlpha(180),
+                    gradient: AppGradients.signatureMint,
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: const Color(0xFFCDE7DD)),
                   ),
-                  child: const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: const Row(
                     children: [
-                      Text(
-                        'Kemas. Kirim. Tenang.',
-                        style: TextStyle(
-                          color: AppColors.navy900,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          fontStyle: FontStyle.italic,
-                        ),
+                      Icon(
+                        Icons.verified_outlined,
+                        color: AppColors.teal700,
+                        size: 18,
                       ),
-                      SizedBox(height: 2),
-                      Text(
-                        'Shipping & Seller Companion',
-                        style: TextStyle(
-                          color: AppColors.slate500,
-                          fontSize: 11,
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Kemas. Kirim. Tenang.',
+                              style: TextStyle(
+                                color: AppColors.navy900,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                            Text(
+                              'Shipping & Seller Companion',
+                              style: TextStyle(
+                                color: AppColors.slate500,
+                                fontSize: 10.5,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSidebarCalculatorButton({required bool expanded}) {
-    final gradient = const LinearGradient(
-      colors: [Color(0xFF0F766E), Color(0xFF0D9488)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: BorderRadius.circular(expanded ? 14 : 999),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.teal700.withAlpha(64),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(expanded ? 14 : 999),
-        child: InkWell(
-          onTap: _openCalculator,
-          borderRadius: BorderRadius.circular(expanded ? 14 : 999),
-          child: Tooltip(
-            message: 'Cek ongkir',
-            child: expanded
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.calculate_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            'Cek Ongkir',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : const SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Icon(
-                      Icons.calculate_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
           ),
         ),
       ),
@@ -623,90 +561,210 @@ class _AppShellState extends State<AppShell> {
     required bool expanded,
   }) {
     final selected = _selectedIndex == index;
-    final fg = selected ? AppColors.teal700 : const Color(0xFF334155);
+    return _ConsumerSidebarItem(
+      icon: icon,
+      selectedIcon: selectedIcon,
+      label: label,
+      selected: selected,
+      expanded: expanded,
+      onTap: () => _selectRoot(index),
+    );
+  }
+}
+
+class _AnimatedRootSwitcher extends StatefulWidget {
+  final int index;
+  final List<Widget> children;
+
+  const _AnimatedRootSwitcher({required this.index, required this.children});
+
+  @override
+  State<_AnimatedRootSwitcher> createState() => _AnimatedRootSwitcherState();
+}
+
+class _AnimatedRootSwitcherState extends State<_AnimatedRootSwitcher>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    value: 1,
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _offset = Tween<Offset>(
+    begin: const Offset(0, 0.018),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  @override
+  void didUpdateWidget(covariant _AnimatedRootSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _controller.value = 1;
+      } else {
+        _controller.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stack = IndexedStack(index: widget.index, children: widget.children);
+    if (MediaQuery.disableAnimationsOf(context)) return stack;
+    return FadeTransition(
+      opacity: _opacity,
+      child: SlideTransition(position: _offset, child: stack),
+    );
+  }
+}
+
+class _ConsumerSidebarItem extends StatefulWidget {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  const _ConsumerSidebarItem({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  @override
+  State<_ConsumerSidebarItem> createState() => _ConsumerSidebarItemState();
+}
+
+class _ConsumerSidebarItemState extends State<_ConsumerSidebarItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final expanded = widget.expanded;
+    final activeColor = selected || _hovered
+        ? AppColors.teal700
+        : const Color(0xFF334155);
     return Semantics(
       button: true,
       selected: selected,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () => _selectRoot(index),
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.symmetric(
-              horizontal: expanded ? 12 : 6,
-              vertical: 10,
-            ),
-            decoration: BoxDecoration(
-              gradient: selected
-                  ? const LinearGradient(
-                      colors: [Color(0xFFCDEEE3), Color(0xFFE6F6F0)],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    )
-                  : null,
+      label: widget.label,
+      child: Tooltip(
+        message: expanded ? '' : widget.label,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: widget.onTap,
               borderRadius: BorderRadius.circular(14),
-              border: selected
-                  ? Border.all(color: const Color(0xFF9CD4C1))
-                  : Border.all(color: Colors.transparent),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.symmetric(
+                  horizontal: expanded ? 12 : 6,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  gradient: selected ? AppGradients.activeNavPill : null,
+                  color: !selected && _hovered
+                      ? AppColors.teal700.withAlpha(14)
+                      : null,
+                  borderRadius: BorderRadius.circular(14),
+                  border: selected
+                      ? Border.all(color: const Color(0xFF9CD4C1))
+                      : Border.all(color: Colors.transparent),
+                ),
+                child: expanded
+                    ? Row(
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            width: 4,
+                            height: selected ? 22 : (_hovered ? 12 : 0),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? AppColors.teal700
+                                  : AppColors.teal700.withAlpha(90),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          AnimatedScale(
+                            scale: selected ? 1.1 : (_hovered ? 1.06 : 1.0),
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutBack,
+                            child: Icon(
+                              selected ? widget.selectedIcon : widget.icon,
+                              color: activeColor,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: activeColor,
+                                fontSize: 14,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnimatedScale(
+                            scale: selected ? 1.1 : (_hovered ? 1.06 : 1.0),
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutBack,
+                            child: Icon(
+                              selected ? widget.selectedIcon : widget.icon,
+                              color: activeColor,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: activeColor,
+                                fontSize: 11,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
-            child: expanded
-                ? Row(
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 4,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.teal700
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Icon(selected ? selectedIcon : icon, color: fg, size: 22),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 14,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(selected ? selectedIcon : icon, color: fg, size: 22),
-                      const SizedBox(height: 3),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 11,
-                            fontWeight: selected
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
           ),
         ),
       ),

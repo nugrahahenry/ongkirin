@@ -237,8 +237,8 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     }
     if (!SupabaseConfig.e3TransactionsEnabled) {
       return _gatedPanel(
-        'Checkout v2 masih dikunci',
-        'Build ini tetap memakai cart yang aman. Aktifkan hanya setelah function, store demo, dan bukti remote terverifikasi.',
+        'Checkout belum aktif',
+        'Keranjangmu tetap tersimpan aman. Fitur checkout sedang disiapkan sebelum dibuka untuk digunakan.',
       );
     }
     if (_loading) return const OngkirinOrderDetailSkeleton();
@@ -263,14 +263,14 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     }
     if (_stores.isEmpty) {
       return _gatedPanel(
-        'Store demo belum aktif',
-        'Owner perlu mengisi satu store demo dengan lokasi RajaOngkir, alamat, koordinat, dan is_active sebelum checkout dapat dipakai.',
+        'Toko pengirim belum siap',
+        'Pengaturan toko pengirim sedang dilengkapi sebelum checkout dapat digunakan.',
       );
     }
     if (_addresses.isEmpty) {
       return _gatedPanel(
         'Alamat pengiriman belum ada',
-        'Tambahkan alamat dengan region RajaOngkir yang terverifikasi dari menu Akun.',
+        'Tambahkan alamat dengan wilayah yang lengkap dari menu Akun.',
         actionLabel: 'Buka Akun dan tambah alamat',
         onAction: widget.onOpenAccount,
       );
@@ -539,7 +539,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       child: DropdownButtonFormField<String>(
         initialValue: _store?.id,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Pilih store demo'),
+        decoration: const InputDecoration(labelText: 'Pilih toko pengirim'),
         items: _stores
             .map(
               (store) => DropdownMenuItem<String>(
@@ -617,10 +617,12 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SkeletonBox(height: 46, radius: 12),
+              SkeletonBox(height: 50, radius: 12),
+              SizedBox(height: AppSpacing.sm),
+              SkeletonBox(height: 44, radius: 12),
               SizedBox(height: AppSpacing.sm),
               FractionallySizedBox(
-                widthFactor: 0.62,
+                widthFactor: 0.58,
                 child: SkeletonBox(height: 11, radius: 99),
               ),
             ],
@@ -629,22 +631,57 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       );
     }
     if (checkout.services.isEmpty) {
+      final hasError =
+          checkout.state == CheckoutV2State.error &&
+          checkout.errorMessage != null;
       return _sectionCard(
         title: 'Layanan kurir',
         icon: Icons.local_shipping_outlined,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              checkout.errorMessage ?? 'Layanan kurir belum dimuat.',
-              style: const TextStyle(color: AppColors.slate500),
-            ),
-            const SizedBox(height: AppSpacing.sm),
+            if (hasError)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(AppSpacing.sm + 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(AppRadii.input),
+                  border: Border.all(color: const Color(0xFFFED7AA)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: Color(0xFFD97706),
+                      size: 20,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        checkout.errorMessage!,
+                        style: const TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 13,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Text(
+                checkout.errorMessage ?? 'Layanan kurir belum dimuat.',
+                style: const TextStyle(color: AppColors.slate500, height: 1.4),
+              ),
+            const SizedBox(height: AppSpacing.sm + 2),
             OutlinedButton.icon(
               onPressed: checkout.state == CheckoutV2State.quoting
                   ? null
                   : checkout.discoverServices,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
               label: const Text('Muat layanan'),
             ),
           ],
@@ -658,6 +695,23 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.mint,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0xFFC8E7DC)),
+            ),
+            child: Text(
+              '${checkout.services.length} layanan tersedia',
+              style: const TextStyle(
+                color: AppColors.teal700,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
           DropdownButtonFormField<String>(
             initialValue: selectedService == null
                 ? null
@@ -834,8 +888,8 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
   Widget _buildPaymentSection() {
     if (!SupabaseConfig.e7PaymentSandboxEnabled) {
       return _gatedPanel(
-        'Pembayaran Sandbox masih dikunci',
-        'Order sudah dibuat secara server-authoritative. Aktifkan gate Sandbox setelah secret dan function diverifikasi.',
+        'Pembayaran belum aktif',
+        'Pesananmu sudah tercatat dengan aman. Metode pembayaran akan tersedia setelah layanan diaktifkan.',
       );
     }
     final session = payment.session;
@@ -847,7 +901,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         children: [
           Text(
             payment.errorMessage ??
-                'Status pembayaran selalu dibaca dari backend.',
+                'Status pembayaran selalu diperbarui otomatis dari server.',
           ),
           const SizedBox(height: AppSpacing.md),
           if (payment.canLaunch)

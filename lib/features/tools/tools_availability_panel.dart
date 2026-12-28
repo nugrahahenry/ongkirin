@@ -4,11 +4,111 @@ import '../../core/config/supabase_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 
-/// Neutral courier badge per UI08 Courier Logo Reference Pack v0.1.
+class _CourierLogoSpec {
+  const _CourierLogoSpec({
+    required this.assetPath,
+    required this.backgroundColor,
+    required this.borderColor,
+    this.padding = 4,
+    this.fit = BoxFit.contain,
+  });
+
+  final String assetPath;
+  final Color backgroundColor;
+  final Color borderColor;
+  final double padding;
+  final BoxFit fit;
+}
+
+/// Resolves user-supplied courier PNG badges by normalized provider code.
 ///
-/// Original standalone courier logo binaries and usage rights are not yet
-/// confirmed. Displays a neutral truck icon + real text label until verified
-/// logo files are approved and bundled.
+/// Only verified local assets staged under `assets/couriers/` are mapped.
+/// Unmapped or missing codes (e.g. `rex`) keep the neutral truck icon fallback.
+_CourierLogoSpec? _resolveCourierLogo(String? rawCode) {
+  final code = rawCode?.trim().toLowerCase() ?? '';
+  return switch (code) {
+    'jne' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/jne.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    'jnt' || 'j&t' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/jnt.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 2,
+    ),
+    'lion' || 'lion_parcel' => const _CourierLogoSpec(
+      // White wordmark requires a dark container for legibility on light UI.
+      assetPath: 'assets/couriers/lion.png',
+      backgroundColor: AppColors.navy900,
+      borderColor: AppColors.navy900,
+      padding: 4,
+    ),
+    'pos' || 'posindonesia' => const _CourierLogoSpec(
+      // Matching navy backdrop prevents white pillarboxes on wide badges.
+      assetPath: 'assets/couriers/pos.png',
+      backgroundColor: Color(0xFF1B2B5A),
+      borderColor: Color(0xFF1B2B5A),
+      padding: 2,
+      fit: BoxFit.contain,
+    ),
+    'sap' || 'sapx' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/sapx.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 3,
+    ),
+    'sicepat' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/sicepat.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    'ide' || 'idexpress' || 'id_express' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/ide.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    'tiki' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/tiki.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    'spx' || 'shopee' || 'shopee_express' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/spx.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    'wahana' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/wahana.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    'sentral' || 'sentralcargo' || 'sentral_cargo' => const _CourierLogoSpec(
+      // Conditional white wordmark requires a dark navy container (#0F172A).
+      assetPath: 'assets/couriers/sentral.png',
+      backgroundColor: Color(0xFF0F172A),
+      borderColor: Color(0xFF0F172A),
+      padding: 4,
+    ),
+    'ninja' || 'ninjaxpress' || 'ninja_xpress' => const _CourierLogoSpec(
+      assetPath: 'assets/couriers/ninja.png',
+      backgroundColor: Colors.white,
+      borderColor: Color(0xFFE2E8F0),
+      padding: 4,
+    ),
+    _ => null,
+  };
+}
+
+/// Courier badge displaying a staged logo asset when available, or a neutral
+/// truck icon fallback for unmapped/missing couriers.
 class NeutralCourierBadge extends StatelessWidget {
   final String courierName;
   final String? courierCode;
@@ -26,6 +126,41 @@ class NeutralCourierBadge extends StatelessWidget {
     final label = courierName.trim().isNotEmpty
         ? courierName.trim()
         : (courierCode?.trim().toUpperCase() ?? 'Kurir');
+    final spec = _resolveCourierLogo(courierCode);
+
+    if (spec != null) {
+      final width = size * 2.0;
+      final isDark =
+          spec.backgroundColor == AppColors.navy900 ||
+          spec.backgroundColor == const Color(0xFF0F172A) ||
+          spec.backgroundColor == const Color(0xFF1B2B5A);
+      return Semantics(
+        label: 'Kurir $label',
+        child: Container(
+          width: width,
+          height: size,
+          decoration: BoxDecoration(
+            color: spec.backgroundColor,
+            borderRadius: BorderRadius.circular(AppRadii.input),
+            border: Border.all(color: spec.borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
+          padding: EdgeInsets.all(spec.padding),
+          alignment: Alignment.center,
+          child: Image.asset(
+            spec.assetPath,
+            fit: spec.fit,
+            excludeFromSemantics: true,
+            errorBuilder: (_, _, _) => Icon(
+              Icons.local_shipping_outlined,
+              size: size * .52,
+              color: isDark ? Colors.white : AppColors.teal700,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Semantics(
       label: 'Kurir $label',
       child: Container(

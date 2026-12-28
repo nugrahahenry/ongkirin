@@ -7,14 +7,17 @@ import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/validation/content_filter.dart';
+import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
 import '../auth/auth_screen.dart';
 import '../calculator/calculator_controller.dart';
+import '../favorites/favorites_screen.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
+import '../info/notifications_screen.dart';
 import 'account_controller.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -140,11 +143,7 @@ class _AccountScreenState extends State<AccountScreen> {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        gradient: AppGradients.signatureMint,
         borderRadius: BorderRadius.circular(AppRadii.card + 4),
         border: Border.all(color: const Color(0xFFC8E7DC)),
         boxShadow: [
@@ -163,28 +162,54 @@ class _AccountScreenState extends State<AccountScreen> {
           opacity: .24,
         ),
       ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Akun Saya',
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -.4,
-            ),
-          ),
-          SizedBox(height: AppSpacing.xs),
-          Text(
-            'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
-            style: TextStyle(
-              color: AppColors.slate500,
-              height: 1.4,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final showArt = constraints.maxWidth >= 290 && scale < 1.5;
+          final artSize = constraints.maxWidth < 360 ? 84.0 : 108.0;
+          const copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Akun Saya',
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -.4,
+                ),
+              ),
+              SizedBox(height: AppSpacing.xs),
+              Text(
+                'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
+                style: TextStyle(
+                  color: AppColors.slate500,
+                  height: 1.4,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          );
+          if (!showArt) return copy;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Expanded(child: copy),
+              const SizedBox(width: AppSpacing.sm),
+              SizedBox(
+                width: artSize,
+                height: artSize,
+                child: AssetArtwork(
+                  key: const ValueKey('rin-account-artwork'),
+                  assetPath: 'assets/hero/rin-account-branded-512.webp',
+                  semanticLabel: 'Ilustrasi Rin untuk Akun Saya',
+                  fit: BoxFit.contain,
+                  fallbackBuilder: (_) => const SizedBox.shrink(),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -356,10 +381,8 @@ class _AccountScreenState extends State<AccountScreen> {
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: const Text('Menunggu verifikasi favorites RLS'),
-            trailing: const Icon(Icons.lock_outline_rounded, size: 20),
-            onTap: () => _showUnavailable(
-              'Favorit belum diaktifkan sampai verifikasi ownership selesai.',
-            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openFavorites,
           ),
           const Divider(height: 1, indent: 68),
           ListTile(
@@ -387,11 +410,9 @@ class _AccountScreenState extends State<AccountScreen> {
               'Notifikasi',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Belum tersedia'),
-            trailing: const Icon(Icons.lock_outline_rounded, size: 20),
-            onTap: () => _showUnavailable(
-              'Notifikasi belum memiliki backend owner-bound.',
-            ),
+            subtitle: const Text('Menunggu backend owner-bound'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _openNotifications,
           ),
           const Divider(height: 1, indent: 68),
           ListTile(
@@ -501,22 +522,6 @@ class _AccountScreenState extends State<AccountScreen> {
     phone.dispose();
   }
 
-  void _showUnavailable(String message) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Belum tersedia'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _confirmSignOut() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -541,6 +546,18 @@ class _AccountScreenState extends State<AccountScreen> {
       await widget.service.signOut();
       if (mounted) OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
     }
+  }
+
+  void _openFavorites() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const FavoritesScreen()));
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+    );
   }
 
   void _openInfoHelp() {
