@@ -1,6 +1,6 @@
 # Kontrak Admin A1–A2
 
-Baseline `origin/main` pada `105a2ba`. [AD-05](ad05_backend_readiness.md) memuat keputusan G02–G09. [Fixture v1](ad05_read_contract_v1.json) tetap menjadi referensi bentuk A1 dan ilustrasi DTO fase selanjutnya.
+Baseline integrasi `origin/main` pada `062d305`. [AD-05](ad05_backend_readiness.md) memuat keputusan G02–G09. [Fixture v1](ad05_read_contract_v1.json) tetap menjadi referensi bentuk A1 dan ilustrasi DTO fase selanjutnya.
 
 ## A1 yang tersedia di source
 
@@ -14,7 +14,12 @@ Baseline `origin/main` pada `105a2ba`. [AD-05](ad05_backend_readiness.md) memuat
 
 Envelope v1 memuat `schema_version`, `operation`, `scope_label`, `as_of`, `data_status`, dan `data`. Auth memverifikasi bearer sebelum Edge meneruskan subject/session ke RPC service-only. SQL mengecek kecocokan sesi, `not_after`, konfirmasi, ban, role, dan capability saat request. `UserProfile.isAdmin` tidak dipakai sebagai otorisasi. `Cache-Control: no-store`. Gate `ONGKIRIN_ADMIN_A1_ENABLED` default tertutup. Pada gate terbuka, sesi invalid/dicabut mendapat 401 dan caller tanpa capability mendapat 403. Gate tertutup atau backend tidak sehat memberi 503. Preflight DB tidak menggantikan smoke Auth/Edge pada target demo.
 
-## A2 kandidat read-only
+## A2 read-only yang tersedia di source
+
+`POST admin-catalog-read-v2` memakai envelope v2 dan gate server terpisah.
+Implementasi mencakup dua operasi produk di tabel. A1 `ADM-CAP` menunjukkan
+grant capability operator; kemampuan memanggil A2 juga memerlukan gate A2.
+Rollout masih menunggu preflight dan smoke Auth/Edge pada proyek demo.
 
 | Operation | Scope | Definisi dan kesiapan |
 | --- | --- | --- |
@@ -42,7 +47,9 @@ Nama snake_case di atas adalah target wire untuk kontrak baru yang belum deploy.
 
 `ready/0` memerlukan scope dan sumber yang valid serta hasil hitung exact nol. `unavailable/null` berlaku untuk metrik yang sumber, scope, threshold, atau classifier belum sah. Bila seluruh operasi gagal/tertutup kembalikan envelope error dengan `data: null` dan kode tetap. Jangan menghitung dari halaman list atau merge hasil delapan request REST. Gunakan satu statement snapshot, allowlist kolom dan capability spesifik per operasi. Katalog `is_demo IS TRUE` wajib. Order memakai proyek demo terisolasi yang telah dibuktikan, atau lineage immutable yang akan ditetapkan terpisah. Jangan infer scope dari flag kosong, Midtrans Sandbox, lokasi checkout, atau produk saat ini.
 
-List memakai `limit=25` default, maksimum 50. Urut produk `slug COLLATE "C", id` naik dan order `created_at, id` turun dengan keyset yang mengikuti urutan. Cursor opaque berversi, diberi integritas server, berisi scope, filter yang sudah dinormalisasi, sort, dan tuple terakhir. Beri 422 bagi cursor rusak atau mismatch dengan filter/scope/sort. Autentikasi dan periksa capability kembali setiap halaman. `as_of` adalah snapshot per request; perubahan katalog antarhalaman dapat memindahkan item. Query agregat exact terpisah dari halaman. Untuk urutan dan filter baru, uji `EXPLAIN` pada data demo sebelum menambah indeks. Harga nol hanya kandidat untuk draft; aktivasi memerlukan harga positif sampai owner memutuskan sebaliknya. Image URL kosong sampai origin/bucket disetujui.
+List memakai `limit=25` default, maksimum 50, serta filter opsional `category_id` dan `is_active`. Urut produk `slug COLLATE "C", id` naik dengan keyset. Untuk order A4, kandidat urutannya `created_at, id` turun. Cursor opaque berversi ditandatangani server dan mengikat scope, operator, issuer, filter, limit, sort, dan tuple terakhir. Beri 422 pada cursor rusak atau mismatch. Autentikasi dan periksa capability kembali setiap halaman. `as_of` adalah snapshot per request dan perubahan katalog antarhalaman dapat memindahkan item. Query agregat exact terpisah dari halaman. Untuk urutan dan filter baru, uji `EXPLAIN` pada data demo sebelum menambah indeks. Harga nol hanya kandidat untuk draft dan harga nol pada SKU aktif ditandai `ACTIVE_PRICE_ZERO`. Image URL tetap `null` sampai origin/bucket disetujui.
+
+[Migration A2](../migrations/20261228152634_ad05_admin_catalog_read_v2.sql) menambah dua nama capability tanpa provisioning dan konfigurasi threshold privat tanpa nilai awal. [Fixture SQL](ad05_admin_a2_local.sql) hanya berjalan di DB disposable loopback. Lakukan preflight ulang sebelum mengajukan apply ke proyek demo. Verifikasi RPC/helper service-only, `catalog_settings` punya RLS dan tanpa grant API langsung, serta schema `ongkirin_admin` tetap di luar exposed schemas. Proses apply, provisioning capability, dan aktivasi flag perlu approval terpisah. Matikan flag A2 dan cabut capability terkait jika rollback operasional dibutuhkan.
 
 `admin-audit-v2` masih kontrak operator legacy. Auth `getUser` dan `profiles.role` server-side dengan no-store, tetapi tanpa fencing revocation dan capability per operasi. Delapan query REST independen tidak punya snapshot/paging bersama, sehingga dapat terpotong dan salah hitung. Claim paid yang sah `preserved` bisa ditandai anomali. Pertahankan untuk audit existing sesuai otorisasi yang berlaku; A1/A2 baru tidak bergantung pada hasilnya. Jangan promosikan legacy ke dashboard. Sebelum A2/A4: buktikan `401/403`, validasi scope/PII, kasus kosong/unavailable, pagination mismatch dan page boundary, snapshot count, paritas classifier pending/review/expiry dan rotasi transaksi. Operasi Admin ini tidak memanggil provider dan tidak merekonsiliasi order.
 

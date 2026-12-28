@@ -37,6 +37,33 @@ dipisahkan koma. Runner menolak target production dan mencetak nama operasi,
 peran fixture, dan status HTTP. Logout menggunakan scope `local` pada sesi
 yang dibuat runner.
 
+## `admin-catalog-read-v2`
+
+A2 demo menerima `POST` dengan bearer pengguna dan salah satu bentuk body berikut.
+
+- `{"operation":"ADM-METRICS-P"}` untuk metrik exact SKU aktif demo dan stok rendah.
+- `{"operation":"ADM-CATALOG-L","is_active":true,"limit":25}` untuk daftar. Filter
+  opsional lain ialah `category_id`. Kirim ulang filter dan limit yang sama bersama
+  `cursor` dari `next_cursor` untuk melanjutkan halaman.
+
+Route A2 ditutup secara default dan memerlukan `ONGKIRIN_ADMIN_A2_ENABLED=true`
+serta `ONGKIRIN_ADMIN_A2_CURSOR_SECRET` server-only yang acak dan minimal 32 byte
+pada target demo yang disetujui. Secret berbeda per proyek. Override issuer
+`ONGKIRIN_ADMIN_A2_JWT_ISSUER` hanya diperlukan bila issuer A2 berbeda dari
+konfigurasi A1 atau default proyek. Gate A1 dan A2 diatur terpisah.
+
+Edge memakai Auth yang sama dengan A1. RPC `admin_catalog_read_v2`
+dibatasi service_role, mengecek sesi dan capability per operasi, lalu membaca
+hanya `is_demo IS TRUE`. Cursor ditandatangani server dan terikat filter, urutan,
+limit, issuer, dan operator. Rotasi secret mengakhiri cursor lama; ulangi
+pagination dari halaman pertama. Threshold stok berasal dari konfigurasi
+privat yang mulai kosong, sehingga low stock tetap `unavailable/null` sampai
+owner menyetujui dan mengisi threshold.
+
+Lihat [kontrak rollout](../verification/ad05_a1_a2_rollout_contract.md) dan
+[regresi SQL disposable](../verification/ad05_admin_a2_local.sql).
+Preview Flutter A0 masih memakai fixture offline.
+
 ## `create-checkout`
 
 `create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.
