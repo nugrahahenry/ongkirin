@@ -69,6 +69,21 @@ uji mengalihkan dua import saja ke bundle SDK 2.112.3 yang sudah ada di cache.
 TLS tetap aktif dan source fungsi di repo tetap memakai import npm existing.
 Smoke hosted menunggu identitas proyek demo terverifikasi dan persetujuan owner.
 
+## Adaptor Flutter untuk uji lokal
+
+`AdminReadRepository` membaca lima operasi A1–A2 dengan DTO terpisah dari
+fixture tampilan. Adaptor menerima `http.Client` dan pembaca sesi yang sama
+dengan Auth aplikasi. Adaptor default off dan hanya menerima origin HTTP
+`127.0.0.1` serta key publishable/legacy anon. Server tetap memutuskan akses
+pada setiap request. Respons dibuang jika sesi berubah saat request berjalan.
+
+Pemetaan menjaga `0` exact, metrik unavailable/null, katalog kosong, dan
+cursor akhir sebagai kondisi berbeda. Kontrak versi, operasi, scope, profil
+milik caller, dan SKU demo diverifikasi sebelum hasil diteruskan. A0 masih
+preview offline. Binding panel dan uji hosted menunggu proyek demo yang
+terverifikasi. Untuk regresi adaptor, jalankan
+`flutter test --no-pub test/admin_read_repository_test.dart`.
+
 `admin-audit-v2` masih kontrak operator legacy. Auth `getUser` dan `profiles.role` server-side dengan no-store, tetapi tanpa fencing revocation dan capability per operasi. Delapan query REST independen tidak punya snapshot/paging bersama, sehingga dapat terpotong dan salah hitung. Claim paid yang sah `preserved` bisa ditandai anomali. Pertahankan untuk audit existing sesuai otorisasi yang berlaku; A1/A2 baru tidak bergantung pada hasilnya. Jangan promosikan legacy ke dashboard. Sebelum A2/A4: buktikan `401/403`, validasi scope/PII, kasus kosong/unavailable, pagination mismatch dan page boundary, snapshot count, paritas classifier pending/review/expiry dan rotasi transaksi. Operasi Admin ini tidak memanggil provider dan tidak merekonsiliasi order.
 
 Rujukan platform: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Data API grants dan RLS](https://supabase.com/docs/guides/api/securing-your-api), [Auth sessions](https://supabase.com/docs/guides/auth/sessions).

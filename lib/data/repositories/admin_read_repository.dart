@@ -1,0 +1,328 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+import '../models/admin_read.dart';
+import '../models/checkout_store.dart';
+import '../models/supabase_session.dart';
+
+enum AdminReadFailure implements Exception {
+  unavailable,
+  authRequired,
+  forbidden,
+  invalidRequest,
+  rateLimited,
+  invalidResponse,
+}
+
+enum _Operation {
+  capabilities('ADM-CAP', 'own'),
+  profile('ADM-PROFILE', 'own'),
+  stores('ADM-STORES', 'demo'),
+  metrics('ADM-METRICS-P', 'demo', version: 2),
+  catalog('ADM-CATALOG-L', 'demo', version: 2);
+
+  const _Operation(this.code, this.scope, {this.version = 1});
+
+  final String code;
+  final String scope;
+  final int version;
+
+  String get route => version == 1 ? 'admin-read-v1' : 'admin-catalog-read-v2';
+}
+
+/// Read-only A1–A2 transport for a disposable Supabase stack on loopback.
+/// Every request uses the caller's session and lets the server authorize it.
+class AdminReadRepository {
+  const AdminReadRepository({
+    required http.Client client,
+    required SupabaseSession? Function() readSession,
+    required Uri origin,
+    required String publishableKey,
+    bool enabled = false,
+  }) : _client = client,
+       _readSession = readSession,
+       _origin = origin,
+       _publishableKey = publishableKey,
+       _enabled = enabled;
+
+  final http.Client _client;
+  final SupabaseSession? Function() _readSession;
+  final Uri _origin;
+  final String _publishableKey;
+  final bool _enabled;
+
+  Future<AdminSnapshot<Set<String>>> fetchCapabilities() =>
+      _read(_Operation.capabilities, (data, _) {
+        if (data['role'] != 'admin') throw AdminReadFailure.invalidResponse;
+        return Set.unmodifiable(_strings(data['capabilities']));
+      });
+
+  Future<AdminSnapshot<AdminOperatorProfile>> fetchOwnProfile() =>
+      _read(_Operation.profile, (data, caller) {
+        final id = _id(data['id']);
+        if (id != caller || data['role'] != 'admin') {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return (id: id, fullName: _nullableString(_field(data, 'full_name')));
+      });
+
+  Future<AdminSnapshot<List<CheckoutStore>>> fetchStores() =>
+      _read(_Operation.stores, (data, _) {
+        return List.unmodifiable(
+          _items(data['items']).map((row) {
+            final locationId = _count(row['rajaongkir_location_id']);
+            if (locationId == 0) throw AdminReadFailure.invalidResponse;
+            return CheckoutStore(
+              id: _id(row['id']),
+              name: _text(row['name']),
+              district: _text(row['district']),
+              city: _text(row['city']),
+              province: _text(row['province']),
+              addressLine: _text(row['address_line']),
+              rajaOngkirLocationId: locationId,
+              packingWeightGrams: _count(row['packing_weight_grams']),
+            );
+          }),
+        );
+      });
+
+  Future<AdminSnapshot<AdminProductMetrics>> fetchProductMetrics() =>
+      _read(_Operation.metrics, (data, _) {
+        final active = _metric(data['active_products']);
+        final lowStock = _metric(data['low_stock']);
+        final threshold = _nullableCount(_field(data, 'low_stock_threshold'));
+        if (active == null ||
+            (lowStock != null && (threshold == null || lowStock > active))) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return (
+          activeProducts: active,
+          lowStock: lowStock,
+          lowStockThreshold: threshold,
+        );
+      });
+
+  Future<AdminSnapshot<AdminCatalogPage>> fetchCatalog({
+    String? categoryId,
+    bool? isActive,
+    int limit = 25,
+    String? cursor,
+  }) async {
+    if (limit < 1 ||
+        limit > 50 ||
+        (categoryId != null && !_uuid.hasMatch(categoryId)) ||
+        (cursor != null && (cursor.isEmpty || cursor.length > 11000))) {
+      throw AdminReadFailure.invalidRequest;
+    }
+    return _read(
+      _Operation.catalog,
+      (data, _) {
+        final items = _items(data['items']);
+        final next = _nullableString(_field(data, 'next_cursor'));
+        if (items.length > limit ||
+            (next != null &&
+                (next.isEmpty || next.length > 11000 || items.isEmpty))) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return (
+          items: List.unmodifiable(items.map(_product)),
+          nextCursor: next,
+        );
+      },
+      fields: {
+        'limit': limit,
+        'category_id': ?categoryId?.toLowerCase(),
+        'is_active': ?isActive,
+        'cursor': ?cursor,
+      },
+    );
+  }
+
+  Future<AdminSnapshot<T>> _read<T>(
+    _Operation operation,
+    T Function(Map<String, dynamic> data, String caller) decode, {
+    Map<String, Object> fields = const {},
+  }) async {
+    if (!_enabled || !_isLoopbackOrigin || !_isPublishable(_publishableKey)) {
+      throw AdminReadFailure.unavailable;
+    }
+    final session = _readSession();
+    final userId = session?.userId;
+    if (session == null ||
+        userId == null ||
+        !_uuid.hasMatch(userId) ||
+        session.accessToken.trim().isEmpty ||
+        session.isExpired) {
+      throw AdminReadFailure.authRequired;
+    }
+
+    final request =
+        http.Request(
+            'POST',
+            _origin.replace(path: '/functions/v1/${operation.route}'),
+          )
+          ..followRedirects = false
+          ..headers.addAll({
+            'apikey': _publishableKey,
+            'Authorization': 'Bearer ${session.accessToken}',
+            'Content-Type': 'application/json',
+          })
+          ..body = jsonEncode({'operation': operation.code, ...fields});
+
+    final http.Response response;
+    try {
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      throw AdminReadFailure.unavailable;
+    }
+    final current = _readSession();
+    if (current?.userId != userId ||
+        current?.accessToken != session.accessToken) {
+      throw AdminReadFailure.authRequired;
+    }
+    if (response.statusCode != 200) {
+      throw switch (response.statusCode) {
+        401 => AdminReadFailure.authRequired,
+        403 => AdminReadFailure.forbidden,
+        422 => AdminReadFailure.invalidRequest,
+        429 => AdminReadFailure.rateLimited,
+        _ => AdminReadFailure.unavailable,
+      };
+    }
+
+    final Map<String, dynamic> envelope;
+    try {
+      envelope = _map(jsonDecode(utf8.decode(response.bodyBytes)));
+    } on FormatException {
+      throw AdminReadFailure.invalidResponse;
+    }
+    final timestamp = envelope['as_of'];
+    final asOf = timestamp is String && timestamp.endsWith('Z')
+        ? DateTime.tryParse(timestamp)
+        : null;
+    if (envelope['schema_version'] != operation.version ||
+        envelope['operation'] != operation.code ||
+        envelope['scope_label'] != operation.scope ||
+        envelope['data_status'] != 'ready' ||
+        asOf == null) {
+      throw AdminReadFailure.invalidResponse;
+    }
+    return (
+      asOf: asOf,
+      data: decode(_map(envelope['data']), userId.toLowerCase()),
+    );
+  }
+
+  bool get _isLoopbackOrigin =>
+      _origin.scheme == 'http' &&
+      _origin.host == '127.0.0.1' &&
+      _origin.userInfo.isEmpty &&
+      !_origin.hasQuery &&
+      !_origin.hasFragment &&
+      (_origin.path.isEmpty || _origin.path == '/');
+}
+
+final _uuid = RegExp(
+  r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+final _publishable = RegExp(r'^sb_publishable_[A-Za-z0-9_-]+$');
+
+bool _isPublishable(String key) {
+  if (key != key.trim()) return false;
+  if (_publishable.hasMatch(key)) return true;
+  final parts = key.split('.');
+  if (parts.length != 3) return false;
+  try {
+    final claims = jsonDecode(
+      utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+    );
+    return claims is Map<String, dynamic> && claims['role'] == 'anon';
+  } on FormatException {
+    return false;
+  }
+}
+
+AdminCatalogProduct _product(Map<String, dynamic> row) {
+  if (row['is_demo'] != true || _field(row, 'image_url') != null) {
+    throw AdminReadFailure.invalidResponse;
+  }
+  final stock = _int(row['stock']);
+  final reserved = _int(row['reserved_stock']);
+  final available = _nullableCount(_field(row, 'available_qty'));
+  final expected = stock >= 0 && reserved >= 0 && reserved <= stock
+      ? stock - reserved
+      : null;
+  if (available != expected) throw AdminReadFailure.invalidResponse;
+  final category = _field(row, 'category_id');
+  return (
+    id: _id(row['id']),
+    slug: _text(row['slug']),
+    sku: _nullableString(_field(row, 'sku')),
+    name: _text(row['name']),
+    description: _string(row['description']),
+    categoryId: category == null ? null : _id(category),
+    price: _nullableCount(_field(row, 'price')),
+    weightGrams: _nullableCount(_field(row, 'weight_grams')),
+    unitLabel: _text(row['unit_label']),
+    stock: stock,
+    reservedStock: reserved,
+    availableQuantity: available,
+    isActive: _bool(row['is_active']),
+    isBundle: _bool(row['is_bundle']),
+    integrityFlags: List.unmodifiable(_strings(row['integrity_flags'])),
+  );
+}
+
+int? _metric(Object? value) {
+  final data = _map(value);
+  return switch ((data['status'], data['value'])) {
+    ('ready', final int count) when count >= 0 => count,
+    ('unavailable', null) when data.containsKey('value') => null,
+    _ => throw AdminReadFailure.invalidResponse,
+  };
+}
+
+Map<String, dynamic> _map(Object? value) => value is Map<String, dynamic>
+    ? value
+    : throw AdminReadFailure.invalidResponse;
+
+Object? _field(Map<String, dynamic> data, String name) => data.containsKey(name)
+    ? data[name]
+    : throw AdminReadFailure.invalidResponse;
+
+Iterable<Map<String, dynamic>> _items(Object? value) => value is List<dynamic>
+    ? value.map(_map)
+    : throw AdminReadFailure.invalidResponse;
+
+Iterable<String> _strings(Object? value) => value is List<dynamic>
+    ? value.map(_text)
+    : throw AdminReadFailure.invalidResponse;
+
+String _id(Object? value) => value is String && _uuid.hasMatch(value)
+    ? value.toLowerCase()
+    : throw AdminReadFailure.invalidResponse;
+
+String _string(Object? value) =>
+    value is String ? value : throw AdminReadFailure.invalidResponse;
+
+String _text(Object? value) => value is String && value.trim().isNotEmpty
+    ? value
+    : throw AdminReadFailure.invalidResponse;
+
+String? _nullableString(Object? value) => value == null ? null : _string(value);
+
+int _int(Object? value) =>
+    value is int ? value : throw AdminReadFailure.invalidResponse;
+
+int _count(Object? value) =>
+    value is int && value >= 0 ? value : throw AdminReadFailure.invalidResponse;
+
+int? _nullableCount(Object? value) => value == null ? null : _count(value);
+
+bool _bool(Object? value) =>
+    value is bool ? value : throw AdminReadFailure.invalidResponse;
