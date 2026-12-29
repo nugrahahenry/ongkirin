@@ -19,6 +19,7 @@ class AdminDashboardView extends StatelessWidget {
     required this.reviewFlagState,
     required this.onNavigate,
     required this.onRefreshPreview,
+    this.localReview = false,
   });
 
   final AdminReadState<int> activeProductsState;
@@ -27,6 +28,7 @@ class AdminDashboardView extends StatelessWidget {
   final AdminReadState<int> reviewFlagState;
   final ValueChanged<AdminPreviewPage> onNavigate;
   final VoidCallback onRefreshPreview;
+  final bool localReview;
 
   @override
   Widget build(BuildContext context) {
@@ -37,10 +39,13 @@ class AdminDashboardView extends StatelessWidget {
         const SizedBox(height: 16),
         AdminEntrance(
           delayMs: 60,
-          child: const AdminNoticeBanner(
-            title: 'Status sinkronisasi data',
-            message:
-                'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
+          child: AdminNoticeBanner(
+            title: localReview
+                ? 'Supabase lokal · Baca saja'
+                : 'Status sinkronisasi data',
+            message: localReview
+                ? 'Metrik produk berasal dari katalog demo. Metrik pesanan belum tersedia.'
+                : 'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
             icon: Icons.cloud_sync_outlined,
           ),
         ),
@@ -282,12 +287,14 @@ class AdminDashboardView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const AdminSectionHeader(
+          AdminSectionHeader(
             icon: Icons.checklist_rounded,
-            title: 'Kesiapan akses',
-            subtitle: 'Tahapan otorisasi layanan sebelum data aktif.',
-            tint: Color(0xFFFFF4DE),
-            iconColor: Color(0xFFB45309),
+            title: localReview ? 'Kesiapan produksi' : 'Kesiapan akses',
+            subtitle: localReview
+                ? 'Aktivasi produksi menunggu persetujuan.'
+                : 'Tahapan otorisasi layanan sebelum data aktif.',
+            tint: const Color(0xFFFFF4DE),
+            iconColor: const Color(0xFFB45309),
           ),
           const SizedBox(height: 14),
           _ReadinessRow(
@@ -335,7 +342,7 @@ class AdminDashboardView extends StatelessWidget {
             icon: Icons.inventory_2_rounded,
             tint: const Color(0xFFE7F6F0),
             iconColor: AdminTokens.tealDark,
-            title: 'Kelola produk',
+            title: localReview ? 'Lihat produk' : 'Kelola produk',
             subtitle: 'Katalog, harga, berat, stok dan status tayang.',
             onTap: () => onNavigate(AdminPreviewPage.products),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/models/checkout_store.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
 import 'admin_tokens.dart';
@@ -8,10 +9,16 @@ import 'admin_tokens.dart';
 ///
 /// Displays zero fabricated store addresses, coordinates, or live quotes.
 class AdminStoreList extends StatelessWidget {
-  const AdminStoreList({super.key, required this.phase, this.onRetryPreview});
+  const AdminStoreList({
+    super.key,
+    required this.phase,
+    this.onRetryPreview,
+    this.stores,
+  });
 
   final AdminReadPhase phase;
   final VoidCallback? onRetryPreview;
+  final List<CheckoutStore>? stores;
 
   @override
   Widget build(BuildContext context) {
@@ -34,10 +41,13 @@ class AdminStoreList extends StatelessWidget {
           motifAsset: 'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
         ),
         const SizedBox(height: 16),
-        const AdminNoticeBanner(
-          title: 'Data toko siap disambungkan',
-          message:
-              'Tampilan ini bekerja dalam mode baca saja tanpa memanggil kuota ongkir. Titik asal resmi dan koordinat akan muncul setelah layanan toko aktif.',
+        AdminNoticeBanner(
+          title: stores == null
+              ? 'Data toko siap disambungkan'
+              : 'Toko demo dari Supabase lokal',
+          message: stores == null
+              ? 'Tampilan ini bekerja dalam mode baca saja tanpa memanggil kuota ongkir. Titik asal resmi dan koordinat akan muncul setelah layanan toko aktif.'
+              : 'Daftar ini berisi fasilitas demo yang disetujui server.',
           icon: Icons.location_on_outlined,
         ),
         const SizedBox(height: 16),
@@ -93,6 +103,27 @@ class AdminStoreList extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         switch (phase) {
+          AdminReadPhase.ready when stores != null => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final store in stores!)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: AdminCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(store.name, style: AdminTokens.cardTitleStyle),
+                        const SizedBox(height: 4),
+                        Text(store.addressLine),
+                        Text(store.locationLabel),
+                        Text('Berat kemasan ${store.packingWeightGrams} g'),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
           AdminReadPhase.loading => const AdminStatePanel(
             phase: AdminReadPhase.loading,
             title: 'Memuat toko pengiriman',

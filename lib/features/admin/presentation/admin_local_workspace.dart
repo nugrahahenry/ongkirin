@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+
+import '../../../data/repositories/admin_read_repository.dart';
+import 'admin_about_view.dart';
+import 'admin_analytics_view.dart';
+import 'admin_dashboard_view.dart';
+import 'admin_own_profile.dart';
+import 'admin_preview_shell.dart';
+import 'admin_preview_state.dart';
+import 'admin_preview_widgets.dart';
+import 'admin_product_list.dart';
+import 'admin_store_list.dart';
+
+class AdminLocalWorkspace extends StatefulWidget {
+  const AdminLocalWorkspace({
+    super.key,
+    required this.repository,
+    required this.onSignOut,
+  });
+
+  final AdminReadRepository repository;
+  final VoidCallback onSignOut;
+
+  @override
+  State<AdminLocalWorkspace> createState() => _AdminLocalWorkspaceState();
+}
+
+class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
+  AdminPreviewPage _page = AdminPreviewPage.dashboard;
+  late Future<Widget> _content;
+
+  @override
+  void initState() {
+    super.initState();
+    _content = _load(_page);
+  }
+
+  void _navigate(AdminPreviewPage page) {
+    setState(() {
+      _page = page;
+      _content = _load(page);
+    });
+  }
+
+  void _reload() => _navigate(_page);
+
+  Future<Widget> _load(AdminPreviewPage page) async {
+    switch (page) {
+      case AdminPreviewPage.dashboard:
+        final data = (await widget.repository.fetchProductMetrics()).data;
+        final low = data.lowStock;
+        return AdminDashboardView(
+          localReview: true,
+          activeProductsState: AdminReadState.ready(data.activeProducts),
+          lowStockState: low == null
+              ? const AdminReadState.unavailable()
+              : AdminReadState.ready(low),
+          pendingPaymentState: const AdminReadState.unavailable(),
+          reviewFlagState: const AdminReadState.unavailable(),
+          onNavigate: _navigate,
+          onRefreshPreview: _reload,
+        );
+      case AdminPreviewPage.products:
+        final products = await _loadCatalog();
+        return AdminProductList(
+          readOnly: true,
+          state: products.isEmpty
+              ? const AdminReadState.empty()
+              : AdminReadState.ready(products),
+          onRetryPreview: _reload,
+        );
+      case AdminPreviewPage.stores:
+        final stores = (await widget.repository.fetchStores()).data;
+        return AdminStoreList(
+          phase: stores.isEmpty ? AdminReadPhase.empty : AdminReadPhase.ready,
+          stores: stores,
+          onRetryPreview: _reload,
+        );
+      case AdminPreviewPage.profile:
+        final profile = (await widget.repository.fetchOwnProfile()).data;
+        return AdminOwnProfile(phase: AdminReadPhase.ready, profile: profile);
+      case AdminPreviewPage.orders:
+        return const AdminStatePanel(
+          phase: AdminReadPhase.unavailable,
+          title: 'Data pesanan belum tersedia',
+          message: 'A1–A2 mencakup profil, toko, dan data produk demo.',
+        );
+      case AdminPreviewPage.analytics:
+        return const AdminAnalyticsView(phase: AdminReadPhase.unavailable);
+      case AdminPreviewPage.about:
+        return const AdminAboutView();
+    }
+  }
+
+  Future<List<AdminReferenceProduct>> _loadCatalog() async {
+    final products = <AdminReferenceProduct>[];
+    final seenIds = <String>{};
+    String? cursor;
+
+    // The existing search and filters only run after all demo pages are loaded.
+    for (var index = 0; index < 5; index++) {
+      final page = (await widget.repository.fetchCatalog(cursor: cursor)).data;
+      if (!mounted) throw AdminReadFailure.unavailable;
+      for (final item in page.items) {
+        if (!seenIds.add(item.id)) throw AdminReadFailure.invalidResponse;
+        products.add(
+          AdminReferenceProduct(
+            sku: item.sku ?? '—',
+            name: item.name,
+            category: item.categoryId ?? '—',
+            unit: item.unitLabel ?? '—',
+            price: item.price,
+            weightGrams: item.weightGrams,
+            stock: item.stock,
+            reservedStock: item.reservedStock,
+            isActive: item.isActive,
+            isBundle: item.isBundle,
+            isDemo: true,
+            slug: item.slug,
+          ),
+        );
+      }
+      cursor = page.nextCursor;
+      if (cursor == null) return List.unmodifiable(products);
+    }
+    throw AdminReadFailure.unavailable;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminPreviewShell(
+      page: _page,
+      onPageChanged: _navigate,
+      onSignOut: widget.onSignOut,
+      body: FutureBuilder<Widget>(
+        future: _content,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const AdminStatePanel(
+              phase: AdminReadPhase.loading,
+              title: 'Memuat data demo',
+              message: '',
+            );
+          }
+          if (!snapshot.hasError) return snapshot.requireData;
+          final error = snapshot.error;
+          final denied = error == AdminReadFailure.forbidden;
+          final signedOut = error == AdminReadFailure.authRequired;
+          return AdminStatePanel(
+            phase: denied || signedOut
+                ? AdminReadPhase.denied
+                : AdminReadPhase.error,
+            title: signedOut
+                ? 'Sesi Admin berakhir'
+                : denied
+                ? 'Akses ditolak'
+                : 'Data demo belum dapat dimuat',
+            message: denied
+                ? 'Server belum memberikan akses ke halaman ini.'
+                : '',
+            actionLabel: signedOut ? 'Kembali masuk' : 'Coba lagi',
+            onAction: signedOut ? widget.onSignOut : _reload,
+          );
+        },
+      ),
+    );
+  }
+}

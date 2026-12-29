@@ -52,6 +52,15 @@ class AdminReadRepository {
   final String _publishableKey;
   final bool _enabled;
 
+  static bool supportsLocalConfig(Uri origin, String publishableKey) =>
+      origin.scheme == 'http' &&
+      origin.host == '127.0.0.1' &&
+      origin.userInfo.isEmpty &&
+      !origin.hasQuery &&
+      !origin.hasFragment &&
+      (origin.path.isEmpty || origin.path == '/') &&
+      _isPublishable(publishableKey);
+
   Future<AdminSnapshot<Set<String>>> fetchCapabilities() =>
       _read(_Operation.capabilities, (data, _) {
         if (data['role'] != 'admin') throw AdminReadFailure.invalidResponse;
@@ -144,7 +153,7 @@ class AdminReadRepository {
     T Function(Map<String, dynamic> data, String caller) decode, {
     Map<String, Object> fields = const {},
   }) async {
-    if (!_enabled || !_isLoopbackOrigin || !_isPublishable(_publishableKey)) {
+    if (!_enabled || !supportsLocalConfig(_origin, _publishableKey)) {
       throw AdminReadFailure.unavailable;
     }
     final session = _readSession();
@@ -216,14 +225,6 @@ class AdminReadRepository {
       data: decode(_map(envelope['data']), userId.toLowerCase()),
     );
   }
-
-  bool get _isLoopbackOrigin =>
-      _origin.scheme == 'http' &&
-      _origin.host == '127.0.0.1' &&
-      _origin.userInfo.isEmpty &&
-      !_origin.hasQuery &&
-      !_origin.hasFragment &&
-      (_origin.path.isEmpty || _origin.path == '/');
 }
 
 final _uuid = RegExp(
@@ -268,7 +269,7 @@ AdminCatalogProduct _product(Map<String, dynamic> row) {
     categoryId: category == null ? null : _id(category),
     price: _nullableCount(_field(row, 'price')),
     weightGrams: _nullableCount(_field(row, 'weight_grams')),
-    unitLabel: _text(row['unit_label']),
+    unitLabel: _nullableString(_field(row, 'unit_label')),
     stock: stock,
     reservedStock: reserved,
     availableQuantity: available,

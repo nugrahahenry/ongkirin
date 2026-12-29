@@ -17,6 +17,8 @@ class AdminCatalogFilterBar extends StatefulWidget {
     required this.onCategoryChanged,
     required this.onTypeChanged,
     required this.onStatusChanged,
+    this.categories = kAdminReferenceCategories,
+    this.inactiveLabel = 'Arsip',
   });
 
   final TextEditingController searchController;
@@ -27,6 +29,8 @@ class AdminCatalogFilterBar extends StatefulWidget {
   final ValueChanged<String?> onCategoryChanged;
   final ValueChanged<AdminProductTypeFilter> onTypeChanged;
   final ValueChanged<AdminProductStatusFilter> onStatusChanged;
+  final List<String> categories;
+  final String inactiveLabel;
 
   @override
   State<AdminCatalogFilterBar> createState() => _AdminCatalogFilterBarState();
@@ -115,7 +119,7 @@ class _AdminCatalogFilterBarState extends State<AdminCatalogFilterBar> {
                 value: '',
                 child: Text('Semua kategori', overflow: TextOverflow.ellipsis),
               ),
-              for (final cat in kAdminReferenceCategories)
+              for (final cat in widget.categories)
                 DropdownMenuItem(
                   value: cat,
                   child: Text(cat, overflow: TextOverflow.ellipsis),
@@ -180,20 +184,23 @@ class _AdminCatalogFilterBarState extends State<AdminCatalogFilterBar> {
                 vertical: 12,
               ),
             ),
-            items: const [
-              DropdownMenuItem(
+            items: [
+              const DropdownMenuItem(
                 value: AdminProductStatusFilter.all,
                 child: Text('Semua status', overflow: TextOverflow.ellipsis),
               ),
-              DropdownMenuItem(
+              const DropdownMenuItem(
                 value: AdminProductStatusFilter.active,
                 child: Text('Aktif', overflow: TextOverflow.ellipsis),
               ),
               DropdownMenuItem(
                 value: AdminProductStatusFilter.archived,
-                child: Text('Arsip', overflow: TextOverflow.ellipsis),
+                child: Text(
+                  widget.inactiveLabel,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              DropdownMenuItem(
+              const DropdownMenuItem(
                 value: AdminProductStatusFilter.unknown,
                 child: Text('Belum diketahui', overflow: TextOverflow.ellipsis),
               ),

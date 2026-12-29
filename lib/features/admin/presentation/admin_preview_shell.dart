@@ -90,12 +90,14 @@ class AdminPreviewShell extends StatelessWidget {
     required this.onPageChanged,
     required this.body,
     this.mode = AdminPreviewMode.reference,
+    this.onSignOut,
   });
 
   final AdminPreviewPage page;
   final ValueChanged<AdminPreviewPage> onPageChanged;
   final Widget body;
   final AdminPreviewMode mode;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -469,8 +471,10 @@ class AdminPreviewShell extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari Ongkirin Admin?'),
-        content: const Text(
-          'Aksi keluar sesi produksi menunggu integrasi autentikasi server (ADM-AUTH / tahap A1).',
+        content: Text(
+          onSignOut == null
+              ? 'Aksi keluar sesi produksi menunggu integrasi autentikasi server (ADM-AUTH / tahap A1).'
+              : 'Sesi Admin lokal ini akan diakhiri.',
         ),
         actions: [
           TextButton(
@@ -481,8 +485,13 @@ class AdminPreviewShell extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AdminTokens.dangerFg,
             ),
-            onPressed: null,
-            child: const Text('Keluar · menunggu A1'),
+            onPressed: onSignOut == null
+                ? null
+                : () {
+                    Navigator.of(dialogContext).pop();
+                    onSignOut!();
+                  },
+            child: Text(onSignOut == null ? 'Keluar · menunggu A1' : 'Keluar'),
           ),
         ],
       ),

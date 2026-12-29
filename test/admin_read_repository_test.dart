@@ -61,7 +61,7 @@ Map<String, Object?> _product({
   'category_id': _categoryId,
   'price': null,
   'weight_grams': null,
-  'unit_label': 'pcs',
+  'unit_label': null,
   'image_url': null,
   'stock': stock,
   'reserved_stock': reserved,
@@ -241,6 +241,7 @@ void main() {
       expect(product.availableQuantity, 5);
       expect(product.price, isNull);
       expect(product.weightGrams, isNull);
+      expect(product.unitLabel, isNull);
       expect(page.data.nextCursor, isNull);
     },
   );

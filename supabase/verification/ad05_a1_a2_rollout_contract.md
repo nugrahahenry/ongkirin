@@ -79,10 +79,20 @@ pada setiap request. Respons dibuang jika sesi berubah saat request berjalan.
 
 Pemetaan menjaga `0` exact, metrik unavailable/null, katalog kosong, dan
 cursor akhir sebagai kondisi berbeda. Kontrak versi, operasi, scope, profil
-milik caller, dan SKU demo diverifikasi sebelum hasil diteruskan. A0 masih
-preview offline. Binding panel dan uji hosted menunggu proyek demo yang
-terverifikasi. Untuk regresi adaptor, jalankan
-`flutter test --no-pub test/admin_read_repository_test.dart`.
+milik caller, dan SKU demo diverifikasi sebelum hasil diteruskan.
+
+`lib/main_admin_local.dart` adalah entry point review terpisah untuk Chrome
+pada origin `http://127.0.0.1`. Berikan `ONGKIRIN_ADMIN_LOCAL_URL` dan
+`ONGKIRIN_ADMIN_LOCAL_PUBLISHABLE_KEY` melalui Dart defines yang khusus stack
+disposable. Izinkan origin web review yang sama melalui `ONGKIRIN_APP_ORIGIN`
+di Edge lokal, lalu gunakan akun fixture Auth. Panel memeriksa `ADM-CAP`
+sebelum membuka workspace dan memakai endpoint read-only untuk Ringkasan,
+Produk, Toko, dan Profil. Pencarian dan filter dijalankan setelah lima halaman
+server atau lebih sedikit membentuk katalog demo lengkap. Panel lama A0
+tetap offline dan akses hosted menunggu gate demo.
+
+Untuk regresi adaptor dan panel lokal, jalankan
+`flutter test --no-pub test/admin_read_repository_test.dart test/admin_local_workspace_test.dart`.
 
 `admin-audit-v2` masih kontrak operator legacy. Auth `getUser` dan `profiles.role` server-side dengan no-store, tetapi tanpa fencing revocation dan capability per operasi. Delapan query REST independen tidak punya snapshot/paging bersama, sehingga dapat terpotong dan salah hitung. Claim paid yang sah `preserved` bisa ditandai anomali. Pertahankan untuk audit existing sesuai otorisasi yang berlaku; A1/A2 baru tidak bergantung pada hasilnya. Jangan promosikan legacy ke dashboard. Sebelum A2/A4: buktikan `401/403`, validasi scope/PII, kasus kosong/unavailable, pagination mismatch dan page boundary, snapshot count, paritas classifier pending/review/expiry dan rotasi transaksi. Operasi Admin ini tidak memanggil provider dan tidak merekonsiliasi order.
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/models/admin_read.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
 import 'admin_tokens.dart';
@@ -9,9 +10,10 @@ import 'admin_tokens.dart';
 /// Explicitly states that `UserProfile.isAdmin` is NOT server authorization.
 /// Never lists other users, never edits roles, and displays no PII in preview.
 class AdminOwnProfile extends StatelessWidget {
-  const AdminOwnProfile({super.key, required this.phase});
+  const AdminOwnProfile({super.key, required this.phase, this.profile});
 
   final AdminReadPhase phase;
+  final AdminOperatorProfile? profile;
 
   @override
   Widget build(BuildContext context) {
@@ -78,22 +80,26 @@ class AdminOwnProfile extends StatelessWidget {
                         size: 26,
                       ),
                     ),
-                    const Column(
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Operator Ongkirin',
-                          style: TextStyle(
+                          profile?.fullName ?? 'Operator Ongkirin',
+                          style: const TextStyle(
                             color: AdminTokens.ink,
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.2,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         AdminStatusPill(
-                          label: 'Menunggu verifikasi sesi',
-                          tone: AdminPillTone.warning,
+                          label: profile == null
+                              ? 'Menunggu verifikasi sesi'
+                              : 'Sesi lokal terverifikasi',
+                          tone: profile == null
+                              ? AdminPillTone.warning
+                              : AdminPillTone.success,
                           compact: true,
                         ),
                       ],
@@ -101,28 +107,32 @@ class AdminOwnProfile extends StatelessWidget {
                   ],
                 ),
                 const Divider(height: 28, color: AdminTokens.border),
-                const _ProfileField(
+                _ProfileField(
                   icon: Icons.badge_outlined,
                   label: 'ID pengguna',
-                  value: '—',
+                  value: profile?.id ?? '—',
                 ),
                 const SizedBox(height: 10),
-                const _ProfileField(
+                _ProfileField(
                   icon: Icons.person_outline_rounded,
                   label: 'Nama lengkap',
-                  value: '—',
+                  value: profile?.fullName ?? '—',
                 ),
+                if (profile == null) ...[
+                  const SizedBox(height: 10),
+                  const _ProfileField(
+                    icon: Icons.phone_outlined,
+                    label: 'Nomor telepon',
+                    value: '—',
+                  ),
+                ],
                 const SizedBox(height: 10),
-                const _ProfileField(
-                  icon: Icons.phone_outlined,
-                  label: 'Nomor telepon',
-                  value: '—',
-                ),
-                const SizedBox(height: 10),
-                const _ProfileField(
+                _ProfileField(
                   icon: Icons.admin_panel_settings_outlined,
                   label: 'Peran operasional (baca saja)',
-                  value: '— (ditetapkan oleh server saat login)',
+                  value: profile == null
+                      ? '— (ditetapkan oleh server saat login)'
+                      : 'Admin',
                 ),
               ],
             ),

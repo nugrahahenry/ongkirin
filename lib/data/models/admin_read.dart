@@ -17,7 +17,7 @@ typedef AdminCatalogProduct = ({
   String? categoryId,
   int? price,
   int? weightGrams,
-  String unitLabel,
+  String? unitLabel,
   int stock,
   int reservedStock,
   int? availableQuantity,
