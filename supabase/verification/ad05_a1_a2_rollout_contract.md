@@ -49,7 +49,25 @@ Nama snake_case di atas adalah target wire untuk kontrak baru yang belum deploy.
 
 List memakai `limit=25` default, maksimum 50, serta filter opsional `category_id` dan `is_active`. Urut produk `slug COLLATE "C", id` naik dengan keyset. Untuk order A4, kandidat urutannya `created_at, id` turun. Cursor opaque berversi ditandatangani server dan mengikat scope, operator, issuer, filter, limit, sort, dan tuple terakhir. Beri 422 pada cursor rusak atau mismatch. Autentikasi dan periksa capability kembali setiap halaman. `as_of` adalah snapshot per request dan perubahan katalog antarhalaman dapat memindahkan item. Query agregat exact terpisah dari halaman. Untuk urutan dan filter baru, uji `EXPLAIN` pada data demo sebelum menambah indeks. Harga nol hanya kandidat untuk draft dan harga nol pada SKU aktif ditandai `ACTIVE_PRICE_ZERO`. Image URL tetap `null` sampai origin/bucket disetujui.
 
-[Migration A2](../migrations/20261228152634_ad05_admin_catalog_read_v2.sql) menambah dua nama capability tanpa provisioning dan konfigurasi threshold privat tanpa nilai awal. [Fixture SQL](ad05_admin_a2_local.sql) hanya berjalan di DB disposable loopback. Lakukan preflight ulang sebelum mengajukan apply ke proyek demo. Verifikasi RPC/helper service-only, `catalog_settings` punya RLS dan tanpa grant API langsung, serta schema `ongkirin_admin` tetap di luar exposed schemas. Proses apply, provisioning capability, dan aktivasi flag perlu approval terpisah. Matikan flag A2 dan cabut capability terkait jika rollback operasional dibutuhkan.
+[Migration A2](../migrations/20261228152634_ad05_admin_catalog_read_v2.sql) menambah dua nama capability tanpa provisioning dan konfigurasi threshold privat tanpa nilai awal. [Fixture SQL](ad05_admin_a2_local.sql) hanya berjalan di DB disposable loopback. Jalankan [preflight A1](ad05_a1_database_preflight.sql) dan [preflight A2](ad05_a2_database_preflight.sql) sebelum dan sesudah apply yang disetujui pada proyek demo. Hasil A2 memeriksa RPC/helper service-only, RLS dan grant langsung pada `catalog_settings`, serta hash pembanding. Schema `ongkirin_admin` di luar exposed schemas harus diverifikasi melalui konfigurasi Data API. Proses apply, provisioning capability, dan aktivasi flag perlu approval terpisah. Matikan flag A2 dan cabut capability terkait jika rollback operasional dibutuhkan.
+
+## Bukti smoke lokal gabungan
+
+Baseline source `99583fb` diuji di Supabase disposable loopback memakai Docker
+Linux 29.7.2, PostgreSQL 17, GoTrue dan Edge Runtime. Admin menerima 200 untuk
+lima operasi termasuk dua halaman katalog. User biasa menerima 403 untuk lima
+operasi. Cursor dengan filter baru menerima 422. Setelah logout, token yang
+belum expired menerima 401 untuk CAP, metrik dan katalog. Seluruh 15 pemeriksaan
+HTTP sesuai harapan. Sesi fixture tersisa nol. Fixture memuat dua produk demo
+dan satu di luar demo, satu toko yang disetujui, serta threshold kosong. Metrik
+lulus hitungan exact satu SKU aktif dan `low_stock: unavailable/null`.
+
+Kedua preflight lulus di stack yang sama. Simulasi grant `PUBLIC EXECUTE` dan
+grant kolom `authenticated` membuat preflight A2 gagal, dan rollback
+mengembalikan hasil lulus. Registry npm ditolak trust store container. Salinan
+uji mengalihkan dua import saja ke bundle SDK 2.112.3 yang sudah ada di cache.
+TLS tetap aktif dan source fungsi di repo tetap memakai import npm existing.
+Smoke hosted menunggu identitas proyek demo terverifikasi dan persetujuan owner.
 
 `admin-audit-v2` masih kontrak operator legacy. Auth `getUser` dan `profiles.role` server-side dengan no-store, tetapi tanpa fencing revocation dan capability per operasi. Delapan query REST independen tidak punya snapshot/paging bersama, sehingga dapat terpotong dan salah hitung. Claim paid yang sah `preserved` bisa ditandai anomali. Pertahankan untuk audit existing sesuai otorisasi yang berlaku; A1/A2 baru tidak bergantung pada hasilnya. Jangan promosikan legacy ke dashboard. Sebelum A2/A4: buktikan `401/403`, validasi scope/PII, kasus kosong/unavailable, pagination mismatch dan page boundary, snapshot count, paritas classifier pending/review/expiry dan rotasi transaksi. Operasi Admin ini tidak memanggil provider dan tidak merekonsiliasi order.
 

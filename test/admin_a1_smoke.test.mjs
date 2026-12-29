@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runA1Smoke } from "../supabase/verification/admin_a1_smoke.mjs";
 import { handleAdminA1 } from "../supabase/functions/admin-read-v1/handler.mjs";
+import { handleAdminA2, importAdminCursorKey } from "../supabase/functions/admin-catalog-read-v2/handler.mjs";
 
 const fixture = JSON.parse(readFileSync(
   new URL("../supabase/verification/ad05_read_contract_v1.json", import.meta.url),
@@ -10,6 +11,13 @@ const fixture = JSON.parse(readFileSync(
 ));
 const adminProfile = fixture.a1.find((entry) => entry.operation === "ADM-PROFILE").data;
 const store = fixture.store_item_shape_fixture;
+const cursorKey = await importAdminCursorKey("synthetic smoke test fixture, not a deployment secret");
+const { available_quantity, ...productDto } = fixture.future_read_only
+  .find((entry) => entry.operation === "ADM-CATALOG-L").data.items[0];
+const products = [
+  { ...productDto, slug: "demo-first", is_active: true, available_qty: available_quantity },
+  { ...productDto, id: "00000000-0000-4000-8000-000000000032", slug: "demo-second", available_qty: available_quantity },
+];
 const config = {
   url: "http://127.0.0.1:54321",
   publishableKey: "sb_publishable_fixture",
@@ -20,7 +28,7 @@ const config = {
   expectedStoreIds: store.id,
 };
 
-function mockSupabase({ ignoreRevocation = false, extraStore = false } = {}) {
+function mockSupabase({ ignoreRevocation = false, extraStore = false, catalog = false, invalidMetric = false } = {}) {
   const issued = new Map();
   const revoked = new Set();
   const issuer = config.url + "/auth/v1";
@@ -46,19 +54,42 @@ function mockSupabase({ ignoreRevocation = false, extraStore = false } = {}) {
       if (!ignoreRevocation) revoked.add(issued.get(token).session);
       return new Response(null, { status: 204 });
     }
-    assert.equal(url.pathname, "/functions/v1/admin-read-v1");
-    return handleAdminA1(new Request(input, options), {
+    const catalogRoute = url.pathname === "/functions/v1/admin-catalog-read-v2";
+    assert.ok(catalogRoute ? catalog : url.pathname === "/functions/v1/admin-read-v1");
+    const handler = catalogRoute ? handleAdminA2 : handleAdminA1;
+    return handler(new Request(input, options), {
       enabled: true,
       issuer,
+      cursorKey,
       getUser: async (token) => ({ data: { user: { id: issued.get(token)?.id } } }),
-      read: async ({ p_session_id: session, p_operation: operation }) => {
+      read: async ({ p_session_id: session, p_operation: operation, p_after_id: afterId }) => {
         if (revoked.has(session)) return { data: { outcome: "auth_required" } };
         if (![...issued.values()].find((item) => item.session === session)?.admin) {
           return { data: { outcome: "forbidden" } };
         }
         const entry = fixture.a1.find((item) => item.operation === operation);
-        const data = operation === "ADM-STORES" ? { items: extraStore ? [store, store] : [store] } : entry.data;
-        return { data: { outcome: "ready", as_of: entry.as_of, data } };
+        if (operation === "ADM-STORES") {
+          return { data: { outcome: "ready", as_of: entry.as_of, data: { items: extraStore ? [store, store] : [store] } } };
+        }
+        if (operation === "ADM-CAP" && catalog) {
+          const capabilities = [...entry.data.capabilities, "ADM-METRICS-P", "ADM-CATALOG-L"];
+          return { data: { outcome: "ready", as_of: entry.as_of, data: { role: "admin", capabilities } } };
+        }
+        if (operation === "ADM-METRICS-P") {
+          return { data: { outcome: "ready", as_of: fixture.a1[0].as_of, data: {
+            active_products: { status: "ready", value: invalidMetric ? 0 : 1 },
+            low_stock: { status: "unavailable", value: null },
+            low_stock_threshold: null,
+          } } };
+        }
+        if (operation === "ADM-CATALOG-L") {
+          const anchor = { id: products[0].id, slug: products[0].slug };
+          const page = afterId === null
+            ? { items: [products[0]], next_anchor: anchor }
+            : { items: [products[1]], next_anchor: null };
+          return { data: { outcome: "ready", as_of: fixture.a1[0].as_of, data: page } };
+        }
+        return { data: { outcome: "ready", as_of: entry.as_of, data: entry.data } };
       },
     });
   }
@@ -91,4 +122,18 @@ test("smoke driver rejects extra stores and flags live tokens after signout", as
 
   const withStaleSession = mockSupabase({ ignoreRevocation: true });
   await assert.rejects(runA1Smoke(config, withStaleSession.fetcher), /dicabut tidak menerima 401/);
+});
+
+test("combined smoke checks A2 page boundaries, cursor mismatch, buyer denial and revocation on both routes", async () => {
+  const mock = mockSupabase({ catalog: true });
+  const input = { ...config, catalogProductIds: products.map((item) => item.id).join(","), catalogActiveProducts: 1 };
+  const results = await runA1Smoke(input, mock.fetcher);
+  assert.deepEqual(results.map((entry) => entry.status), [
+    200, 403, 200, 403, 200, 403, 200, 200, 422, 200, 403, 403, 401, 401, 401,
+  ]);
+  assert.equal(mock.revoked.size, 2);
+
+  const mismatch = mockSupabase({ catalog: true, invalidMetric: true });
+  await assert.rejects(runA1Smoke(input, mismatch.fetcher), /Metrik katalog demo tidak sesuai/);
+  assert.equal(mismatch.revoked.size, 2);
 });

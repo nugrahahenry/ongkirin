@@ -2,10 +2,16 @@ import { pathToFileURL } from "node:url";
 
 const productionRef = "ayqkjvvlsyblpekmencd";
 const operations = ["ADM-CAP", "ADM-STORES", "ADM-PROFILE"];
+const catalogOperations = ["ADM-METRICS-P", "ADM-CATALOG-L"];
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const storeFields = [
   "id", "name", "district", "city", "province", "address_line",
   "rajaongkir_location_id", "packing_weight_grams",
+];
+const productFields = [
+  "id", "sku", "slug", "name", "description", "category_id", "price", "weight_grams",
+  "unit_label", "image_url", "stock", "reserved_stock", "available_qty", "is_active",
+  "is_bundle", "is_demo", "integrity_flags",
 ];
 
 function requireCheck(ok, message) {
@@ -53,7 +59,7 @@ function exactFields(value, fields) {
     Object.keys(value).length === fields.length && fields.every((field) => Object.hasOwn(value, field));
 }
 
-function checkReady(operation, body, adminId, expectedStoreIds) {
+function checkReady(operation, body, adminId, expectedStoreIds, expectedCapabilities) {
   const scope = operation === "ADM-STORES" ? "demo" : "own";
   requireCheck(
     body?.schema_version === 1 && body.operation === operation && body.scope_label === scope &&
@@ -65,9 +71,9 @@ function checkReady(operation, body, adminId, expectedStoreIds) {
   if (operation === "ADM-CAP") {
     requireCheck(
       exactFields(data, ["role", "capabilities"]) && data.role === "admin" &&
-        Array.isArray(data.capabilities) && data.capabilities.length === operations.length &&
-        operations.every((value) => data.capabilities.includes(value)),
-      "Capability operator demo belum sesuai dengan tiga operasi A1.",
+        Array.isArray(data.capabilities) && data.capabilities.length === expectedCapabilities.length &&
+        expectedCapabilities.every((value) => data.capabilities.includes(value)),
+      "Capability operator demo tidak sesuai dengan fixture smoke yang dipilih.",
     );
   } else if (operation === "ADM-PROFILE") {
     requireCheck(
@@ -89,6 +95,67 @@ function checkReady(operation, body, adminId, expectedStoreIds) {
   }
 }
 
+function checkCatalogReady(operation, result) {
+  const body = result.body;
+  requireCheck(
+    result.status === 200 && body?.schema_version === 2 && body.operation === operation &&
+      body.scope_label === "demo" && body.data_status === "ready" &&
+      typeof body.as_of === "string" && Number.isFinite(Date.parse(body.as_of)),
+    "Admin " + operation + " tidak menerima envelope v2 yang siap (HTTP " + result.status + ").",
+  );
+  return body.data;
+}
+
+async function checkCatalog(inv, admin, user, ids, activeCount, results) {
+  const [metrics, list] = catalogOperations;
+  const catalogMetrics = await inv(admin, metrics);
+  const data = checkCatalogReady(metrics, catalogMetrics);
+  requireCheck(
+    exactFields(data, ["active_products", "low_stock", "low_stock_threshold"]) &&
+      data.active_products?.status === "ready" && data.active_products.value === activeCount &&
+      data.low_stock?.status === "unavailable" && data.low_stock.value === null &&
+      data.low_stock_threshold === null,
+    "Metrik katalog demo tidak sesuai fixture exact/unavailable.",
+  );
+  results.push({ actor: "admin", operation: metrics, status: catalogMetrics.status });
+
+  let cursor = null;
+  for (const [index, id] of ids.entries()) {
+    const fields = cursor === null ? { limit: 1 } : { limit: 1, cursor };
+    const result = await inv(admin, list, fields);
+    const page = checkCatalogReady(list, result);
+    requireCheck(
+      exactFields(page, ["items", "next_cursor"]) && Array.isArray(page.items) && page.items.length === 1 &&
+        exactFields(page.items[0], productFields) && page.items[0].id === id &&
+        page.items[0].is_demo === true && page.items[0].image_url === null &&
+        Number.isInteger(page.items[0].stock) && Number.isInteger(page.items[0].reserved_stock) &&
+        page.items[0].reserved_stock >= 0 && page.items[0].reserved_stock <= page.items[0].stock &&
+        page.items[0].available_qty === page.items[0].stock - page.items[0].reserved_stock,
+      "Halaman katalog tidak sesuai fixture demo atau proyeksi stok.",
+    );
+    cursor = page.next_cursor;
+    requireCheck(
+      index === ids.length - 1 ? cursor === null : typeof cursor === "string" && cursor.length > 0,
+      "Cursor katalog tidak sesuai batas halaman fixture.",
+    );
+    results.push({ actor: "admin", operation: list + " page " + (index + 1), status: result.status });
+
+    if (index === 0) {
+      const mismatch = await inv(admin, list, { limit: 1, cursor, is_active: true });
+      requireCheck(mismatch.status === 422 && mismatch.body?.code === "INVALID_REQUEST" && mismatch.body?.data === null,
+        "Cursor katalog masih diterima setelah filter berubah.");
+      results.push({ actor: "cursor_scope", operation: list, status: mismatch.status });
+    }
+  }
+
+  for (const operation of catalogOperations) {
+    const denied = await inv(user, operation);
+    requireCheck(denied.status === 403 && denied.body?.code === "OPERATION_NOT_ALLOWED" && denied.body?.data === null,
+      "User biasa " + operation + " tidak menerima 403 OPERATION_NOT_ALLOWED.");
+    results.push({ actor: "user", operation, status: denied.status });
+  }
+}
+
 export async function runA1Smoke(config, fetcher = fetch) {
   const origin = resolveDemoOrigin(config.url, config.demoRef);
   const apikey = usePublishableKey(config.publishableKey);
@@ -96,6 +163,18 @@ export async function runA1Smoke(config, fetcher = fetch) {
     config.adminEmail && config.adminPassword && config.userEmail && config.userPassword,
     "Dua akun fixture demo diperlukan.",
   );
+  requireCheck(config.catalogProductIds === undefined || typeof config.catalogProductIds === "string",
+    "ID katalog fixture harus berupa daftar UUID dipisahkan koma.");
+  const catalogIds = config.catalogProductIds === undefined ? null
+    : config.catalogProductIds.split(",").map((id) => id.trim().toLowerCase());
+  if (catalogIds) requireCheck(
+    catalogIds.length >= 2 && catalogIds.length <= 10 && catalogIds.every((id) => uuid.test(id)) &&
+      new Set(catalogIds).size === catalogIds.length &&
+      Number.isInteger(config.catalogActiveProducts) && config.catalogActiveProducts >= 0 &&
+      config.catalogActiveProducts <= catalogIds.length,
+    "Tetapkan 2–10 ID katalog fixture dalam urutan slug dan jumlah aktif exact.",
+  );
+  const expectedCapabilities = catalogIds ? [...operations, ...catalogOperations] : operations;
   const expectedStoreIds = (config.expectedStoreIds ?? "").split(",").map((id) => id.trim().toLowerCase()).sort();
   requireCheck(
     expectedStoreIds.every((id) => uuid.test(id)) && new Set(expectedStoreIds).size === expectedStoreIds.length,
@@ -141,8 +220,9 @@ export async function runA1Smoke(config, fetcher = fetch) {
     openedSessions.delete(token);
   }
 
-  function invoke(session, operation) {
-    return post("/functions/v1/admin-read-v1", operation, session.token, { operation });
+  function invoke(session, operation, fields = {}) {
+    const route = catalogOperations.includes(operation) ? "admin-catalog-read-v2" : "admin-read-v1";
+    return post("/functions/v1/" + route, operation, session.token, { operation, ...fields });
   }
 
   const results = [];
@@ -155,7 +235,7 @@ export async function runA1Smoke(config, fetcher = fetch) {
     for (const operation of operations) {
       const allowed = await invoke(admin, operation);
       requireCheck(allowed.status === 200, "Admin " + operation + " menerima HTTP " + allowed.status + " (harap 200).");
-      checkReady(operation, allowed.body, admin.userId, expectedStoreIds);
+      checkReady(operation, allowed.body, admin.userId, expectedStoreIds, expectedCapabilities);
       results.push({ actor: "admin", operation, status: allowed.status });
 
       const denied = await invoke(user, operation);
@@ -166,14 +246,18 @@ export async function runA1Smoke(config, fetcher = fetch) {
       results.push({ actor: "user", operation, status: denied.status });
     }
 
+    if (catalogIds) await checkCatalog(invoke, admin, user, catalogIds, config.catalogActiveProducts, results);
+
     await signOut(admin.token);
-    const revoked = await invoke(admin, "ADM-CAP");
-    requireCheck(admin.expiresAt > Date.now() / 1000, "Token uji sudah kedaluwarsa saat pengecekan revocation.");
-    requireCheck(
-      revoked.status === 401 && revoked.body?.code === "AUTH_REQUIRED" && revoked.body?.data === null,
-      "Token sesi yang dicabut tidak menerima 401 AUTH_REQUIRED.",
-    );
-    results.push({ actor: "revoked_session", operation: "ADM-CAP", status: revoked.status });
+    for (const operation of catalogIds ? ["ADM-CAP", ...catalogOperations] : ["ADM-CAP"]) {
+      const revoked = await invoke(admin, operation);
+      requireCheck(admin.expiresAt > Date.now() / 1000, "Token uji sudah kedaluwarsa saat pengecekan revocation.");
+      requireCheck(
+        revoked.status === 401 && revoked.body?.code === "AUTH_REQUIRED" && revoked.body?.data === null,
+        "Token sesi yang dicabut tidak menerima 401 AUTH_REQUIRED untuk " + operation + ".",
+      );
+      results.push({ actor: "revoked_session", operation, status: revoked.status });
+    }
   } catch (error) {
     failure = error;
   }
@@ -199,6 +283,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       userEmail: env.ONGKIRIN_A1_SMOKE_USER_EMAIL,
       userPassword: env.ONGKIRIN_A1_SMOKE_USER_PASSWORD,
       expectedStoreIds: env.ONGKIRIN_A1_SMOKE_STORE_IDS,
+      catalogProductIds: env.ONGKIRIN_A2_SMOKE_PRODUCT_IDS,
+      catalogActiveProducts: env.ONGKIRIN_A2_SMOKE_ACTIVE_PRODUCTS?.trim()
+        ? Number(env.ONGKIRIN_A2_SMOKE_ACTIVE_PRODUCTS)
+        : undefined,
     });
     console.table(results);
   } catch (error) {

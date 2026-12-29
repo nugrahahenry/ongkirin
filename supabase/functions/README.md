@@ -37,6 +37,13 @@ dipisahkan koma. Runner menolak target production dan mencetak nama operasi,
 peran fixture, dan status HTTP. Logout menggunakan scope `local` pada sesi
 yang dibuat runner.
 
+Untuk smoke gabungan A1–A2, isi juga `ONGKIRIN_A2_SMOKE_PRODUCT_IDS` dengan
+2–10 UUID produk demo menurut urutan slug dan `ONGKIRIN_A2_SMOKE_ACTIVE_PRODUCTS`
+dengan jumlah aktif exact. Fixture gabungan memiliki tiga capability A1 dan dua
+capability A2, daftar produk demo yang persis cocok dengan UUID tersebut, serta
+threshold stok yang belum diisi. Runner memeriksa pagination dan cursor mismatch
+sebelum mencabut sesi uji.
+
 ## `admin-catalog-read-v2`
 
 A2 demo menerima `POST` dengan bearer pengguna dan salah satu bentuk body berikut.
@@ -60,7 +67,8 @@ pagination dari halaman pertama. Threshold stok berasal dari konfigurasi
 privat yang mulai kosong, sehingga low stock tetap `unavailable/null` sampai
 owner menyetujui dan mengisi threshold.
 
-Lihat [kontrak rollout](../verification/ad05_a1_a2_rollout_contract.md) dan
+Lihat [kontrak rollout](../verification/ad05_a1_a2_rollout_contract.md),
+[preflight metadata A2](../verification/ad05_a2_database_preflight.sql) dan
 [regresi SQL disposable](../verification/ad05_admin_a2_local.sql).
 Preview Flutter A0 masih memakai fixture offline.
 
