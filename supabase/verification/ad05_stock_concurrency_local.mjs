@@ -86,10 +86,15 @@ async function race(first, second, label) {
 async function post(path, token, body, expected = 200) {
   const headers = { apikey, "content-type": "application/json" };
   if (token) headers.authorization = "Bearer " + token;
-  const response = await fetch(url + path, {
-    method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(18000),
-    body: JSON.stringify(body),
-  });
+  let response;
+  try {
+    response = await fetch(url + path, {
+      method: "POST", headers, redirect: "error", signal: AbortSignal.timeout(18000),
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    throw new Error(`${body.operation ?? path}: ${error.name === "TimeoutError" ? "timeout" : "network failure"}`);
+  }
   assert.equal(response.status, expected, path + " expected " + expected + ", got " + response.status);
   if (expected === 204) return;
   const value = await response.json();
@@ -247,6 +252,21 @@ async function checkCatalog(admin, buyer, reservedProduct) {
   assert.equal((await getStock(admin,id)).stock,6);
   assert.equal((await send(draft)).data.correlation_id,created.correlation_id);
   assert.equal(await sql(`select count(*) from ongkirin_admin.catalog_audit where product_id='${id}';`),"5");
+  if (process.argv.includes("--dart-client")) {
+    const executable = process.env.ONGKIRIN_A3_DART_BIN || "dart";
+    let result;
+    try {
+      result = execFileSync(executable, ["supabase/verification/ad05_admin_client_local.dart"], {
+        input: JSON.stringify({ url, apikey, token: admin.token }),
+        encoding: "utf8", timeout: 90000, stdio: "pipe",
+      });
+    } catch (error) {
+      const reason = String(error.stderr ?? "").match(/^A3 client failed at [a-z ]+ \([a-zA-Z ]+\)$/);
+      throw new Error(reason?.[0] ?? "Cannot run the local Dart client fixture");
+    }
+    assert.ok(result === "PASS", "Unexpected Dart client result");
+    console.log("PASS Flutter repository with local Auth, create retry, edit, stock retry, publish and archive");
+  }
   await sql(`delete from ongkirin_admin.operator_capabilities where operator_id='${admin.id}' and operation='ADM-EDIT';`);
   await send(edit,403);
   console.log("PASS held and bundle guards, archive, reactivation, 5 unique audit rows, replay denied after revoke");

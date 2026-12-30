@@ -66,6 +66,12 @@ audit katalog meski ada retry. Fingerprint dan nama field disimpan tanpa teks
 bebas. Akses operasi ini dibatasi ke SKU demo tunggal. Gambar baru tetap tertutup
 hingga ada allowlist asal dan bucket yang disetujui.
 
+Mode `--catalog --dart-client` juga memverifikasi adaptor Flutter dengan sesi
+Auth lokal dan endpoint Edge. Draf harga nol dikirim dua kali dengan kunci
+sama, satu SKU muncul di katalog. Edit harga, restock dengan retry, aktivasi
+dan arsip berhasil. Pembacaan terakhir menunjukkan produk nonaktif dengan
+stok fisik tujuh. Fixture Dart tidak menjalankan browser atau provider.
+
 [ADM-STOCK lokal](../functions/README.md#admin-stock-v1) memakai satu baris audit privat per perubahan
 sebagai bukti idempotensi. Kolom bertipe menyimpan target, kode alasan, dan revisi awal
 untuk perbandingan persis. Kunci unik mencakup operator, produk dan UUID permintaan.
@@ -87,8 +93,8 @@ Validasi request per operasi di server. Tolak expected_revision pada create sert
 
 | Operasi | Request allowlist selain idempotency_key | Aturan |
 | --- | --- | --- |
-| ADM-CREATE | sku, slug, name, description, category_id, price, weight_grams, unit_label, image_url | Identitas/scope dibuat server, demo draft stock 0, is_bundle false, is_active false. |
-| ADM-EDIT | id, name, description, category_id, price, weight_grams, unit_label, image_url, expected_revision | Metadata saja. Field opsional yang tidak dikirim tetap sama. SKU, slug, stok dan aktivasi punya aturan sendiri. Tolak harga nol untuk produk aktif. |
+| ADM-CREATE | sku, slug, name, description, category_id, price, weight_grams, unit_label | Identitas/scope dibuat server, demo draft stock 0, is_bundle false, is_active false. |
+| ADM-EDIT | id, name, description, category_id, price, weight_grams, unit_label, expected_revision | Metadata saja. Field opsional yang tidak dikirim tetap sama. SKU, slug, stok dan aktivasi punya aturan sendiri. Tolak harga nol untuk produk aktif. |
 | ADM-STOCK | id, target_stock, reason, expected_revision | Lock row produk, re-read reserved_stock, cek target_stock ≥ reserved_stock dalam transaksi. Jangan lepas stok held. |
 | ADM-ACTIVE | id, is_active, reason, expected_revision | Archive/reactivate via is_active. Block archive dependency aktif dalam transaksi, koordinasikan kunci dependency dengan editor bundle. Block reactivation bila kategori/berat/harga/syarat penjualan gagal. |
 

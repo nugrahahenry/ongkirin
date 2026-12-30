@@ -147,6 +147,13 @@ preflight A1–A2. Masukkan publishable key stack lokal ke
 node supabase/verification/ad05_stock_concurrency_local.mjs ongkirin-ad05-stock-test01 --catalog
 ```
 
+Tambahkan `--dart-client` setelah `--catalog` untuk menguji adaptor Flutter
+terhadap stack yang sama. Jalankan dari root repo dengan package Flutter yang
+sudah tersedia. Jika `dart` di PATH berupa berkas batch, arahkan
+`ONGKIRIN_A3_DART_BIN` ke `dart.exe` dari SDK setempat. Runner mengirim
+sesi operator fixture ke proses Dart melalui stdin dan mencabut sesi saat
+uji selesai. Perubahan hanya untuk stack disposable dan katalog sintetis.
+
 Sesuaikan nama dengan stack uji. Runner memakai Docker lokal, mencari port
 gateway dan menghubungi loopback. Runner membuat akun sintetis, SKU, quote,
 order dan audit di stack disposable. Sesi dan capability fixture dicabut saat

@@ -11,6 +11,9 @@ enum AdminReadFailure implements Exception {
   authRequired,
   forbidden,
   conflict,
+  identityConflict,
+  dependencyConflict,
+  incompleteProduct,
   notFound,
   invalidRequest,
   rateLimited,
@@ -24,7 +27,13 @@ enum _Operation {
   metrics('ADM-METRICS-P', 'demo', version: 2),
   catalog('ADM-CATALOG-L', 'demo', version: 2),
   stockSnapshot('ADM-STOCK-GET', 'demo'),
-  stock('ADM-STOCK', 'demo');
+  stock('ADM-STOCK', 'demo'),
+  draftForm('ADM-CREATE-GET', 'demo'),
+  editForm('ADM-EDIT-GET', 'demo'),
+  visibilityForm('ADM-ACTIVE-GET', 'demo'),
+  create('ADM-CREATE', 'demo'),
+  edit('ADM-EDIT', 'demo'),
+  visibility('ADM-ACTIVE', 'demo');
 
   const _Operation(this.code, this.scope, {this.version = 1});
 
@@ -35,7 +44,13 @@ enum _Operation {
   String get route => switch (this) {
     stockSnapshot || stock => 'admin-stock-v1',
     metrics || catalog => 'admin-catalog-read-v2',
-    _ => 'admin-read-v1',
+    capabilities || profile || stores => 'admin-read-v1',
+    draftForm ||
+    editForm ||
+    visibilityForm ||
+    create ||
+    edit ||
+    visibility => 'admin-catalog-write-v1',
   };
 }
 
@@ -199,6 +214,118 @@ class AdminReadRepository {
     );
   }
 
+  Future<AdminSnapshot<AdminEditorData>> fetchEditor(
+    AdminAction action,
+    String? id,
+  ) {
+    final operation = switch (action) {
+      AdminAction.create when id == null => _Operation.draftForm,
+      AdminAction.edit when id != null => _Operation.editForm,
+      AdminAction.visibility when id != null => _Operation.visibilityForm,
+      _ => throw AdminReadFailure.invalidRequest,
+    };
+    return _request(operation, (data, _) {
+      final categories = <String, String>{};
+      for (final item in _items(data['categories'])) {
+        final key = _id(item['id']);
+        if (categories.containsKey(key)) throw AdminReadFailure.invalidResponse;
+        categories[key] = _text(item['name']);
+      }
+      final raw = _field(data, 'product');
+      AdminEditableProduct? product;
+      if (id == null) {
+        if (raw != null) throw AdminReadFailure.invalidResponse;
+      } else {
+        final row = _map(raw);
+        if (_id(row['id']) != id) throw AdminReadFailure.invalidResponse;
+        final category = _field(row, 'category_id');
+        product = (
+          id: id,
+          active: _bool(row['is_active']),
+          revision: _revision(row['revision']),
+          details: (
+            categoryId: category == null ? null : _id(category),
+            name: _text(row['name']),
+            description: _string(row['description']),
+            price: _count(row['price']),
+            weight: _nullableCount(_field(row, 'weight_grams')),
+            unit: _nullableString(_field(row, 'unit_label')),
+          ),
+        );
+      }
+      return (categories: Map.unmodifiable(categories), product: product);
+    }, fields: {if (id != null) 'id': _id(id)});
+  }
+
+  Future<void> saveProduct({
+    required AdminEditableProduct? current,
+    required AdminProductDetails details,
+    required String key,
+    String? sku,
+    String? slug,
+  }) {
+    final previous = current?.details;
+    final fields = <String, Object>{
+      if (current == null) ...{'sku': _text(sku), 'slug': _text(slug)},
+      if (previous?.name != details.name) 'name': details.name,
+      if (previous?.description != details.description)
+        'description': details.description,
+      if (previous?.price != details.price) 'price': details.price,
+      if (previous?.categoryId != details.categoryId)
+        'category_id': _id(details.categoryId),
+      if (previous?.weight != details.weight)
+        'weight_grams': _count(details.weight),
+      if (previous?.unit != details.unit) 'unit_label': _text(details.unit),
+    };
+    return _writeProduct(
+      current == null ? _Operation.create : _Operation.edit,
+      current,
+      key,
+      fields,
+      current?.active ?? false,
+    );
+  }
+
+  Future<void> changeVisibility({
+    required AdminEditableProduct current,
+    required String key,
+  }) => _writeProduct(_Operation.visibility, current, key, {
+    'is_active': !current.active,
+    'reason': current.active ? 'archive' : 'publish',
+  }, !current.active);
+
+  Future<void> _writeProduct(
+    _Operation operation,
+    AdminEditableProduct? current,
+    String key,
+    Map<String, Object> changes,
+    bool expectedActive,
+  ) async {
+    if (changes.isEmpty) throw AdminReadFailure.invalidRequest;
+    await _request(
+      operation,
+      (data, _) {
+        final row = _receipt(
+          data,
+          id: current?.id,
+          previous: current?.revision,
+        );
+        if (_bool(row['is_active']) != expectedActive) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return true;
+      },
+      fields: {
+        'idempotency_key': _id(key),
+        if (current != null) ...{
+          'id': current.id,
+          'expected_revision': current.revision,
+        },
+        ...changes,
+      },
+    );
+  }
+
   Future<AdminSnapshot<T>> _request<T>(
     _Operation operation,
     T Function(Map<String, dynamic> data, String caller) decode, {
@@ -245,6 +372,23 @@ class AdminReadRepository {
       throw AdminReadFailure.authRequired;
     }
     if (response.statusCode != 200) {
+      if (response.statusCode == 409 || response.statusCode == 422) {
+        try {
+          final error = jsonDecode(utf8.decode(response.bodyBytes));
+          if (error is Map && error['operation'] == operation.code) {
+            switch ((response.statusCode, error['code'])) {
+              case (409, 'IDENTITY_CONFLICT'):
+                throw AdminReadFailure.identityConflict;
+              case (409, 'DEPENDENCY_CONFLICT'):
+                throw AdminReadFailure.dependencyConflict;
+              case (422, 'INCOMPLETE_PRODUCT'):
+                throw AdminReadFailure.incompleteProduct;
+            }
+          }
+        } on FormatException {
+          // Unstructured errors use the HTTP status below. Never display raw text.
+        }
+      }
       throw switch (response.statusCode) {
         401 => AdminReadFailure.authRequired,
         403 => AdminReadFailure.forbidden,

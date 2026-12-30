@@ -18,12 +18,18 @@ class AdminProductList extends StatefulWidget {
     required this.state,
     this.onRetryPreview,
     this.local = false,
+    this.onCreate,
+    this.onEdit,
+    this.onVisibility,
     this.onStock,
   });
 
   final AdminReadState<List<AdminReferenceProduct>> state;
   final VoidCallback? onRetryPreview;
   final bool local;
+  final VoidCallback? onCreate;
+  final ValueChanged<AdminReferenceProduct>? onEdit;
+  final ValueChanged<AdminReferenceProduct>? onVisibility;
   final ValueChanged<AdminReferenceProduct>? onStock;
 
   @override
@@ -31,7 +37,11 @@ class AdminProductList extends StatefulWidget {
 }
 
 class _AdminProductListState extends State<AdminProductList> {
-  bool get _showActions => !widget.local || widget.onStock != null;
+  bool get _showActions =>
+      !widget.local ||
+      widget.onStock != null ||
+      widget.onEdit != null ||
+      widget.onVisibility != null;
 
   static const int _pageSize = 10;
 
@@ -109,7 +119,7 @@ class _AdminProductListState extends State<AdminProductList> {
           message: widget.onStock != null
               ? 'Stok tersedia = stok fisik − reservasi. Stok fisik tidak boleh lebih kecil dari reservasi.'
               : widget.local
-              ? 'Stok tersedia = stok total − stok dalam reservasi. Katalog demo hanya bisa dibaca.'
+              ? 'Stok tersedia = stok total − stok dalam reservasi. Izin mengubah stok diperlukan untuk penyesuaian.'
               : 'Stok tersedia = stock − reserved_stock jika kedua nilai valid. Reserved stock tidak dapat diubah dari form. Harga, berat, dan arsip memerlukan validasi server.',
           icon: Icons.verified_user_outlined,
         ),
@@ -132,7 +142,7 @@ class _AdminProductListState extends State<AdminProductList> {
         end: Alignment.bottomRight,
       ),
       borderColor: const Color(0xFFC2E3D7),
-      trailing: widget.local
+      trailing: widget.local && widget.onCreate == null
           ? null
           : ConstrainedBox(
               constraints: const BoxConstraints(
@@ -149,14 +159,18 @@ class _AdminProductListState extends State<AdminProductList> {
                     ),
                   ),
                 ),
-                onPressed: widget.state.phase == AdminReadPhase.denied
+                onPressed: widget.local
+                    ? widget.onCreate
+                    : widget.state.phase == AdminReadPhase.denied
                     ? null
                     : () => showAdminProductEditorDrawer(
                         context: context,
                         returnFocusNode: _createFocusNode,
                       ),
                 icon: const Icon(Icons.add_rounded, size: 19),
-                label: const Text('Tambah produk (preview)'),
+                label: Text(
+                  widget.local ? 'Tambah produk' : 'Tambah produk (preview)',
+                ),
               ),
             ),
     );
@@ -636,9 +650,27 @@ class _AdminProductListState extends State<AdminProductList> {
       if (item.isBundle == true || item.id == null) {
         return const SizedBox.shrink();
       }
-      return OutlinedButton(
-        onPressed: () => widget.onStock!(item),
-        child: const Text('Atur stok'),
+      final actions = <String, ValueChanged<AdminReferenceProduct>>{
+        if (widget.onStock != null) 'Atur stok': widget.onStock!,
+        if (widget.onEdit != null) 'Edit produk': widget.onEdit!,
+        if (widget.onVisibility != null && item.isActive != null)
+          (item.isActive! ? 'Arsipkan' : 'Aktifkan'): widget.onVisibility!,
+      };
+      if (actions.isEmpty) return const SizedBox.shrink();
+      if (actions.length == 1) {
+        return OutlinedButton(
+          onPressed: () => actions.values.single(item),
+          child: Text(actions.keys.single),
+        );
+      }
+      return PopupMenuButton<String>(
+        tooltip: 'Aksi ${item.sku}',
+        icon: const Icon(Icons.more_horiz_rounded),
+        onSelected: (label) => actions[label]!(item),
+        itemBuilder: (_) => [
+          for (final label in actions.keys)
+            PopupMenuItem(value: label, child: Text(label)),
+        ],
       );
     }
     final previewBtn = OutlinedButton(

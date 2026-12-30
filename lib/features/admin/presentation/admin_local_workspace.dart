@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/models/admin_read.dart';
 import '../../../data/repositories/admin_read_repository.dart';
 import 'admin_about_view.dart';
 import 'admin_analytics_view.dart';
@@ -47,18 +48,31 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
 
   void _reload() => _navigate(_page);
 
-  Future<void> _changeStock(AdminReferenceProduct product) async {
+  Future<void> _mutate(
+    AdminAction action, [
+    AdminReferenceProduct? product,
+  ]) async {
     final changed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          AdminLocalMutation(repository: widget.repository, product: product),
+      builder: (_) => AdminLocalMutation(
+        action: action,
+        repository: widget.repository,
+        product: product,
+      ),
     );
     if (!mounted || changed != true) return;
     _reload();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Stok produk diperbarui.')));
+    final message = switch (action) {
+      AdminAction.stock => 'Stok produk diperbarui.',
+      AdminAction.create => 'Draf disimpan. Atur stok lalu aktifkan produk.',
+      AdminAction.edit => 'Perubahan produk disimpan.',
+      AdminAction.visibility =>
+        product!.isActive == true ? 'Produk diarsipkan.' : 'Produk diaktifkan.',
+    };
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<Widget> _load(AdminPreviewPage page) async {
@@ -68,7 +82,12 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         final low = data.lowStock;
         return AdminDashboardView(
           localReview: true,
-          canManage: widget.capabilities.contains('ADM-STOCK'),
+          canManage: const {
+            'ADM-STOCK',
+            'ADM-CREATE',
+            'ADM-EDIT',
+            'ADM-ACTIVE',
+          }.any(widget.capabilities.contains),
           activeProductsState: AdminReadState.ready(data.activeProducts),
           lowStockState: low == null
               ? const AdminReadState.unavailable()
@@ -82,8 +101,17 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         final products = await _loadCatalog();
         return AdminProductList(
           local: true,
+          onCreate: widget.capabilities.contains('ADM-CREATE')
+              ? () => _mutate(AdminAction.create)
+              : null,
+          onEdit: widget.capabilities.contains('ADM-EDIT')
+              ? (item) => _mutate(AdminAction.edit, item)
+              : null,
+          onVisibility: widget.capabilities.contains('ADM-ACTIVE')
+              ? (item) => _mutate(AdminAction.visibility, item)
+              : null,
           onStock: widget.capabilities.contains('ADM-STOCK')
-              ? (item) => _changeStock(item)
+              ? (item) => _mutate(AdminAction.stock, item)
               : null,
           state: products.isEmpty
               ? const AdminReadState.empty()
@@ -104,7 +132,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         return const AdminStatePanel(
           phase: AdminReadPhase.unavailable,
           title: 'Data pesanan belum tersedia',
-          message: 'A1–A2 mencakup profil, toko, dan data produk demo.',
+          message: 'Akses pesanan lintas pengguna belum dibuka.',
         );
       case AdminPreviewPage.analytics:
         return const AdminAnalyticsView(phase: AdminReadPhase.unavailable);
@@ -119,8 +147,12 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
     String? cursor;
 
     // The existing search and filters only run after all demo pages are loaded.
-    for (var index = 0; index < 5; index++) {
-      final page = (await widget.repository.fetchCatalog(cursor: cursor)).data;
+    final seenCursors = <String>{};
+    do {
+      final page = (await widget.repository.fetchCatalog(
+        limit: 50,
+        cursor: cursor,
+      )).data;
       if (!mounted) throw AdminReadFailure.unavailable;
       for (final item in page.items) {
         if (!seenIds.add(item.id)) throw AdminReadFailure.invalidResponse;
@@ -143,9 +175,11 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         );
       }
       cursor = page.nextCursor;
-      if (cursor == null) return List.unmodifiable(products);
-    }
-    throw AdminReadFailure.unavailable;
+      if (cursor != null && !seenCursors.add(cursor)) {
+        throw AdminReadFailure.invalidResponse;
+      }
+    } while (cursor != null);
+    return List.unmodifiable(products);
   }
 
   @override

@@ -2,6 +2,29 @@ typedef AdminSnapshot<T> = ({DateTime asOf, T data});
 
 typedef AdminStock = ({String id, int stock, int reserved, String revision});
 
+enum AdminAction { stock, create, edit, visibility }
+
+typedef AdminProductDetails = ({
+  String name,
+  String description,
+  String? categoryId,
+  int price,
+  int? weight,
+  String? unit,
+});
+
+typedef AdminEditableProduct = ({
+  String id,
+  String revision,
+  bool active,
+  AdminProductDetails details,
+});
+
+typedef AdminEditorData = ({
+  Map<String, String> categories,
+  AdminEditableProduct? product,
+});
+
 typedef AdminOperatorProfile = ({String id, String? fullName});
 
 typedef AdminProductMetrics = ({

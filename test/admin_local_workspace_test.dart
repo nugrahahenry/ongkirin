@@ -250,4 +250,253 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'catalog draft, edit, publish and archive honor the live revision',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1440, 1000);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const category = '00000000-0000-4000-8000-000000000086';
+      final item = _product('Kotak', '81')
+        ..addAll({
+          'category_id': category,
+          'sku': 'KOT-1',
+          'unit_label': 'pcs',
+          'is_active': false,
+          'stock': 0,
+          'reserved_stock': 0,
+          'available_qty': 0,
+        });
+      final writes = <Map<String, dynamic>>[];
+      var revision = 0;
+      final client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final op = body['operation'] as String;
+        final read = op == 'ADM-METRICS-P' || op == 'ADM-CATALOG-L';
+        Map<String, dynamic> data;
+        if (op == 'ADM-METRICS-P') {
+          data = {
+            'active_products': {'status': 'ready', 'value': 0},
+            'low_stock': {'status': 'unavailable', 'value': null},
+            'low_stock_threshold': null,
+          };
+        } else if (op == 'ADM-CATALOG-L') {
+          data = {
+            'items': [if (revision > 0) item],
+            'next_cursor': null,
+          };
+        } else if (op.endsWith('-GET')) {
+          data = {
+            'categories': [
+              {'id': category, 'name': 'Kemasan demo'},
+            ],
+            'product': op == 'ADM-CREATE-GET'
+                ? null
+                : {...item, 'revision': revision.toString()},
+          };
+        } else {
+          writes.add(body);
+          revision++;
+          if (op == 'ADM-EDIT') item['price'] = body['price'];
+          if (op == 'ADM-ACTIVE') item['is_active'] = body['is_active'];
+          data = {
+            'outcome': 'applied',
+            'correlation_id': _operator,
+            'revision': revision.toString(),
+            'authoritative_row': {
+              'id': item['id'],
+              'is_active': item['is_active'],
+            },
+          };
+        }
+        if (!read && !request.url.path.endsWith('/admin-catalog-write-v1')) {
+          return http.Response('', 404);
+        }
+        return http.Response(
+          jsonEncode({
+            'schema_version': read ? 2 : 1,
+            'operation': op,
+            'scope_label': 'demo',
+            'as_of': '2026-12-28T15:00:00Z',
+            'data_status': 'ready',
+            'data': data,
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: AdminLocalWorkspace(
+            repository: _repository(client),
+            onSignOut: () {},
+            capabilities: const {
+              'ADM-CATALOG-L',
+              'ADM-CREATE',
+              'ADM-EDIT',
+              'ADM-ACTIVE',
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder.first);
+        await tester.tap(finder.first);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> input(String field, String value) async {
+        final finder = find.byKey(ValueKey('product-$field'));
+        await tester.ensureVisible(finder);
+        await tester.enterText(finder, value);
+      }
+
+      Future<void> select(String label) async {
+        await tap(find.byTooltip('Aksi KOT-1'));
+        expect(find.text('Atur stok'), findsNothing);
+        await tap(find.text(label));
+      }
+
+      await tap(find.text('Produk'));
+      await tap(find.text('Tambah produk'));
+      await input('name', 'Kotak');
+      await input('sku', 'KOT-1');
+      await input('slug', 'kot-1');
+      await tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(DropdownButtonFormField<String>),
+        ),
+      );
+      await tap(find.text('Kemasan demo').last);
+      await input('price', '4500');
+      await input('weight', '0');
+      await input('unit', 'pcs');
+      await tap(find.text('Simpan draf'));
+      expect(writes, isEmpty);
+      await input('weight', '100');
+      await tap(find.text('Simpan draf'));
+      expect(writes.single['category_id'], category);
+      expect(writes.single.keys, isNot(contains('stock')));
+      expect(writes.single.keys, isNot(contains('is_active')));
+      await select('Edit produk');
+      expect(find.byKey(const ValueKey('product-sku')), findsNothing);
+      await input('price', '5000');
+      await tap(find.text('Simpan perubahan'));
+      expect(writes.last, {
+        'operation': 'ADM-EDIT',
+        'price': 5000,
+        'id': item['id'],
+        'expected_revision': '1',
+        'idempotency_key': isA<String>(),
+      });
+      await select('Aktifkan');
+      await tap(find.text('Aktifkan produk'));
+      await select('Arsipkan');
+      await tap(find.text('Arsipkan produk'));
+      expect(writes.map((x) => x['operation']), [
+        'ADM-CREATE',
+        'ADM-EDIT',
+        'ADM-ACTIVE',
+        'ADM-ACTIVE',
+      ]);
+      expect(writes.skip(2).map((x) => x['reason']), ['publish', 'archive']);
+      expect(writes.skip(2).map((x) => x['expected_revision']), ['2', '3']);
+      expect(writes.map((x) => x['idempotency_key']).toSet(), hasLength(4));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'mobile archive conflict cannot invert a transition completed elsewhere',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 740);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final item = _product('Kotak', '87');
+      var writes = 0;
+      final client = MockClient((request) async {
+        final op = jsonDecode(request.body)['operation'] as String;
+        if (op == 'ADM-ACTIVE') {
+          writes++;
+          item['is_active'] = false;
+          return http.Response(
+            jsonEncode({
+              'operation': op,
+              'code': 'DEPENDENCY_CONFLICT',
+              'message': 'raw provider message',
+            }),
+            409,
+          );
+        }
+        final data = switch (op) {
+          'ADM-METRICS-P' => {
+            'active_products': {'status': 'ready', 'value': 1},
+            'low_stock': {'status': 'unavailable', 'value': null},
+            'low_stock_threshold': null,
+          },
+          'ADM-CATALOG-L' => {
+            'items': [item],
+            'next_cursor': null,
+          },
+          'ADM-ACTIVE-GET' => {
+            'categories': [],
+            'product': {...item, 'revision': (writes + 1).toString()},
+          },
+          _ => fail('Unexpected operation'),
+        };
+        return http.Response(
+          jsonEncode({
+            'schema_version': op == 'ADM-ACTIVE-GET' ? 1 : 2,
+            'operation': op,
+            'scope_label': 'demo',
+            'data_status': 'ready',
+            'data': data,
+            'as_of': '2026-12-28T15:00:00Z',
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: AdminLocalWorkspace(
+            repository: _repository(client),
+            onSignOut: () {},
+            capabilities: const {'ADM-CATALOG-L', 'ADM-ACTIVE'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> press(String label) async {
+        final button = find.text(label).first;
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await press('Produk');
+      await press('Arsipkan');
+      await press('Arsipkan produk');
+      expect(find.textContaining('Arsip ditunda'), findsOneWidget);
+      expect(find.textContaining('raw provider'), findsNothing);
+      await press('Muat ulang');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Aktifkan'), findsOneWidget);
+      expect(writes, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

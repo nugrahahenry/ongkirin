@@ -87,9 +87,22 @@ pada origin `http://127.0.0.1`. Berikan `ONGKIRIN_ADMIN_LOCAL_URL` dan
 disposable. Izinkan origin web review yang sama melalui `ONGKIRIN_APP_ORIGIN`
 di Edge lokal, lalu gunakan akun fixture Auth. Panel memeriksa `ADM-CAP`
 sebelum membuka workspace dan memakai endpoint read-only untuk Ringkasan,
-Produk, Toko, dan Profil. Pencarian dan filter dijalankan setelah lima halaman
-server atau lebih sedikit membentuk katalog demo lengkap. Panel lama A0
-tetap offline dan akses hosted menunggu gate demo.
+Produk, Toko, dan Profil. Panel membaca katalog demo per 50 baris sampai
+cursor habis sebelum menjalankan pencarian dan filter. Cursor atau produk
+berulang menghentikan pemuatan. Panel lama A0 tetap offline dan akses
+hosted menunggu gate demo.
+
+Pada stack lokal yang juga memasang [A3](../functions/README.md#admin-stock-v1),
+menu Produk menampilkan aksi per capability. Untuk menguji semua aksi, gunakan
+operator fixture dengan ADM-CAP, ADM-METRICS-P, ADM-CATALOG-L, ADM-CREATE,
+ADM-EDIT, ADM-STOCK, dan ADM-ACTIVE. Hak baca tidak memberi hak tulis.
+Pilih Tambah produk, simpan draf, lalu gunakan menu baris untuk mengedit
+metadata, mengatur stok fisik dan mengaktifkan atau mengarsipkan produk.
+SKU dan slug hanya diisi saat membuat draf. Semua operasi membaca ulang
+snapshot di server ketika dialog dibuka. Aksi stok dan katalog tidak
+tersedia untuk bundel. Coba lagi mengirim ulang permintaan yang sama saat
+hasilnya belum jelas selama dialog masih terbuka. Jika dialog sudah ditutup
+atau browser dimuat ulang, periksa katalog terbaru sebelum mengulang tindakan.
 
 Untuk regresi adaptor dan panel lokal, jalankan
 `flutter test --no-pub test/admin_read_repository_test.dart test/admin_local_workspace_test.dart`.
