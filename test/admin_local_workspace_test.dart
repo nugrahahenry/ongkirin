@@ -133,4 +133,121 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'stock conflict reloads before retry and an uncertain write reuses its key',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1440, 1000);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var reads = 0;
+      var stock = 8;
+      final writes = <Map<String, dynamic>>[];
+      final item = _product('Mailer', '81');
+      final client = MockClient((request) async {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final op = body['operation'] as String;
+        Map<String, dynamic> data;
+        switch (op) {
+          case 'ADM-METRICS-P':
+            data = {
+              'active_products': {'status': 'ready', 'value': 1},
+              'low_stock': {'status': 'unavailable', 'value': null},
+              'low_stock_threshold': null,
+            };
+          case 'ADM-CATALOG-L':
+            data = {
+              'items': [
+                {...item, 'stock': stock, 'available_qty': stock - 2},
+              ],
+              'next_cursor': null,
+            };
+          case 'ADM-STOCK-GET':
+            reads++;
+            data = {
+              'id': item['id'],
+              'revision': reads.toString(),
+              'stock': stock,
+              'reserved_stock': 2,
+              'available_qty': stock - 2,
+            };
+          case 'ADM-STOCK':
+            writes.add(body);
+            if (writes.length == 1) return http.Response('', 409);
+            stock = 12;
+            if (writes.length == 2) throw http.ClientException('response lost');
+            data = {
+              'outcome': 'replayed',
+              'correlation_id': _operator,
+              'revision': '3',
+              'authoritative_row': {
+                'id': item['id'],
+                'stock': 12,
+                'reserved_stock': 2,
+                'available_qty': 10,
+              },
+            };
+          default:
+            fail('Unexpected operation');
+        }
+        return http.Response(
+          jsonEncode({
+            'schema_version': op.startsWith('ADM-STOCK') ? 1 : 2,
+            'operation': op,
+            'scope_label': 'demo',
+            'as_of': '2026-12-28T15:00:00Z',
+            'data_status': 'ready',
+            'data': data,
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: AdminLocalWorkspace(
+            repository: _repository(client),
+            onSignOut: () {},
+            capabilities: const {'ADM-STOCK'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> press(String label) async {
+        await tester.tap(find.text(label).first);
+        await tester.pumpAndSettle();
+      }
+
+      await press('Produk');
+      await press('Atur stok');
+      final input = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(input, '1');
+      await press('Simpan stok');
+      expect(writes, isEmpty);
+      await tester.enterText(input, '12');
+      await press('Simpan stok');
+      await press('Muat ulang');
+      expect(reads, 2);
+      await tester.enterText(input, '12');
+      await press('Simpan stok');
+      await press('Coba lagi');
+      expect(writes.length, 3);
+      expect(
+        writes.first['idempotency_key'],
+        isNot(writes.last['idempotency_key']),
+      );
+      expect(writes[1], writes[2]);
+      expect(writes.last['expected_revision'], '2');
+      expect(find.text('12 / 2 / 10'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

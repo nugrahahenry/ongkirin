@@ -1,5 +1,7 @@
 typedef AdminSnapshot<T> = ({DateTime asOf, T data});
 
+typedef AdminStock = ({String id, int stock, int reserved, String revision});
+
 typedef AdminOperatorProfile = ({String id, String? fullName});
 
 typedef AdminProductMetrics = ({

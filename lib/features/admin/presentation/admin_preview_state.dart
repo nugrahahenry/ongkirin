@@ -94,6 +94,7 @@ int? parseStrictPositiveInt(String raw) {
 @immutable
 class AdminReferenceProduct {
   const AdminReferenceProduct({
+    this.id,
     required this.sku,
     required this.name,
     required this.category,
@@ -109,6 +110,7 @@ class AdminReferenceProduct {
     this.imageUrl,
   });
 
+  final String? id;
   final String sku;
   final String name;
   final String category;

@@ -58,6 +58,7 @@ class _LocalReviewState extends State<_LocalReview> {
   late final http.Client _http;
   late final AdminReadRepository _repository;
   late final StreamSubscription<AuthState> _authChanges;
+  Set<String> _capabilities = const {};
   bool _admitted = false;
   bool _busy = false;
   String? _error;
@@ -129,7 +130,7 @@ class _LocalReviewState extends State<_LocalReview> {
         email: email,
         password: password,
       );
-      await _repository.fetchCapabilities();
+      _capabilities = (await _repository.fetchCapabilities()).data;
     } on AdminReadFailure catch (error) {
       failure = error == AdminReadFailure.forbidden
           ? 'Akses ditolak. Akun ini tidak memiliki capability Admin.'
@@ -162,7 +163,11 @@ class _LocalReviewState extends State<_LocalReview> {
   @override
   Widget build(BuildContext context) {
     if (_admitted) {
-      return AdminLocalWorkspace(repository: _repository, onSignOut: _signOut);
+      return AdminLocalWorkspace(
+        repository: _repository,
+        onSignOut: _signOut,
+        capabilities: _capabilities,
+      );
     }
 
     return Scaffold(
@@ -192,7 +197,7 @@ class _LocalReviewState extends State<_LocalReview> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Gunakan akun fixture Supabase untuk meninjau data demo A1–A2.',
+                    'Gunakan akun operator Supabase lokal untuk mengelola katalog demo.',
                   ),
                   const SizedBox(height: 20),
                   TextField(

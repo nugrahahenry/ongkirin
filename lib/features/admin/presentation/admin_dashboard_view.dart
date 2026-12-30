@@ -20,6 +20,7 @@ class AdminDashboardView extends StatelessWidget {
     required this.onNavigate,
     required this.onRefreshPreview,
     this.localReview = false,
+    this.canManage = false,
   });
 
   final AdminReadState<int> activeProductsState;
@@ -29,6 +30,7 @@ class AdminDashboardView extends StatelessWidget {
   final ValueChanged<AdminPreviewPage> onNavigate;
   final VoidCallback onRefreshPreview;
   final bool localReview;
+  final bool canManage;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +43,9 @@ class AdminDashboardView extends StatelessWidget {
           delayMs: 60,
           child: AdminNoticeBanner(
             title: localReview
-                ? 'Supabase lokal · Baca saja'
+                ? (canManage
+                      ? 'Supabase lokal · Katalog demo'
+                      : 'Supabase lokal · Baca saja')
                 : 'Status sinkronisasi data',
             message: localReview
                 ? 'Metrik produk berasal dari katalog demo. Metrik pesanan belum tersedia.'
@@ -342,7 +346,7 @@ class AdminDashboardView extends StatelessWidget {
             icon: Icons.inventory_2_rounded,
             tint: const Color(0xFFE7F6F0),
             iconColor: AdminTokens.tealDark,
-            title: localReview ? 'Lihat produk' : 'Kelola produk',
+            title: localReview && !canManage ? 'Lihat produk' : 'Kelola produk',
             subtitle: 'Katalog, harga, berat, stok dan status tayang.',
             onTap: () => onNavigate(AdminPreviewPage.products),
           ),

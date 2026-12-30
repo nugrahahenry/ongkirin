@@ -10,6 +10,8 @@ enum AdminReadFailure implements Exception {
   unavailable,
   authRequired,
   forbidden,
+  conflict,
+  notFound,
   invalidRequest,
   rateLimited,
   invalidResponse,
@@ -20,7 +22,9 @@ enum _Operation {
   profile('ADM-PROFILE', 'own'),
   stores('ADM-STORES', 'demo'),
   metrics('ADM-METRICS-P', 'demo', version: 2),
-  catalog('ADM-CATALOG-L', 'demo', version: 2);
+  catalog('ADM-CATALOG-L', 'demo', version: 2),
+  stockSnapshot('ADM-STOCK-GET', 'demo'),
+  stock('ADM-STOCK', 'demo');
 
   const _Operation(this.code, this.scope, {this.version = 1});
 
@@ -28,10 +32,14 @@ enum _Operation {
   final String scope;
   final int version;
 
-  String get route => version == 1 ? 'admin-read-v1' : 'admin-catalog-read-v2';
+  String get route => switch (this) {
+    stockSnapshot || stock => 'admin-stock-v1',
+    metrics || catalog => 'admin-catalog-read-v2',
+    _ => 'admin-read-v1',
+  };
 }
 
-/// Read-only A1–A2 transport for a disposable Supabase stack on loopback.
+/// Administrative transport for a disposable Supabase stack on loopback.
 /// Every request uses the caller's session and lets the server authorize it.
 class AdminReadRepository {
   const AdminReadRepository({
@@ -62,13 +70,13 @@ class AdminReadRepository {
       _isPublishable(publishableKey);
 
   Future<AdminSnapshot<Set<String>>> fetchCapabilities() =>
-      _read(_Operation.capabilities, (data, _) {
+      _request(_Operation.capabilities, (data, _) {
         if (data['role'] != 'admin') throw AdminReadFailure.invalidResponse;
         return Set.unmodifiable(_strings(data['capabilities']));
       });
 
   Future<AdminSnapshot<AdminOperatorProfile>> fetchOwnProfile() =>
-      _read(_Operation.profile, (data, caller) {
+      _request(_Operation.profile, (data, caller) {
         final id = _id(data['id']);
         if (id != caller || data['role'] != 'admin') {
           throw AdminReadFailure.invalidResponse;
@@ -77,7 +85,7 @@ class AdminReadRepository {
       });
 
   Future<AdminSnapshot<List<CheckoutStore>>> fetchStores() =>
-      _read(_Operation.stores, (data, _) {
+      _request(_Operation.stores, (data, _) {
         return List.unmodifiable(
           _items(data['items']).map((row) {
             final locationId = _count(row['rajaongkir_location_id']);
@@ -97,7 +105,7 @@ class AdminReadRepository {
       });
 
   Future<AdminSnapshot<AdminProductMetrics>> fetchProductMetrics() =>
-      _read(_Operation.metrics, (data, _) {
+      _request(_Operation.metrics, (data, _) {
         final active = _metric(data['active_products']);
         final lowStock = _metric(data['low_stock']);
         final threshold = _nullableCount(_field(data, 'low_stock_threshold'));
@@ -124,7 +132,7 @@ class AdminReadRepository {
         (cursor != null && (cursor.isEmpty || cursor.length > 11000))) {
       throw AdminReadFailure.invalidRequest;
     }
-    return _read(
+    return _request(
       _Operation.catalog,
       (data, _) {
         final items = _items(data['items']);
@@ -148,7 +156,50 @@ class AdminReadRepository {
     );
   }
 
-  Future<AdminSnapshot<T>> _read<T>(
+  Future<AdminSnapshot<AdminStock>> fetchStock(String id) =>
+      _request(_Operation.stockSnapshot, (data, _) {
+        if (_id(data['id']) != id) throw AdminReadFailure.invalidResponse;
+        final stock = _count(data['stock']);
+        final reserved = _count(data['reserved_stock']);
+        if (_count(data['available_qty']) != stock - reserved) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return (
+          id: id,
+          stock: stock,
+          reserved: reserved,
+          revision: _revision(data['revision']),
+        );
+      }, fields: {'id': _id(id)});
+
+  Future<void> adjustStock({
+    required AdminStock current,
+    required int target,
+    required String reason,
+    required String key,
+  }) async {
+    await _request(
+      _Operation.stock,
+      (data, _) {
+        final row = _receipt(data, id: current.id, previous: current.revision);
+        if (_count(row['stock']) != target ||
+            _count(row['reserved_stock']) != current.reserved ||
+            _count(row['available_qty']) != target - current.reserved) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return true;
+      },
+      fields: {
+        'id': _id(current.id),
+        'target_stock': target,
+        'reason': reason,
+        'expected_revision': current.revision,
+        'idempotency_key': _id(key),
+      },
+    );
+  }
+
+  Future<AdminSnapshot<T>> _request<T>(
     _Operation operation,
     T Function(Map<String, dynamic> data, String caller) decode, {
     Map<String, Object> fields = const {},
@@ -197,6 +248,8 @@ class AdminReadRepository {
       throw switch (response.statusCode) {
         401 => AdminReadFailure.authRequired,
         403 => AdminReadFailure.forbidden,
+        404 => AdminReadFailure.notFound,
+        409 => AdminReadFailure.conflict,
         422 => AdminReadFailure.invalidRequest,
         429 => AdminReadFailure.rateLimited,
         _ => AdminReadFailure.unavailable,
@@ -225,6 +278,31 @@ class AdminReadRepository {
       data: decode(_map(envelope['data']), userId.toLowerCase()),
     );
   }
+}
+
+String _revision(Object? raw) {
+  final value = _text(raw);
+  if (!RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(value)) {
+    throw AdminReadFailure.invalidResponse;
+  }
+  return value;
+}
+
+Map<String, dynamic> _receipt(
+  Map<String, dynamic> data, {
+  String? id,
+  String? previous,
+}) {
+  _id(data['correlation_id']);
+  final revision = _revision(data['revision']);
+  final row = _map(data['authoritative_row']);
+  final actual = _id(row['id']);
+  if ((id != null && actual != id) ||
+      (previous != null && BigInt.parse(revision) <= BigInt.parse(previous)) ||
+      !const {'applied', 'replayed'}.contains(data['outcome'])) {
+    throw AdminReadFailure.invalidResponse;
+  }
+  return row;
 }
 
 final _uuid = RegExp(

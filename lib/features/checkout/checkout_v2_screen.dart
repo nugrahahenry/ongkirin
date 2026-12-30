@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
 import '../../core/formatting/formatters.dart';
+import '../../core/idempotency_key.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -167,7 +167,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     if (quote == null || checkout.canReview == false || _committing) return;
     setState(() => _committing = true);
     try {
-      final key = _idempotencyKey ??= _newUuid();
+      final key = _idempotencyKey ??= newIdempotencyKey();
       final result = await service.commitCheckoutV2(
         quoteId: quote.quoteId,
         idempotencyKey: key,
@@ -1110,17 +1110,6 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         ),
       ),
     );
-  }
-
-  String _newUuid() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes
-        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 }
 

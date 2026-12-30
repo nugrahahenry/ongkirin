@@ -4,6 +4,7 @@ import '../../../data/repositories/admin_read_repository.dart';
 import 'admin_about_view.dart';
 import 'admin_analytics_view.dart';
 import 'admin_dashboard_view.dart';
+import 'admin_local_mutation.dart';
 import 'admin_own_profile.dart';
 import 'admin_preview_shell.dart';
 import 'admin_preview_state.dart';
@@ -16,10 +17,12 @@ class AdminLocalWorkspace extends StatefulWidget {
     super.key,
     required this.repository,
     required this.onSignOut,
+    this.capabilities = const {},
   });
 
   final AdminReadRepository repository;
   final VoidCallback onSignOut;
+  final Set<String> capabilities;
 
   @override
   State<AdminLocalWorkspace> createState() => _AdminLocalWorkspaceState();
@@ -44,6 +47,20 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
 
   void _reload() => _navigate(_page);
 
+  Future<void> _changeStock(AdminReferenceProduct product) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          AdminLocalMutation(repository: widget.repository, product: product),
+    );
+    if (!mounted || changed != true) return;
+    _reload();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Stok produk diperbarui.')));
+  }
+
   Future<Widget> _load(AdminPreviewPage page) async {
     switch (page) {
       case AdminPreviewPage.dashboard:
@@ -51,6 +68,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         final low = data.lowStock;
         return AdminDashboardView(
           localReview: true,
+          canManage: widget.capabilities.contains('ADM-STOCK'),
           activeProductsState: AdminReadState.ready(data.activeProducts),
           lowStockState: low == null
               ? const AdminReadState.unavailable()
@@ -63,7 +81,10 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
       case AdminPreviewPage.products:
         final products = await _loadCatalog();
         return AdminProductList(
-          readOnly: true,
+          local: true,
+          onStock: widget.capabilities.contains('ADM-STOCK')
+              ? (item) => _changeStock(item)
+              : null,
           state: products.isEmpty
               ? const AdminReadState.empty()
               : AdminReadState.ready(products),
@@ -105,6 +126,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         if (!seenIds.add(item.id)) throw AdminReadFailure.invalidResponse;
         products.add(
           AdminReferenceProduct(
+            id: item.id,
             sku: item.sku ?? '—',
             name: item.name,
             category: item.categoryId ?? '—',

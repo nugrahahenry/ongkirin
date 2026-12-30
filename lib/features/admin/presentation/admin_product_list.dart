@@ -17,18 +17,22 @@ class AdminProductList extends StatefulWidget {
     super.key,
     required this.state,
     this.onRetryPreview,
-    this.readOnly = false,
+    this.local = false,
+    this.onStock,
   });
 
   final AdminReadState<List<AdminReferenceProduct>> state;
   final VoidCallback? onRetryPreview;
-  final bool readOnly;
+  final bool local;
+  final ValueChanged<AdminReferenceProduct>? onStock;
 
   @override
   State<AdminProductList> createState() => _AdminProductListState();
 }
 
 class _AdminProductListState extends State<AdminProductList> {
+  bool get _showActions => !widget.local || widget.onStock != null;
+
   static const int _pageSize = 10;
 
   final TextEditingController _searchController = TextEditingController();
@@ -102,7 +106,9 @@ class _AdminProductListState extends State<AdminProductList> {
         const SizedBox(height: 16),
         AdminNoticeBanner(
           title: 'Aturan stok',
-          message: widget.readOnly
+          message: widget.onStock != null
+              ? 'Stok tersedia = stok fisik − reservasi. Stok fisik tidak boleh lebih kecil dari reservasi.'
+              : widget.local
               ? 'Stok tersedia = stok total − stok dalam reservasi. Katalog demo hanya bisa dibaca.'
               : 'Stok tersedia = stock − reserved_stock jika kedua nilai valid. Reserved stock tidak dapat diubah dari form. Harga, berat, dan arsip memerlukan validasi server.',
           icon: Icons.verified_user_outlined,
@@ -115,7 +121,7 @@ class _AdminProductListState extends State<AdminProductList> {
     return AdminPageHeading(
       eyebrow: 'Operasional Ongkirin',
       title: 'Produk',
-      subtitle: widget.readOnly
+      subtitle: widget.local
           ? 'Katalog demo dari Supabase lokal beserta stok dan status tayang.'
           : 'Kelola katalog kemasan, pantau stok tersedia, dan atur status tayang produk.',
       icon: Icons.inventory_2_rounded,
@@ -126,7 +132,7 @@ class _AdminProductListState extends State<AdminProductList> {
         end: Alignment.bottomRight,
       ),
       borderColor: const Color(0xFFC2E3D7),
-      trailing: widget.readOnly
+      trailing: widget.local
           ? null
           : ConstrainedBox(
               constraints: const BoxConstraints(
@@ -182,7 +188,7 @@ class _AdminProductListState extends State<AdminProductList> {
       AdminReadPhase.empty => AdminStatePanel(
         phase: AdminReadPhase.empty,
         title: 'Belum ada produk',
-        message: widget.readOnly
+        message: widget.local
             ? 'Belum ada produk pada katalog demo yang dapat diakses.'
             : 'Dataset terotorisasi kosong. Gunakan tombol Tambah produk (preview) untuk meninjau draft lokal.',
       ),
@@ -206,7 +212,7 @@ class _AdminProductListState extends State<AdminProductList> {
     final rowRange = items.isEmpty
         ? '0 dari ${allItems.length}'
         : '${start + 1}–${start + pageItems.length} dari ${items.length}';
-    final rowLabel = widget.readOnly
+    final rowLabel = widget.local
         ? 'produk demo'
         : items.isEmpty
         ? 'referensi'
@@ -234,14 +240,14 @@ class _AdminProductListState extends State<AdminProductList> {
                   selectedCategory: _selectedCategory,
                   typeFilter: _typeFilter,
                   statusFilter: _statusFilter,
-                  categories: widget.readOnly
+                  categories: widget.local
                       ? (allItems.map((item) => item.category).toSet().toList()
                           ..sort())
                       : kAdminReferenceCategories,
                   onSearchChanged: (v) => _resetCursor(() => _query = v),
                   onCategoryChanged: (v) =>
                       _resetCursor(() => _selectedCategory = v),
-                  inactiveLabel: widget.readOnly ? 'Nonaktif' : 'Arsip',
+                  inactiveLabel: widget.local ? 'Nonaktif' : 'Arsip',
                   onTypeChanged: (v) => _resetCursor(() => _typeFilter = v),
                   onStatusChanged: (v) => _resetCursor(() => _statusFilter = v),
                 ),
@@ -375,7 +381,7 @@ class _AdminProductListState extends State<AdminProductList> {
                 flex: 2,
                 child: Text('Status', style: headerStyle),
               ),
-              if (!widget.readOnly)
+              if (_showActions)
                 const SizedBox(
                   width: 112,
                   child: Text('Aksi', style: headerStyle),
@@ -443,7 +449,7 @@ class _AdminProductListState extends State<AdminProductList> {
                     child: _statusPill(pageItems[i].isActive),
                   ),
                 ),
-                if (!widget.readOnly)
+                if (_showActions)
                   SizedBox(
                     width: 112,
                     child: _rowActions(pageItems[i], compact: true),
@@ -535,7 +541,7 @@ class _AdminProductListState extends State<AdminProductList> {
               _statusPill(item.isActive),
             ],
           ),
-          if (!widget.readOnly) ...[
+          if (_showActions) ...[
             const SizedBox(height: 12),
             _rowActions(item, compact: false),
           ],
@@ -613,7 +619,7 @@ class _AdminProductListState extends State<AdminProductList> {
     }
     if (isActive == false) {
       return AdminStatusPill(
-        label: widget.readOnly ? 'Nonaktif' : 'Arsip',
+        label: widget.local ? 'Nonaktif' : 'Arsip',
         tone: AdminPillTone.neutral,
         compact: true,
       );
@@ -626,6 +632,15 @@ class _AdminProductListState extends State<AdminProductList> {
   }
 
   Widget _rowActions(AdminReferenceProduct item, {required bool compact}) {
+    if (widget.local) {
+      if (item.isBundle == true || item.id == null) {
+        return const SizedBox.shrink();
+      }
+      return OutlinedButton(
+        onPressed: () => widget.onStock!(item),
+        child: const Text('Atur stok'),
+      );
+    }
     final previewBtn = OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(64, 38),
