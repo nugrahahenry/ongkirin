@@ -1,0 +1,128 @@
+import {randomUUID} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {setTimeout as sleep} from "node:timers/promises";
+import {api,site,sql} from "../admin-local-stack.mjs";
+
+const capabilities = [
+  "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
+  "ADM-STOCK","ADM-CREATE","ADM-EDIT","ADM-ACTIVE","ADM-METRICS-O","ADM-ORDER-L","ADM-ORDER-D",
+];
+
+async function submit(path,key,body,token) {
+  return fetch(api+path,{
+    method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
+    headers:{"content-type":"application/json",apikey:key,origin:site,
+      ...(token?{authorization:"Bearer "+token}:{})},
+    body:JSON.stringify(body),
+  });
+}
+
+async function register(key) {
+  const login={email:"a5-"+randomUUID()+"@example.invalid",password:randomUUID()+"aA1!"};
+  const res=await submit("/auth/v1/signup",key,login);
+  if(!res.ok) throw new Error("Auth fixture A5 HTTP "+res.status);
+  const session=await res.json();
+  if(!session.user?.id || !session.access_token) throw new Error("Auth fixture belum aktif");
+  return {id:session.user.id,login,token:session.access_token};
+}
+
+async function check(key,token,route,operation,args={},status=200) {
+  const res=await submit("/functions/v1/admin-"+route,key,{operation,...args},token);
+  if(res.status!==status) throw new Error(operation+" HTTP "+res.status+" (ekspektasi "+status+")");
+  if(status!==200) return;
+  const {data}=await res.json();
+  if(!data) throw new Error("DTO tidak tersedia: "+operation);
+  return data;
+}
+
+async function seed(key) {
+  const count=sql("select count(*) from ongkirin_admin.demo_order_cohort;","Cek fixture");
+  if(count==="5") return;
+  if(count!=="0") throw new Error("Cohort pesanan A5 tidak sesuai");
+  const buyer=await register(key);
+  const second=await register(key);
+  sql(readFileSync(new URL("./fixtures.sql",import.meta.url),"utf8"),"Fixture A5",{buyer:buyer.id,second:second.id});
+}
+
+async function smoke(key,token) {
+  const read=(...args)=>check(key,token,...args);
+  const caps=await read("read-v1","ADM-CAP");
+  if(!capabilities.every(c=>caps.capabilities.includes(c))) throw new Error("Capability A5 belum lengkap");
+  const profile=await read("read-v1","ADM-PROFILE");
+  const stores=await read("read-v1","ADM-STORES");
+  const products=await read("catalog-read-v2","ADM-METRICS-P");
+  const catalog=await read("catalog-read-v2","ADM-CATALOG-L");
+  if(profile.role!=="admin" || !stores.items.length || !catalog.items.length ||
+    products.low_stock.status!=="ready") throw new Error("A1/A2 belum lengkap");
+  const id=catalog.items[0].id;
+  await read("stock-v1","ADM-STOCK-GET",{id});
+  await read("catalog-write-v1","ADM-CREATE-GET");
+  await read("catalog-write-v1","ADM-EDIT-GET",{id});
+  await read("catalog-write-v1","ADM-ACTIVE-GET",{id});
+  const metrics=await read("orders-read-v1","ADM-METRICS-O");
+  const orders=await read("orders-read-v1","ADM-ORDER-L",{limit:10});
+  const kinds=new Set(orders.items.map(item=>item.status_kind));
+  if(metrics.pending_payment.value!==1 || metrics.fulfillment_review.value!==1 ||
+    !["pending","review","paid","expired","completed"].every(s=>kinds.has(s))) {
+    throw new Error("Status pesanan demo tidak sesuai");
+  }
+  const detail=await read("orders-read-v1","ADM-ORDER-D",{id:orders.items[0].id});
+  if(/recipient|shipping_address|phone|user_id|transaction_id|snap_token|raw_response/i.test(
+    JSON.stringify([orders,detail]))) throw new Error("Periksa redaksi pesanan");
+  console.log("PASS A1–A4: 12 operasi baca/form, 5 status pesanan, tanpa kontak pembeli.");
+}
+
+export async function prepareOperator(key) {
+  for(let i=0;i<30;i++) {
+    const ready=await fetch(api+"/auth/v1/health",{redirect:"error",signal:AbortSignal.timeout(1500)})
+      .then(r=>r.ok,()=>false);
+    if(ready) break;
+    if(i===29) throw new Error("Gateway belum siap");
+    await sleep(500);
+  }
+  await seed(key);
+  // The runner owns the entire dedicated Compose project. Revoke the previous
+  // process's operator as well if the machine shut down without a clean exit.
+  sql(`begin;
+    create table if not exists review_local.operator (id uuid primary key references auth.users(id));
+    delete from ongkirin_admin.operator_capabilities where operator_id in (select id from review_local.operator);
+    update public.profiles set role='user' where id in (select id from review_local.operator);
+    delete from auth.sessions where user_id in (select id from review_local.operator);
+    delete from review_local.operator;
+    commit;`, "Cabut sesi review sebelumnya");
+  const admin=await register(key);
+  const actor={actor:admin.id};
+  const revoke=()=>sql(`begin;
+    delete from ongkirin_admin.operator_capabilities where operator_id=:'actor';
+    update public.profiles set role='user' where id=:'actor';
+    delete from auth.sessions where user_id=:'actor';
+    delete from review_local.operator where id=:'actor';
+    commit;`,"Cabut akses operator A5",actor);
+  try {
+    await check(key,null,"read-v1","ADM-CAP",{},401);
+    await check(key,admin.token,"read-v1","ADM-CAP",{},403);
+    sql(`begin;
+      insert into review_local.operator values (:'actor');
+      update public.profiles set role='admin', full_name='Operator demo' where id=:'actor';
+      insert into ongkirin_admin.operator_capabilities(operator_id,operation)
+        select :'actor',unnest(array['${capabilities.join("','")}']);
+      commit;`,"Operator A5",actor);
+    await smoke(key,admin.token);
+    sql("delete from auth.sessions where user_id=:'actor';","Cabut sesi tes",actor);
+    await check(key,admin.token,"read-v1","ADM-CAP",{},401);
+    console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");
+    return {
+      revoke,
+      async session() {
+        const res=await submit("/auth/v1/token?grant_type=password",key,admin.login);
+        if(!res.ok) throw new Error("Login lokal gagal");
+        const data=await res.json();
+        if(data.user?.id!==admin.id || !data.refresh_token) throw new Error("Sesi tidak sesuai");
+        return data.refresh_token;
+      },
+    };
+  } catch(error) {
+    revoke();
+    throw error;
+  }
+}

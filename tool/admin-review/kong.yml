@@ -1,0 +1,21 @@
+_format_version: "2.1"
+services:
+  - name: auth
+    url: http://auth:9999/
+    routes:
+      - name: local-login
+        paths: ["/auth/v1/"]
+        strip_path: true
+  - name: admin
+    url: http://edge:9000/
+    routes:
+      - name: local-admin
+        paths: ["/functions/v1/"]
+        strip_path: true
+  - name: internal-rpc
+    url: http://rest:3000/
+    routes:
+      - name: admin-rpc
+        paths: ["/rest/v1/"]
+        strip_path: true
+        hosts: ["kong"]

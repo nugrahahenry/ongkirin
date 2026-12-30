@@ -1,0 +1,189 @@
+// Infrastructure for the disposable Admin review only. No linked-project commands.
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const root = fileURLToPath(new URL("../", import.meta.url));
+export const work = join(root, ".dart_tool", "admin-review-a5");
+export const project = "ongkirin-review-a5";
+export const api = "http://127.0.0.1:56821";
+export const site = "http://127.0.0.1:5194";
+const db = project + "-db-1";
+const windows = process.platform === "win32";
+const engine = windows ? "npipe:////./pipe/dockerDesktopLinuxEngine" : "unix:///var/run/docker.sock";
+const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1"];
+
+export function digest(input) {
+  return createHash("sha256").update(input).digest("hex");
+}
+
+export function run(bin, args, label, { input, env = {}, timeout = 180000 } = {}) {
+  const result = spawnSync(bin, args, {
+    cwd: root, input, timeout, windowsHide: true, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    env: { ...process.env, DOCKER_HOST: engine, ...env },
+  });
+  // CLI status and auth responses can contain keys. Only surface a limited diagnostic.
+  if (result.status !== 0) {
+    const code = (result.stderr ?? "").match(/(?:ERROR:\s+|SQLSTATE )[A-Z0-9]{5}|[a-zA-Z0-9_]+\.dart:\d+:\d+: Error|port is already allocated|address already in use|unhealthy/i)?.[0];
+    throw new Error(label + " (" + (code ?? result.error?.code ?? result.status) + ")");
+  }
+  return result.stdout.trim();
+}
+
+function docker(args, label, input) {
+  return run("docker", ["--host",engine,...args], label, {input});
+}
+
+export function sql(input, label, vars={}) {
+  const args = Object.entries(vars).flatMap(([key,value]) => {
+    if (!/^[a-z_]+$/.test(key) || !/^[0-9a-f-]{36}$/.test(value)) throw new Error("ID fixture tidak valid");
+    return ["-v", key + "=" + value];
+  });
+  return docker(["exec","-i",db,"psql","-XqAt","-U","postgres","-d","postgres",
+    "-v","ON_ERROR_STOP=1","-v","VERBOSITY=sqlstate",...args], label, input);
+}
+
+function prepare() {
+  const base = join(work,"supabase");
+  const put = (name, data) => {
+    const target = join(base,name);
+    mkdirSync(resolve(target,".."), {recursive:true});
+    writeFileSync(target,data);
+  };
+  // Edge runs on an internal network. Accept only the verified 2.112.3 offline bundle.
+  const dart=join(root,".dart_tool");
+  const sdk="functions/_shared/supabase_fixture_sdk.mjs";
+  const candidates=[
+    join(base,sdk),process.env.ONGKIRIN_ADMIN_SDK_UMD,
+    join(root,"node_modules/@supabase/supabase-js/dist/umd/supabase.js"),
+    ...readdirSync(dart).filter(name=>name.startsWith("ad05-")).flatMap(name=>[
+      join(dart,name,"supabase",sdk),join(dart,name,"vendor/package/dist/umd/supabase.js"),
+    ]),
+  ];
+  const bundle=candidates.filter(path=>path && existsSync(path)).map(path=>
+    readFileSync(path,"utf8")+(path.endsWith(".mjs")?"":"export const createClient = supabase.createClient;\r\n")
+  ).find(data=>digest(data)==="fee35d04af6b88e2d577da0008b234ed258f09a76a918095c75167325d338b04");
+  if (!bundle) throw new Error("Cache SDK belum ada. Arahkan ONGKIRIN_ADMIN_SDK_UMD ke supabase-js 2.112.3 dist/umd/supabase.js.");
+  put(sdk,bundle);
+  for (const name of ["_shared/admin_read.mjs","_shared/admin_cursor.mjs",
+    ...edges.flatMap(edge=>[edge+"/handler.mjs",edge+"/index.ts"])]) {
+    const content=readFileSync(join(root,"supabase","functions",name),"utf8");
+    put("functions/"+name, content.replace("npm:@supabase/supabase-js@2","../_shared/supabase_fixture_sdk.mjs"));
+  }
+}
+
+const fresh = () => randomBytes(32).toString("hex");
+function jwt(role, secret) {
+  const encode = object => Buffer.from(JSON.stringify(object)).toString("base64url");
+  const data = encode({ alg:"HS256",typ:"JWT" }) + "." + encode({ role, iss:"supabase", exp:(Math.floor(Date.now()/86400000)+2)*86400 });
+  return data+"."+createHmac("sha256",secret).update(data).digest("base64url");
+}
+
+function settings() {
+  const exists = docker(["ps","-a","--filter","name=^/"+db+"$","--format","{{.Names}}"],"Docker Desktop Linux");
+  if (!exists) return [fresh(),fresh()];
+  const info=JSON.parse(docker(["inspect",db,"--format","{{json .Config}}"],"Periksa stack review"));
+  if (info.Labels["com.docker.compose.project"]!==project) throw new Error("Nama stack sudah digunakan");
+  return ["POSTGRES_PASSWORD","JWT_SECRET"].map(name=>{
+    const value=info.Env.find(line=>line.startsWith(name+"="))?.split("=")[1];
+    if (!/^[a-f0-9]{64}$/.test(value)) throw new Error("Stack A5 tidak dikenal");
+    return value;
+  });
+}
+
+export function composeConfig(password,secret) {
+  const uri = name=>"postgres://"+name+":"+password+"@db:5432/postgres";
+  const image = name=>"public.ecr.aws/supabase/"+name;
+  const mount = (source,target)=>({type:"bind",source:join(root,source),target,read_only:true});
+  return {name:project,networks:{default:{internal:true},web:{}},services:{
+    db:{image:image("postgres:17.12.0.009"),
+      environment:{POSTGRES_PASSWORD:password,PGPASSWORD:password,JWT_SECRET:secret,JWT_EXP:"3600"},
+      command:["postgres","-c","config_file=/etc/postgresql/postgresql.conf"],
+      volumes:["data:/var/lib/postgresql/data"]},
+    auth:{image:"ghcr.io/supabase/gotrue:v2.199.0",environment:{
+      GOTRUE_API_HOST:"0.0.0.0",GOTRUE_API_PORT:"9999",API_EXTERNAL_URL:api+"/auth/v1",GOTRUE_SITE_URL:site,
+      GOTRUE_DB_DRIVER:"postgres",GOTRUE_DB_DATABASE_URL:uri("supabase_auth_admin"),
+      GOTRUE_JWT_SECRET:secret,GOTRUE_JWT_AUD:"authenticated",GOTRUE_JWT_DEFAULT_GROUP_NAME:"authenticated",
+      GOTRUE_JWT_ISSUER:api+"/auth/v1",GOTRUE_MAILER_AUTOCONFIRM:"true",GOTRUE_EXTERNAL_EMAIL_ENABLED:"true",
+      GOTRUE_LOG_LEVEL:"error"}},
+    rest:{image:image("postgrest:v16.8"),environment:{PGRST_DB_URI:uri("authenticator"),
+      PGRST_DB_ANON_ROLE:"anon",PGRST_DB_SCHEMAS:"public",PGRST_JWT_SECRET:secret,PGRST_LOG_LEVEL:"error"}},
+    edge:{image:image("edge-runtime:v1.82.0"),command:["start","--main-service","/opt/router","--quiet"],
+      volumes:[mount(".dart_tool/admin-review-a5/supabase/functions","/opt/functions"),mount("tool/admin-review/router","/opt/router")],
+      environment:{SUPABASE_URL:"http://kong:8000",SUPABASE_SERVICE_ROLE_KEY:jwt("service_role",secret),
+        ONGKIRIN_ADMIN_A1_ENABLED:"true", ONGKIRIN_ADMIN_A2_ENABLED:"true",
+        ONGKIRIN_ADMIN_A3_ENABLED:"true", ONGKIRIN_ADMIN_A4_ENABLED:"true",
+        ONGKIRIN_ADMIN_A1_JWT_ISSUER:api+"/auth/v1", ONGKIRIN_APP_ORIGIN:site,
+        ONGKIRIN_ADMIN_A2_CURSOR_SECRET:fresh(),ONGKIRIN_ADMIN_A4_CURSOR_SECRET:fresh()}},
+    kong:{image:image("kong:2.8.1"),networks:["default","web"],ports:["127.0.0.1:56821:8000"],
+      volumes:[mount("tool/admin-review/kong.yml","/opt/kong.yml")],
+      environment:{KONG_DATABASE:"off",KONG_DECLARATIVE_CONFIG:"/opt/kong.yml",KONG_DNS_ORDER:"LAST,A,CNAME",
+        KONG_ADMIN_LISTEN:"off",KONG_PROXY_ACCESS_LOG:"off",KONG_LOG_LEVEL:"error"}}
+  },volumes:{data:{}}};
+}
+
+function compose(config,...args){
+  return docker(["compose","--env-file",windows?"NUL":"/dev/null","--project-name",project,"-f","-",...args],
+    "Compose A5 "+args[0],JSON.stringify(config));
+}
+
+export function stopStack() {
+  compose(composeConfig(...settings()),"stop","-t","5");
+}
+
+const wait = ms=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
+function ready(check, label) {
+  for (let i=0;i<45;i++) {
+    try { if (check()) return; } catch { /* startup may briefly refuse connections */ }
+    wait(650);
+  }
+  throw new Error("Belum siap: "+label);
+}
+
+function migrate() {
+  const dir=join(root,"supabase","migrations");
+  const files=readdirSync(dir).filter(f=>/^\d+_\w+\.sql$/.test(f)).sort();
+  sql("create schema if not exists review_local; revoke all on schema review_local from public; create table if not exists review_local.migrations (file text primary key, checksum text not null);","Riwayat lokal");
+  const history=new Map(sql("select file,checksum from review_local.migrations;","Cek riwayat").split("\n").map(row=>row.split("|")));
+  for (const file of files) {
+    const body=readFileSync(join(dir,file),"utf8").replaceAll("\r","");
+    if (history.has(file)) {
+      if (history.get(file)!==digest(body)) throw new Error("Migrasi lokal berubah: "+file);
+      continue;
+    }
+    sql("begin;\n"+body+"\ninsert into review_local.migrations values ('"+file+"','"+digest(body)+"'); commit;","Migrasi lokal "+file);
+  }
+  sql("notify pgrst,'reload schema';","Refresh skema");
+}
+
+export function startStack() {
+  mkdirSync(work,{recursive:true});
+  prepare();
+  const [password,secret]=settings();
+  const cfg=composeConfig(password,secret);
+  const up=(...services)=>compose(cfg,"up","--pull","never","-d",...services);
+  console.log("Menyiapkan Supabase lokal di Docker…");
+  try {
+    up("db");
+    ready(()=>docker(["exec",db,"pg_isready","-h","127.0.0.1","-U","postgres"],"Postgres").includes("accepting connections"),"Postgres");
+    up("auth");
+    ready(()=>sql("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
+    migrate();
+    up("rest","edge","kong");
+    const binding=docker(["port",project+"-kong-1","8000/tcp"],"Port A5");
+    if(binding!=="127.0.0.1:56821") throw new Error("Binding eksternal ditolak");
+    for (const stage of ["a1","a2","a3","a4"]) {
+      const source=readFileSync(join(root,"supabase","verification","ad05_"+stage+"_database_preflight.sql"),"utf8");
+      if (JSON.parse(sql(source,"Preflight "+stage)).database_checks_pass !== true) {
+        throw new Error("Preflight "+stage+" gagal. Periksa migration lokal sebelum melanjutkan.");
+      }
+    }
+    console.log("Preflight A1–A4 lulus.");
+    return jwt("anon",secret);
+  } catch(error) {
+    stopStack();
+    throw error;
+  }
+}
