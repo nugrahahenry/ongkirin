@@ -6,7 +6,8 @@ import { setTimeout as pause } from "node:timers/promises";
 import { isUuid } from "../functions/_shared/admin_read.mjs";
 
 const project = process.argv[2] ?? "";
-assert.match(project, /^ongkirin-ad05-stock-[a-z0-9]{4,12}$/);
+const orders = process.argv.includes("--orders");
+assert.match(project, orders ? /^ongkirin-ad05-orders-[a-z0-9]{4,12}$/ : /^ongkirin-ad05-stock-[a-z0-9]{4,12}$/);
 const localHost = process.platform === "win32"
   ? "npipe:////./pipe/dockerDesktopLinuxEngine" : "unix:///var/run/docker.sock";
 const docker = ["--host", localHost];
@@ -16,7 +17,7 @@ const port = execFileSync("docker", [...docker, "port", gateway, "8000/tcp"], { 
   .match(/^(?:127\.0\.0\.1|0\.0\.0\.0):(\d+)$/m)?.[1];
 assert.ok(port, "Missing local gateway");
 const url = "http://127.0.0.1:" + port;
-const apikey = process.env.ONGKIRIN_A3_LOCAL_PUBLISHABLE_KEY;
+const apikey = orders ? process.env.ONGKIRIN_A4_LOCAL_PUBLISHABLE_KEY : process.env.ONGKIRIN_A3_LOCAL_PUBLISHABLE_KEY;
 assert.ok(/^sb_publishable_[\w-]+$/.test(apikey ?? ""), "Missing local publishable key");
 const runId = randomUUID();
 const psql = [...docker, "exec", "-i", db, "psql", "-U", "postgres", "-XqAt",
@@ -360,7 +361,13 @@ async function run(admin, buyer, otherBuyer) {
 const identities = [];
 try {
   for (let i = 0; i < 3; i++) identities.push(await signup());
-  await run(...identities);
+  if (orders) {
+    for (let i = 0; i < 2; i++) identities.push(await signup());
+    const { checkOrders } = await import("./ad05_orders_local.mjs");
+    await checkOrders({ identities, fixture, sql, post, url, apikey, runId });
+  } else {
+    await run(...identities);
+  }
 } finally {
   if (identities.length) {
     const ids = identities.map((user) => "'" + user.id + "'").join(",");

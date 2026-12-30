@@ -1,33 +1,15 @@
 import { handleAdminRead, isObject, isUuid } from "../_shared/admin_read.mjs";
 
+import { readCursor, writeCursor } from "../_shared/admin_cursor.mjs";
+export { importAdminCursorKey } from "../_shared/admin_cursor.mjs";
+
 const catalog = "ADM-CATALOG-L";
 const metrics = "ADM-METRICS-P";
 const scope = "demo";
 const sort = "slug-c:id";
 const pageFields = new Set(["operation", "category_id", "is_active", "limit", "cursor"]);
-const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
-
 function isCount(value) {
   return Number.isSafeInteger(value) && value >= 0;
-}
-
-function encode(bytes) {
-  return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-function decode(text) {
-  return Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0));
-}
-
-export function importAdminCursorKey(secret) {
-  const bytes = encoder.encode(secret ?? "");
-  if (bytes.length < 32) return null;
-  return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-}
-
-function signedMessage(encoded, { claims, issuer }) {
-  return encoder.encode(JSON.stringify([issuer, claims.subject, encoded]));
 }
 
 function cursorQuery(parameters) {
@@ -39,26 +21,6 @@ function cursorQuery(parameters) {
     is_active: parameters.p_is_active,
     limit: parameters.p_limit,
   };
-}
-
-async function readCursor(cursor, parameters, context, key) {
-  const match = typeof cursor === "string" && cursor.length <= 11000
-    ? cursor.match(/^([\w-]+)\.([\w-]{43})$/)
-    : null;
-  if (!match) return null;
-  const [, encoded, mac] = match;
-  try {
-    const signature = decode(mac);
-    if (encode(signature) !== mac ||
-        !await crypto.subtle.verify("HMAC", key, signature, signedMessage(encoded, context))) return null;
-    const value = JSON.parse(decoder.decode(decode(encoded)));
-    if (!isObject(value) || typeof value.slug !== "string" || !isUuid(value.id)) return null;
-    return Object.entries(cursorQuery(parameters)).every(([field, expected]) => value[field] === expected)
-      ? value
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 async function readParameters(body, context, key) {
@@ -85,8 +47,8 @@ async function readParameters(body, context, key) {
   }
   if (!Object.hasOwn(body, "cursor")) return parameters;
 
-  const anchor = await readCursor(body.cursor, parameters, context, key);
-  if (anchor === null) return null;
+  const anchor = await readCursor(body.cursor, cursorQuery(parameters), context, key);
+  if (!anchor || typeof anchor.slug !== "string" || !isUuid(anchor.id)) return null;
   parameters.p_after_slug = anchor.slug;
   parameters.p_after_id = anchor.id;
   return parameters;
@@ -118,12 +80,10 @@ async function projectData(data, context, key) {
 
   const last = data.items.at(-1);
   if (last.slug !== anchor.slug || last.id !== anchor.id) return null;
-  const encoded = encode(encoder.encode(JSON.stringify({
+  const next = await writeCursor({
     ...cursorQuery(context.parameters), slug: anchor.slug, id: anchor.id,
-  })));
-  if (encoded.length + 44 > 11000) return null;
-  const signature = await crypto.subtle.sign("HMAC", key, signedMessage(encoded, context));
-  return { items: data.items, next_cursor: encoded + "." + encode(new Uint8Array(signature)) };
+  }, context, key);
+  return next ? { items: data.items, next_cursor: next } : null;
 }
 
 export function handleAdminA2(request, { cursorKey, ...dependencies }) {
