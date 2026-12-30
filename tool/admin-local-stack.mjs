@@ -171,7 +171,9 @@ export function startStack() {
     up("auth");
     ready(()=>sql("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
     migrate();
-    up("rest","edge","kong");
+    up("rest","edge");
+    // Kong reads its bind-mounted routes only at startup.
+    up("--force-recreate","kong");
     const binding=docker(["port",project+"-kong-1","8000/tcp"],"Port A5");
     if(binding!=="127.0.0.1:56821") throw new Error("Binding eksternal ditolak");
     for (const stage of ["a1","a2","a3","a4"]) {

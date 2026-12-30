@@ -80,6 +80,18 @@ export async function prepareOperator(key) {
     if(i===29) throw new Error("Gateway belum siap");
     await sleep(500);
   }
+  for (const route of ["/auth/v1/token?grant_type=refresh_token","/functions/v1/admin-read-v1"]) {
+    const headers=["apikey","authorization","content-type","x-client-info"];
+    if (route.startsWith("/auth")) headers.push("x-supabase-api-version");
+    const res=await fetch(api+route,{
+      method:"OPTIONS", redirect:"error",signal:AbortSignal.timeout(12000),
+      headers:{origin:site,"access-control-request-method":"POST","access-control-request-headers":headers.join(",")},
+    });
+    const allowed=res.headers.get("access-control-allow-headers")?.toLowerCase().split(/,\s*/);
+    if(!res.ok || res.headers.get("access-control-allow-origin")!==site || !headers.every(h=>allowed?.includes(h))) {
+      throw new Error("Preflight browser gagal: "+route);
+    }
+  }
   await seed(key);
   // The runner owns the entire dedicated Compose project. Revoke the previous
   // process's operator as well if the machine shut down without a clean exit.
