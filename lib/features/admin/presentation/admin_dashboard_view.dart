@@ -48,7 +48,7 @@ class AdminDashboardView extends StatelessWidget {
                       : 'Supabase lokal · Baca saja')
                 : 'Status sinkronisasi data',
             message: localReview
-                ? 'Metrik produk berasal dari katalog demo. Metrik pesanan belum tersedia.'
+                ? 'Ringkasan berdasarkan izin Anda. Pesanan hanya mencakup data uji lokal. Tanda — berarti data belum tersedia.'
                 : 'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
             icon: Icons.cloud_sync_outlined,
           ),
@@ -256,9 +256,11 @@ class AdminDashboardView extends StatelessWidget {
         iconColor: AdminTokens.warningFg,
       ),
       AdminPreviewMetricCard(
-        label: 'Perlu fulfillment review',
+        label: localReview ? 'Tinjauan pengiriman' : 'Perlu fulfillment review',
         state: reviewFlagState,
-        description: 'Flag fulfillment_review.',
+        description: localReview
+            ? 'Pesanan yang ditandai untuk diperiksa.'
+            : 'Flag fulfillment_review.',
         icon: Icons.shield_outlined,
         iconTint: AdminTokens.dangerBg,
         iconColor: AdminTokens.dangerDot,

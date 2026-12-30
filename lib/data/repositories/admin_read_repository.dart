@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/admin_read.dart';
 import '../models/checkout_store.dart';
+import '../models/order_detail.dart';
 import '../models/supabase_session.dart';
 
 enum AdminReadFailure implements Exception {
@@ -26,6 +27,9 @@ enum _Operation {
   stores('ADM-STORES', 'demo'),
   metrics('ADM-METRICS-P', 'demo', version: 2),
   catalog('ADM-CATALOG-L', 'demo', version: 2),
+  orderMetrics('ADM-METRICS-O', 'isolated_demo'),
+  orderList('ADM-ORDER-L', 'isolated_demo'),
+  orderDetail('ADM-ORDER-D', 'isolated_demo'),
   stockSnapshot('ADM-STOCK-GET', 'demo'),
   stock('ADM-STOCK', 'demo'),
   draftForm('ADM-CREATE-GET', 'demo'),
@@ -42,6 +46,7 @@ enum _Operation {
   final int version;
 
   String get route => switch (this) {
+    orderMetrics || orderList || orderDetail => 'admin-orders-read-v1',
     stockSnapshot || stock => 'admin-stock-v1',
     metrics || catalog => 'admin-catalog-read-v2',
     capabilities || profile || stores => 'admin-read-v1',
@@ -170,6 +175,52 @@ class AdminReadRepository {
       },
     );
   }
+
+  Future<AdminSnapshot<AdminOrderMetrics>> fetchOrderMetrics() => _request(
+    _Operation.orderMetrics,
+    (data, _) => (
+      pending: _metric(data['pending_payment']),
+      flagged: _metric(data['fulfillment_review']),
+    ),
+  );
+
+  Future<AdminSnapshot<AdminOrderPage>> fetchOrders({
+    OrderStatusGroup? group,
+    String? cursor,
+    int limit = 25,
+  }) async {
+    if (limit < 1 ||
+        limit > 50 ||
+        (cursor != null && (cursor.isEmpty || cursor.length > 11000))) {
+      throw AdminReadFailure.invalidRequest;
+    }
+    return _request(
+      _Operation.orderList,
+      (data, _) {
+        final items = _items(data['items']).map((row) => _order(row)).toList();
+        final next = _nullableString(_field(data, 'next_cursor'));
+        if (items.length > limit ||
+            items.map((e) => e.id).toSet().length != items.length ||
+            (group != null &&
+                items.any((e) => orderStatusGroup(e.kind) != group)) ||
+            (next != null &&
+                (items.length != limit ||
+                    next == cursor ||
+                    next.isEmpty ||
+                    next.length > 11000))) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return (items: List<AdminOrder>.unmodifiable(items), nextCursor: next);
+      },
+      fields: {'status_group': ?group?.name, 'cursor': ?cursor, 'limit': limit},
+    );
+  }
+
+  Future<AdminSnapshot<AdminOrder>> fetchOrderDetail(String id) => _request(
+    _Operation.orderDetail,
+    (data, _) => _order(data, requestedId: id.toLowerCase()),
+    fields: {'id': _id(id)},
+  );
 
   Future<AdminSnapshot<AdminStock>> fetchStock(String id) =>
       _request(_Operation.stockSnapshot, (data, _) {
@@ -498,6 +549,80 @@ AdminCatalogProduct _product(Map<String, dynamic> row) {
     isActive: _bool(row['is_active']),
     isBundle: _bool(row['is_bundle']),
     integrityFlags: List.unmodifiable(_strings(row['integrity_flags'])),
+  );
+}
+
+DateTime _utc(Object? raw) {
+  final text = _text(raw);
+  final parsed = DateTime.tryParse(text);
+  if (parsed == null || !text.endsWith('Z')) {
+    throw AdminReadFailure.invalidResponse;
+  }
+  return parsed;
+}
+
+AdminOrder _order(Map<String, dynamic> row, {String? requestedId}) {
+  final id = _id(row['id']);
+  final invoice = _text(row['invoice_number']);
+  final kind = OrderStatusKind.values
+      .where((v) => v.name == row['status_kind'])
+      .firstOrNull;
+  final payment = _text(row['payment_status']);
+  final flagged = _bool(row['fulfillment_review']);
+  final total = _count(row['total']);
+  if (row['checkout_version'] != 2 ||
+      (requestedId != null && id != requestedId) ||
+      !RegExp(r'^ONG-E3-[0-9]{17}-[A-F0-9]{8}$').hasMatch(invoice) ||
+      kind == null ||
+      orderStatusGroup(kind).name != row['status_group'] ||
+      !const {
+        'pending',
+        'paid',
+        'failed',
+        'expired',
+        'refunded',
+      }.contains(payment)) {
+    throw AdminReadFailure.invalidResponse;
+  }
+  // The server can downgrade any ambiguous payment to review. The client
+  // can never promote it from raw order/payment labels alone.
+  final canonical = classifyOrderStatus(
+    orderStatus: _text(row['status']),
+    paymentStatus: payment,
+    fulfillmentReview: flagged,
+    canResumePayment: kind == OrderStatusKind.attemptFailed,
+    cancellationConfirmed:
+        kind == OrderStatusKind.expired || kind == OrderStatusKind.cancelled,
+  );
+  if (kind != OrderStatusKind.review && kind != canonical) {
+    throw AdminReadFailure.invalidResponse;
+  }
+  AdminOrderAmounts? details;
+  if (requestedId != null) {
+    final expiry = _field(row, 'payment_expires_at');
+    final subtotal = _count(row['subtotal']);
+    final shipping = _count(row['shipping_cost']);
+    if (subtotal + shipping != total && kind != OrderStatusKind.review) {
+      throw AdminReadFailure.invalidResponse;
+    }
+    details = (
+      subtotal: subtotal,
+      shipping: shipping,
+      etd: _nullableString(_field(row, 'courier_etd')),
+      expiresAt: expiry == null ? null : _utc(expiry),
+    );
+  }
+  return (
+    id: id,
+    invoice: invoice,
+    kind: kind,
+    payment: payment,
+    flagged: flagged,
+    total: total,
+    createdAt: _utc(row['created_at']),
+    courier: _nullableString(_field(row, 'courier_name')),
+    service: _nullableString(_field(row, 'courier_service')),
+    details: details,
   );
 }
 

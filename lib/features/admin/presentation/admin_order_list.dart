@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/models/order_detail.dart';
+import '../../../data/repositories/admin_read_repository.dart';
+import 'admin_local_orders.dart';
 import 'admin_order_detail_drawer.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -12,8 +14,18 @@ import 'admin_tokens.dart';
 /// amounts. Includes an explicit classifier scenario reviewer powered by the
 /// shared [classifyOrderStatus] helper.
 class AdminOrderList extends StatefulWidget {
-  const AdminOrderList({super.key, required this.phase, this.onRetryPreview});
+  const AdminOrderList({
+    super.key,
+    required this.phase,
+    this.onRetryPreview,
+    this.repository,
+    this.canReadDetail = false,
+    this.onSignOut,
+  });
 
+  final AdminReadRepository? repository;
+  final bool canReadDetail;
+  final VoidCallback? onSignOut;
   final AdminReadPhase phase;
   final VoidCallback? onRetryPreview;
 
@@ -22,6 +34,8 @@ class AdminOrderList extends StatefulWidget {
 }
 
 class _AdminOrderListState extends State<AdminOrderList> {
+  int _refresh = 0;
+  bool get local => widget.repository != null;
   final FocusNode _drawerTriggerFocus = FocusNode();
   OrderStatusGroup? _selectedTab; // null = Semua
   AdminOrderScenario _selectedScenario = kAdminOrderScenarios.first;
@@ -53,10 +67,11 @@ class _AdminOrderListState extends State<AdminOrderList> {
       children: [
         _buildHeading(),
         const SizedBox(height: 16),
-        const AdminNoticeBanner(
+        AdminNoticeBanner(
           title: 'Privasi transaksi',
-          message:
-              'Akses lintas pemilik belum diizinkan oleh kontrak existing. Status pembayaran harus diverifikasi server / Midtrans Sandbox.',
+          message: local
+              ? 'Hanya pesanan uji lokal. Data penerima disembunyikan. Status dibaca dari catatan pembayaran tanpa mengubah transaksi.'
+              : 'Akses lintas pemilik belum diizinkan oleh kontrak existing. Status pembayaran harus diverifikasi server / Midtrans Sandbox.',
           icon: Icons.verified_user_outlined,
         ),
         const SizedBox(height: 16),
@@ -70,10 +85,12 @@ class _AdminOrderListState extends State<AdminOrderList> {
           )
         else ...[
           _buildOrdersCard(phase),
-          const SizedBox(height: 16),
-          _buildLegendCard(),
-          const SizedBox(height: 16),
-          _buildScenarioReviewer(),
+          if (!local) ...[
+            const SizedBox(height: 16),
+            _buildLegendCard(),
+            const SizedBox(height: 16),
+            _buildScenarioReviewer(),
+          ],
         ],
       ],
     );
@@ -93,29 +110,39 @@ class _AdminOrderListState extends State<AdminOrderList> {
         end: Alignment.bottomRight,
       ),
       borderColor: const Color(0xFFBCE0DA),
-      trailing: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
-        child: OutlinedButton.icon(
-          focusNode: _drawerTriggerFocus,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: AdminTokens.surface,
-            foregroundColor: AdminTokens.ink,
-            side: const BorderSide(color: AdminTokens.borderStrong),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AdminTokens.controlRadius),
-            ),
-          ),
-          onPressed: widget.phase == AdminReadPhase.denied
-              ? null
-              : () => showAdminOrderDetailDrawer(
-                  context: context,
-                  scenario: _selectedScenario,
-                  returnFocusNode: _drawerTriggerFocus,
+      trailing: local
+          ? OutlinedButton.icon(
+              onPressed: () => setState(() => _refresh++),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Muat ulang'),
+            )
+          : ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AdminTokens.minTouch,
+              ),
+              child: OutlinedButton.icon(
+                focusNode: _drawerTriggerFocus,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AdminTokens.surface,
+                  foregroundColor: AdminTokens.ink,
+                  side: const BorderSide(color: AdminTokens.borderStrong),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      AdminTokens.controlRadius,
+                    ),
+                  ),
                 ),
-          icon: const Icon(Icons.receipt_long_outlined, size: 18),
-          label: const Text('Preview drawer detail'),
-        ),
-      ),
+                onPressed: widget.phase == AdminReadPhase.denied
+                    ? null
+                    : () => showAdminOrderDetailDrawer(
+                        context: context,
+                        scenario: _selectedScenario,
+                        returnFocusNode: _drawerTriggerFocus,
+                      ),
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('Preview drawer detail'),
+              ),
+            ),
     );
   }
 
@@ -175,67 +202,80 @@ class _AdminOrderListState extends State<AdminOrderList> {
               ],
             ),
           ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 720) return const SizedBox.shrink();
-              const hs = TextStyle(
-                color: AdminTokens.muted,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              );
-              return Container(
-                color: AdminTokens.surfaceMuted,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 10,
+          if (local)
+            AdminLocalOrders(
+              key: ValueKey((_selectedTab, _refresh)),
+              repository: widget.repository!,
+              group: _selectedTab,
+              canReadDetail: widget.canReadDetail,
+              onSignOut: widget.onSignOut,
+            )
+          else ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 720) return const SizedBox.shrink();
+                const hs = TextStyle(
+                  color: AdminTokens.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                );
+                return Container(
+                  color: AdminTokens.surfaceMuted,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  child: const Row(
+                    children: [
+                      Expanded(flex: 2, child: Text('Invoice', style: hs)),
+                      Expanded(flex: 2, child: Text('Dibuat', style: hs)),
+                      Expanded(
+                        flex: 2,
+                        child: Text('Status pesanan', style: hs),
+                      ),
+                      Expanded(flex: 2, child: Text('Pembayaran', style: hs)),
+                      Expanded(flex: 1, child: Text('Total', style: hs)),
+                      Expanded(flex: 1, child: Text('Kurir', style: hs)),
+                      Expanded(flex: 1, child: Text('Review', style: hs)),
+                    ],
+                  ),
+                );
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: switch (phase) {
+                AdminReadPhase.loading => const AdminStatePanel(
+                  phase: AdminReadPhase.loading,
+                  title: 'Memuat pesanan',
+                  message: '',
                 ),
-                child: const Row(
-                  children: [
-                    Expanded(flex: 2, child: Text('Invoice', style: hs)),
-                    Expanded(flex: 2, child: Text('Dibuat', style: hs)),
-                    Expanded(flex: 2, child: Text('Status pesanan', style: hs)),
-                    Expanded(flex: 2, child: Text('Pembayaran', style: hs)),
-                    Expanded(flex: 1, child: Text('Total', style: hs)),
-                    Expanded(flex: 1, child: Text('Kurir', style: hs)),
-                    Expanded(flex: 1, child: Text('Review', style: hs)),
-                  ],
+                AdminReadPhase.error => AdminStatePanel(
+                  phase: AdminReadPhase.error,
+                  badgeLabel: '503 · preview',
+                  title: 'Daftar pesanan belum dapat dimuat',
+                  message:
+                      'Tidak dapat menghubungi layanan pesanan admin. Coba muat ulang.',
+                  actionLabel: 'Coba lagi',
+                  onAction: widget.onRetryPreview,
                 ),
-              );
-            },
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: switch (phase) {
-              AdminReadPhase.loading => const AdminStatePanel(
-                phase: AdminReadPhase.loading,
-                title: 'Memuat pesanan',
-                message: '',
-              ),
-              AdminReadPhase.error => AdminStatePanel(
-                phase: AdminReadPhase.error,
-                badgeLabel: '503 · preview',
-                title: 'Daftar pesanan belum dapat dimuat',
-                message:
-                    'Tidak dapat menghubungi layanan pesanan admin. Coba muat ulang.',
-                actionLabel: 'Coba lagi',
-                onAction: widget.onRetryPreview,
-              ),
-              AdminReadPhase.empty => const AdminStatePanel(
-                phase: AdminReadPhase.empty,
-                title: 'Belum ada pesanan pada tab ini',
-                message:
-                    'Dataset terotorisasi kosong untuk filter status yang dipilih.',
-              ),
-              _ => const AdminStatePanel(
-                phase: AdminReadPhase.unavailable,
-                icon: Icons.receipt_long_outlined,
-                badgeLabel: 'Menunggu sinkronisasi',
-                title: 'Data belum tersedia',
-                message:
-                    'Daftar transaksi pelanggan akan tampil di sini setelah akses pesanan server aktif dan terverifikasi.',
-              ),
-            },
-          ),
+                AdminReadPhase.empty => const AdminStatePanel(
+                  phase: AdminReadPhase.empty,
+                  title: 'Belum ada pesanan pada tab ini',
+                  message:
+                      'Dataset terotorisasi kosong untuk filter status yang dipilih.',
+                ),
+                _ => const AdminStatePanel(
+                  phase: AdminReadPhase.unavailable,
+                  icon: Icons.receipt_long_outlined,
+                  badgeLabel: 'Menunggu sinkronisasi',
+                  title: 'Data belum tersedia',
+                  message:
+                      'Daftar transaksi pelanggan akan tampil di sini setelah akses pesanan server aktif dan terverifikasi.',
+                ),
+              },
+            ),
+          ],
         ],
       ),
     );

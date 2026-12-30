@@ -104,6 +104,12 @@ void main() {
           ),
           home: AdminLocalWorkspace(
             repository: _repository(client),
+            capabilities: const {
+              'ADM-CAP',
+              'ADM-METRICS-P',
+              'ADM-CATALOG-L',
+              'ADM-STORES',
+            },
             onSignOut: () {},
           ),
         ),

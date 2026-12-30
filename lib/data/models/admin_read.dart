@@ -1,3 +1,5 @@
+import 'order_detail.dart';
+
 typedef AdminSnapshot<T> = ({DateTime asOf, T data});
 
 typedef AdminStock = ({String id, int stock, int reserved, String revision});
@@ -55,3 +57,27 @@ typedef AdminCatalogPage = ({
   List<AdminCatalogProduct> items,
   String? nextCursor,
 });
+
+typedef AdminOrderMetrics = ({int? pending, int? flagged});
+typedef AdminOrderAmounts = ({
+  int subtotal,
+  int shipping,
+  String? etd,
+  DateTime? expiresAt,
+});
+
+// Only the A4 display allowlist. Consumer order models include private data.
+typedef AdminOrder = ({
+  String id,
+  String invoice,
+  DateTime createdAt,
+  OrderStatusKind kind,
+  String payment,
+  bool flagged,
+  int total,
+  String? courier,
+  String? service,
+  AdminOrderAmounts? details,
+});
+
+typedef AdminOrderPage = ({List<AdminOrder> items, String? nextCursor});

@@ -156,22 +156,24 @@ class OrderDetail {
     return lineSubtotal == subtotal && total == subtotal + shippingCost;
   }
 
-  OrderStatusGroup get statusGroup {
-    switch (statusKind) {
-      case OrderStatusKind.pending:
-      case OrderStatusKind.attemptFailed:
-        return OrderStatusGroup.pending;
-      case OrderStatusKind.paid:
-      case OrderStatusKind.shipped:
-        return OrderStatusGroup.processing;
-      case OrderStatusKind.completed:
-        return OrderStatusGroup.completed;
-      case OrderStatusKind.cancelled:
-      case OrderStatusKind.expired:
-        return OrderStatusGroup.cancelled;
-      case OrderStatusKind.review:
-        return OrderStatusGroup.review;
-    }
+  OrderStatusGroup get statusGroup => orderStatusGroup(statusKind);
+}
+
+OrderStatusGroup orderStatusGroup(OrderStatusKind statusKind) {
+  switch (statusKind) {
+    case OrderStatusKind.pending:
+    case OrderStatusKind.attemptFailed:
+      return OrderStatusGroup.pending;
+    case OrderStatusKind.paid:
+    case OrderStatusKind.shipped:
+      return OrderStatusGroup.processing;
+    case OrderStatusKind.completed:
+      return OrderStatusGroup.completed;
+    case OrderStatusKind.cancelled:
+    case OrderStatusKind.expired:
+      return OrderStatusGroup.cancelled;
+    case OrderStatusKind.review:
+      return OrderStatusGroup.review;
   }
 }
 

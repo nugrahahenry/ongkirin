@@ -6,6 +6,7 @@ import 'admin_about_view.dart';
 import 'admin_analytics_view.dart';
 import 'admin_dashboard_view.dart';
 import 'admin_local_mutation.dart';
+import 'admin_order_list.dart';
 import 'admin_own_profile.dart';
 import 'admin_preview_shell.dart';
 import 'admin_preview_state.dart';
@@ -75,11 +76,30 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<T?> _metrics<T>(Future<AdminSnapshot<T>> Function() read) async {
+    try {
+      return (await read()).data;
+    } on AdminReadFailure catch (error) {
+      if (error == AdminReadFailure.authRequired) rethrow;
+      // Independent capabilities: one unavailable metric must not hide the other pair.
+      return null;
+    }
+  }
+
+  AdminReadState<int> _countState(int? value) => value == null
+      ? const AdminReadState.unavailable()
+      : AdminReadState.ready(value);
+
   Future<Widget> _load(AdminPreviewPage page) async {
     switch (page) {
       case AdminPreviewPage.dashboard:
-        final data = (await widget.repository.fetchProductMetrics()).data;
-        final low = data.lowStock;
+        final caps = widget.capabilities;
+        final products = caps.contains('ADM-METRICS-P')
+            ? await _metrics(widget.repository.fetchProductMetrics)
+            : null;
+        final orders = caps.contains('ADM-METRICS-O')
+            ? await _metrics(widget.repository.fetchOrderMetrics)
+            : null;
         return AdminDashboardView(
           localReview: true,
           canManage: const {
@@ -88,12 +108,10 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
             'ADM-EDIT',
             'ADM-ACTIVE',
           }.any(widget.capabilities.contains),
-          activeProductsState: AdminReadState.ready(data.activeProducts),
-          lowStockState: low == null
-              ? const AdminReadState.unavailable()
-              : AdminReadState.ready(low),
-          pendingPaymentState: const AdminReadState.unavailable(),
-          reviewFlagState: const AdminReadState.unavailable(),
+          activeProductsState: _countState(products?.activeProducts),
+          lowStockState: _countState(products?.lowStock),
+          pendingPaymentState: _countState(orders?.pending),
+          reviewFlagState: _countState(orders?.flagged),
           onNavigate: _navigate,
           onRefreshPreview: _reload,
         );
@@ -129,10 +147,19 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         final profile = (await widget.repository.fetchOwnProfile()).data;
         return AdminOwnProfile(phase: AdminReadPhase.ready, profile: profile);
       case AdminPreviewPage.orders:
-        return const AdminStatePanel(
-          phase: AdminReadPhase.unavailable,
-          title: 'Data pesanan belum tersedia',
-          message: 'Akses pesanan lintas pengguna belum dibuka.',
+        if (!widget.capabilities.contains('ADM-ORDER-L')) {
+          return const AdminStatePanel(
+            phase: AdminReadPhase.denied,
+            title: 'Akses daftar pesanan belum diberikan',
+            message:
+                'Izin ringkasan dan detail pesanan diberikan secara terpisah.',
+          );
+        }
+        return AdminOrderList(
+          phase: AdminReadPhase.ready,
+          repository: widget.repository,
+          canReadDetail: widget.capabilities.contains('ADM-ORDER-D'),
+          onSignOut: widget.onSignOut,
         );
       case AdminPreviewPage.analytics:
         return const AdminAnalyticsView(phase: AdminReadPhase.unavailable);
