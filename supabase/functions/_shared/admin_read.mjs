@@ -3,6 +3,8 @@ const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const errors = {
   AUTH_REQUIRED: [401, "Sesi login tidak valid."],
   OPERATION_NOT_ALLOWED: [403, "Operasi tidak diizinkan."],
+  NOT_FOUND: [404, "Data tidak ditemukan."],
+  STOCK_CONFLICT: [409, "Periksa stok terbaru dan permintaan penyesuaian."],
   INVALID_REQUEST: [422, "Permintaan tidak valid."],
   RATE_LIMITED: [429, "Terlalu banyak permintaan. Coba lagi nanti."],
   DATA_UNAVAILABLE: [503, "Data belum dapat dimuat."],
@@ -70,9 +72,13 @@ async function readBody(request, maxBodyBytes) {
   }
 }
 
-export async function handleAdminRead(
+export function handleAdminRead(request, dependencies, contract) {
+  return handleAdminOperation(request, { ...dependencies, execute: dependencies.read }, contract);
+}
+
+export async function handleAdminOperation(
   request,
-  { enabled, frontendOrigin, issuer, getUser, read },
+  { enabled, frontendOrigin, issuer, getUser, execute },
   { version, maxBodyBytes, scopeFor, readParameters, projectData },
 ) {
   const headers = new Headers({ "Cache-Control": "no-store", Vary: "Origin" });
@@ -134,16 +140,18 @@ export async function handleAdminRead(
     if (parameters === null) return fail("INVALID_REQUEST");
     operation = body.operation;
 
-    const { data: snapshot, error: readError, status: readStatus } = await read({
+    const { data: snapshot, error: rpcError, status: rpcStatus } = await execute({
       p_user_id: claims.subject,
       p_session_id: claims.session,
       p_operation: operation,
       ...parameters,
     });
-    if (readStatus === 429) return fail("RATE_LIMITED");
-    if (readError || !isObject(snapshot)) return fail("DATA_UNAVAILABLE");
+    if (rpcStatus === 429) return fail("RATE_LIMITED");
+    if (rpcError || !isObject(snapshot)) return fail("DATA_UNAVAILABLE");
     if (snapshot.outcome === "auth_required") return fail("AUTH_REQUIRED");
     if (snapshot.outcome === "forbidden") return fail("OPERATION_NOT_ALLOWED");
+    if (snapshot.outcome === "not_found") return fail("NOT_FOUND");
+    if (snapshot.outcome === "conflict") return fail("STOCK_CONFLICT");
     if (snapshot.outcome === "invalid_request") return fail("INVALID_REQUEST");
     if (
       snapshot.outcome !== "ready" || !isObject(snapshot.data) ||

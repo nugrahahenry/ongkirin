@@ -72,6 +72,63 @@ Lihat [kontrak rollout](../verification/ad05_a1_a2_rollout_contract.md),
 [regresi SQL disposable](../verification/ad05_admin_a2_local.sql).
 Preview Flutter A0 masih memakai fixture offline.
 
+## `admin-stock-v1`
+
+Endpoint A3 lokal menerima POST dengan bearer operator. Aktif hanya di stack uji
+disposable dengan `ONGKIRIN_ADMIN_A3_ENABLED=true`, issuer Auth loopback di
+`ONGKIRIN_ADMIN_A1_JWT_ISSUER`, serta gateway lokal Kong atau loopback. Auth
+memverifikasi token. RPC `admin_stock_v1` hanya untuk service_role, memeriksa
+sesi aktif, akun terkonfirmasi, role admin, dan capability `ADM-STOCK` pada setiap
+request, termasuk replay. Migration tidak memberikan capability kepada operator.
+Panel A1–A2 tetap baca saja.
+
+1. Baca `{"operation":"ADM-STOCK-GET","id":"00000000-0000-4000-8000-000000000031"}`.
+   Gunakan `data.revision` sebagai string persis dari respons. Data juga berisi
+   `id`, `stock`, `reserved_stock`, dan `available_qty`.
+2. Kirim target stok fisik absolut. Contoh berikut memakai ID dan revisi sintetis.
+
+```json
+{
+  "operation": "ADM-STOCK",
+  "id": "00000000-0000-4000-8000-000000000031",
+  "target_stock": 9,
+  "reason": "restock",
+  "expected_revision": "45",
+  "idempotency_key": "00000000-0000-4000-8000-000000000099"
+}
+```
+
+Kode lokal mengikuti pilihan form A0. `restock` menambah stok, `damaged`
+mengurangi stok, `stocktake` dan `correction` dapat mengubah stok ke kedua arah.
+Hanya SKU demo non-bundle. Nilai harus integer 0–2147483647. Field lain ditolak.
+Respons v1 memuat `data.outcome` (applied/replayed), `correlation_id`, `revision`
+dan `authoritative_row` saat penerapan. Setelah timeout, retry memakai body
+yang sama. Baca ulang stok terbaru setelah replay. Konflik revisi, key dengan
+payload berbeda, target di bawah reservasi, tanpa perubahan atau arah yang
+keliru memberi 409. Muat ulang dan minta operator meninjau target baru sebelum
+mengirim permintaan baru. SKU hilang atau di luar scope sama-sama memberi 404.
+
+### Verifikasi disposable
+
+Gunakan project lokal khusus `ongkirin-ad05-stock-<suffix>` (4–12 huruf kecil atau
+angka) dengan seluruh migration repo, Auth email fixture lokal tanpa pengiriman
+email, gateway, PostgREST dan Edge. Di salinan konfigurasi disposable, izinkan
+handler A1, A2 dan A3 memverifikasi bearer melalui Auth dengan `verify_jwt=false`
+per fungsi. Set flag dan issuer lokal A1–A3, serta cursor secret uji A2.
+Jalankan [preflight A3](../verification/ad05_a3_database_preflight.sql) bersama
+preflight A1–A2. Masukkan publishable key stack lokal ke
+`ONGKIRIN_A3_LOCAL_PUBLISHABLE_KEY` khusus proses tes.
+
+```powershell
+node supabase/verification/ad05_stock_concurrency_local.mjs ongkirin-ad05-stock-test01
+```
+
+Sesuaikan nama dengan stack uji. Runner memakai Docker lokal, mencari port
+gateway dan menghubungi loopback. Runner membuat akun sintetis, SKU, quote,
+order dan audit di stack disposable. Sesi dan capability fixture dicabut saat
+selesai. Data sintetis lainnya bertahan di stack itu untuk inspeksi. Tutup gate
+A3 pada akhir pengujian atau hentikan stack khusus ini.
+
 ## `create-checkout`
 
 `create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.

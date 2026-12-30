@@ -1,0 +1,27 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { handleAdminStock, isLocalStockTarget } from "./handler.mjs";
+
+const url = Deno.env.get("SUPABASE_URL")?.trim().replace(/\/+$/, "");
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ||
+  Deno.env.get("SUPABASE_SECRET_KEY")?.trim();
+const issuer = Deno.env.get("ONGKIRIN_ADMIN_A1_JWT_ISSUER")?.trim();
+const enabled = Deno.env.get("ONGKIRIN_ADMIN_A3_ENABLED") === "true";
+const frontendOrigin = Deno.env.get("ONGKIRIN_APP_ORIGIN")?.trim();
+
+const service = enabled && url && serviceKey && isLocalStockTarget(url, issuer)
+  ? createClient(url, serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  })
+  : null;
+
+Deno.serve((request) =>
+  handleAdminStock(request, {
+    enabled: service !== null,
+    url,
+    frontendOrigin,
+    issuer,
+    getUser: async (token: string) => await service!.auth.getUser(token),
+    execute: async (parameters: Record<string, unknown>) =>
+      await service!.rpc("admin_stock_v1", parameters),
+  })
+);

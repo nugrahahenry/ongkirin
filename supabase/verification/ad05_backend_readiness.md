@@ -9,7 +9,7 @@ Sumber pengambilan keputusan: AD-05 v1.0, khususnya Decision Gates, Operation Co
 | G02 | Lulus Auth lokal, verifikasi hosted tertahan | Periksa grants, definisi RPC, konfigurasi Auth dan target demo. Owner menetapkan operator demo. Smoke hosted memeriksa sesi dicabut dan role akses sebelum live binding. |
 | G03 | Kontrak A1/A2 siap untuk fixture, aktivasi tertahan | Pisahkan audit lama dari kontrak v1. Gunakan scope katalog demo eksplisit, keyset paging dan query SQL snapshot untuk metrik. Buktikan data hosted dan batas akses dahulu. |
 | G04 | Keputusan owner | Usulan T=5 inklusif. Harga nol diizinkan pada draft, aktivasi mensyaratkan harga positif. Allowlist gambar kosong hingga origin dan bucket publik disetujui. Category ID authoritative dari DB. |
-| G05 | Disabled dan menunggu owner | Kontrak empat mutasi dirancang. Tambahkan baseline concurrency, revision, audit dan idempotency terlebih dahulu di DB disposable setelah implementasi. |
+| G05 | ADM-STOCK lulus di Supabase lokal | [Uji A3](ad05_stock_concurrency_local.mjs) mencakup checkout bersamaan, konflik revisi, audit dan retry. Create, edit, aktivasi dan rollout hosted masih tertutup. |
 | G06 | Blocker scope dan keputusan owner | Tentukan tujuan, cohort demo yang dapat dibuktikan dan grants terpisah. PII tetap disabled. |
 | G07 | Kontrak kandidat, paritas belum disahkan | A1 store demo dan own profile siap untuk fixture. A4 membutuhkan classifier identik dan sumber resumability/rotation yang terverifikasi. |
 | G08 | Tujuh skenario Supabase lokal lulus | Runner membuktikan admin 200 dan user biasa 403 pada tiga operasi, serta 401 setelah sesi admin dicabut. Smoke hosted menunggu target demo yang terverifikasi. |
@@ -55,7 +55,24 @@ ProductRow memakai id, sku, slug, name, description, category_id, price (rupiah 
 - category_id wajib referensi authoritative ke public.product_categories, diverifikasi aktif saat create/edit maupun aktivasi. Label atau slug dari UI tidak menggantikan ID. Referensi historis null/inaktif tetap terlihat dengan status data.
 - Gambar default allowlist kosong. Setelah owner membuktikan bucket, izinkan hanya URL HTTPS dari origin Storage yang eksplisit, path public bucket approved dengan path segmen kanonis. Tolak arbitrary URL, redirect, query/fragment, path traversal/encoding ambigu, userinfo, host alternatif, URL bertanda tangan dan objek private. Jangan mengambil gambar dari URL masukan dengan fungsi Edge. Placeholder dipakai saat URL tidak lolos.
 
-## G05 Mutasi katalog yang masih gated
+## G05 Mutasi katalog
+
+[ADM-STOCK lokal](../functions/README.md#admin-stock-v1) memakai satu baris audit privat per perubahan
+sebagai bukti idempotensi. Kolom bertipe menyimpan target, kode alasan, dan revisi awal
+untuk perbandingan persis. Kunci unik mencakup operator, produk dan UUID permintaan.
+Tabel khusus operasi ini hanya menerima SKU demo. Riwayat tidak kedaluwarsa otomatis.
+Retensi dan allowlist alasan hosted menunggu persetujuan owner.
+
+Uji disposable PostgreSQL 17 dengan Auth dan Edge lokal pada 27 migration menunjukkan tiga
+penantian lock melalui `pg_blocking_pids`. Restock 4 → 9 disusul checkout satu unit menghasilkan
+9 fisik, 1 reservasi, 8 tersedia. Pada urutan sebaliknya, revisi lama ditolak 409 dengan
+4 fisik, 1 reservasi, 3 tersedia dan nol audit. Retry serentak menghasilkan satu audit.
+Dua POST Edge dengan kunci identik juga memberi satu `applied` dan satu `replayed` dengan
+korelasi sama. Pengulangan request lama setelah restock berikutnya mempertahankan stok
+terbaru. Fixture memakai quote sintetis dan memanggil `commit_checkout_v2` langsung.
+Stack uji menggunakan salinan lokal SDK Supabase JS 2.112.3 dari cache untuk import Edge.
+Preflight A1–A3 lulus. Simulasi grant INSERT audit ke authenticated membuat preflight A3
+gagal dan rollback mengembalikan hasil lulus.
 
 Validasi request per operasi di server. Tolak expected_revision pada create serta unknown fields, reserved_stock, is_bundle dan is_demo di semua mutasi. Rupiah bilangan bulat nonnegatif dalam batas integer aman transport. Berat integer gram positif dalam batas kolom. Reject float, coercion string, overflow dan string kosong pada field wajib. Target stock integer nonnegatif dalam batas kolom. Normalisasi SKU/slug dan validasi constraint unik. is_active boolean ketat. Gunakan kode alasan terstruktur dari allowlist owner untuk stock/visibility.
 
