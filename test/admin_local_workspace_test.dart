@@ -56,8 +56,8 @@ void main() {
         final data = switch (operation) {
           'ADM-METRICS-P' => {
             'active_products': {'status': 'ready', 'value': 2},
-            'low_stock': {'status': 'unavailable', 'value': null},
-            'low_stock_threshold': null,
+            'low_stock': {'status': 'ready', 'value': 1},
+            'low_stock_threshold': 7,
           },
           'ADM-CATALOG-L' => {
             'items': [
@@ -117,6 +117,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Supabase lokal · Baca saja'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
+      expect(find.text('Stok tersedia ≤ 7 unit.'), findsOneWidget);
 
       await tester.tap(find.text('Produk').first);
       await tester.pumpAndSettle();
@@ -390,6 +391,8 @@ void main() {
       await input('weight', '100');
       await tap(find.text('Simpan draf'));
       expect(writes.single['category_id'], category);
+      expect(find.text('Kemasan demo'), findsWidgets);
+      expect(find.text(category), findsNothing);
       expect(writes.single.keys, isNot(contains('stock')));
       expect(writes.single.keys, isNot(contains('is_active')));
       await select('Edit produk');

@@ -21,6 +21,7 @@ class AdminDashboardView extends StatelessWidget {
     required this.onRefreshPreview,
     this.localReview = false,
     this.canManage = false,
+    this.lowStockThreshold,
   });
 
   final AdminReadState<int> activeProductsState;
@@ -31,6 +32,7 @@ class AdminDashboardView extends StatelessWidget {
   final VoidCallback onRefreshPreview;
   final bool localReview;
   final bool canManage;
+  final int? lowStockThreshold;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +244,9 @@ class AdminDashboardView extends StatelessWidget {
       AdminPreviewMetricCard(
         label: 'Stok menipis',
         state: lowStockState,
-        description: 'Batas stok perlu disepakati.',
+        description: lowStockThreshold == null
+            ? 'Batas stok perlu disepakati.'
+            : 'Stok tersedia ≤ $lowStockThreshold unit.',
         icon: Icons.warning_amber_rounded,
         iconTint: AdminTokens.warningBg,
         iconColor: AdminTokens.warningDot,

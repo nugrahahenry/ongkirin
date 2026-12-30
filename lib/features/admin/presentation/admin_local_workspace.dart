@@ -110,6 +110,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
           }.any(widget.capabilities.contains),
           activeProductsState: _countState(products?.activeProducts),
           lowStockState: _countState(products?.lowStock),
+          lowStockThreshold: products?.lowStockThreshold,
           pendingPaymentState: _countState(orders?.pending),
           reviewFlagState: _countState(orders?.flagged),
           onNavigate: _navigate,
@@ -169,6 +170,11 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
   }
 
   Future<List<AdminReferenceProduct>> _loadCatalog() async {
+    final editor = widget.capabilities.contains('ADM-CREATE')
+        ? await _metrics(
+            () => widget.repository.fetchEditor(AdminAction.create, null),
+          )
+        : null;
     final products = <AdminReferenceProduct>[];
     final seenIds = <String>{};
     String? cursor;
@@ -188,7 +194,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
             id: item.id,
             sku: item.sku ?? '—',
             name: item.name,
-            category: item.categoryId ?? '—',
+            category: editor?.categories[item.categoryId] ?? '—',
             unit: item.unitLabel ?? '—',
             price: item.price,
             weightGrams: item.weightGrams,

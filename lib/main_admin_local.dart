@@ -63,6 +63,11 @@ class _LocalReviewState extends State<_LocalReview> {
   bool _busy = false;
   String? _error;
 
+  bool get _demo =>
+      const bool.fromEnvironment('ONGKIRIN_ADMIN_REVIEW') &&
+      Uri.base.origin == 'http://127.0.0.1:5194' &&
+      widget.origin.origin == 'http://127.0.0.1:56821';
+
   @override
   void initState() {
     super.initState();
@@ -82,14 +87,28 @@ class _LocalReviewState extends State<_LocalReview> {
         );
       },
     );
-    _authChanges = _authClient.auth.onAuthStateChange.listen((event) {
-      if (mounted && _admitted && event.session == null) {
+    _authChanges = _authClient.auth.onAuthStateChange.listen(
+      (event) {
+        if (mounted && _admitted && event.session == null) {
+          setState(() {
+            _admitted = false;
+            _error = 'Sesi Admin lokal telah berakhir.';
+          });
+        }
+      },
+      onError: (Object _) {
+        if (!mounted) return;
         setState(() {
           _admitted = false;
-          _error = 'Sesi Admin lokal telah berakhir.';
+          _error = 'Sesi Admin tidak dapat diperbarui.';
         });
-      }
-    });
+      },
+    );
+    if (_demo) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_signIn());
+      });
+    }
   }
 
   @override
@@ -116,7 +135,7 @@ class _LocalReviewState extends State<_LocalReview> {
     if (_busy) return;
     final email = _email.text.trim();
     final password = _password.text;
-    if (email.isEmpty || password.isEmpty) {
+    if (!_demo && (email.isEmpty || password.isEmpty)) {
       setState(() => _error = 'Isi email dan kata sandi akun fixture.');
       return;
     }
@@ -124,27 +143,58 @@ class _LocalReviewState extends State<_LocalReview> {
       _busy = true;
       _error = null;
     });
-    String? failure;
     try {
-      await _authClient.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
+      if (_demo) {
+        final response = await _http
+            .post(
+              Uri.base.resolve('/__review/session'),
+              headers: const {'X-Ongkirin-Review': '1'},
+            )
+            .timeout(const Duration(seconds: 12));
+        if (response.statusCode != 200 || response.body.isEmpty) {
+          throw AdminReadFailure.unavailable;
+        }
+        final issued = await _authClient.auth.setSession(response.body);
+        if (issued.session == null) throw AdminReadFailure.authRequired;
+      } else {
+        await _authClient.auth.signInWithPassword(
+          email: email,
+          password: password,
+        );
+      }
       _capabilities = (await _repository.fetchCapabilities()).data;
+      if (_authClient.auth.currentSession == null) {
+        throw AdminReadFailure.authRequired;
+      }
     } on AdminReadFailure catch (error) {
-      failure = error == AdminReadFailure.forbidden
-          ? 'Akses ditolak. Akun ini tidak memiliki capability Admin.'
-          : 'Akses Admin belum dapat diverifikasi.';
+      return _rejectLogin(switch (error) {
+        AdminReadFailure.forbidden =>
+          'Akses ditolak. Akun ini tidak memiliki capability Admin.',
+        AdminReadFailure.authRequired =>
+          'Sesi lokal berakhir. Masuk ulang untuk melanjutkan.',
+        AdminReadFailure.invalidResponse =>
+          'Respons Admin lokal tidak sesuai kontrak.',
+        _ => 'Akses Admin belum dapat diverifikasi.',
+      });
     } on AuthException {
-      failure = 'Login lokal gagal. Periksa akun fixture dan coba lagi.';
+      return _rejectLogin('Login lokal gagal. Coba masuk kembali.');
     } catch (_) {
-      failure = 'Supabase lokal belum dapat dihubungi.';
+      return _rejectLogin('Supabase lokal belum dapat dihubungi.');
     }
-    if (failure != null) await _clearSession();
     if (!mounted) return;
     _password.clear();
     setState(() {
-      _admitted = failure == null && _authClient.auth.currentSession != null;
+      _admitted = true;
+      _busy = false;
+    });
+  }
+
+  Future<void> _rejectLogin(String failure) async {
+    await _clearSession();
+    if (!mounted) return;
+    _password.clear();
+    setState(() {
+      _admitted = false;
       _busy = false;
       _error = failure;
     });
@@ -196,31 +246,37 @@ class _LocalReviewState extends State<_LocalReview> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Gunakan akun operator Supabase lokal untuk mengelola katalog demo.',
+                  Text(
+                    _demo
+                        ? 'Data simulasi di komputer ini. Masuk sebagai operator demo untuk meninjau panel.'
+                        : 'Gunakan akun operator Supabase lokal untuk mengelola katalog demo.',
                   ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _email,
-                    enabled: !_busy,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      labelText: 'Email akun fixture',
+                  if (!_demo) ...[
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: _email,
+                      enabled: !_busy,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Email akun fixture',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _password,
-                    enabled: !_busy,
-                    obscureText: true,
-                    onSubmitted: (_) => _signIn(),
-                    decoration: const InputDecoration(labelText: 'Kata sandi'),
-                  ),
-                  if (_error case final message?) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _password,
+                      enabled: !_busy,
+                      obscureText: true,
+                      onSubmitted: (_) => _signIn(),
+                      decoration: const InputDecoration(
+                        labelText: 'Kata sandi',
+                      ),
+                    ),
+                  ],
+                  if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(
-                      message,
+                      _error!,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -229,7 +285,13 @@ class _LocalReviewState extends State<_LocalReview> {
                   const SizedBox(height: 18),
                   FilledButton(
                     onPressed: _busy ? null : _signIn,
-                    child: Text(_busy ? 'Memverifikasi…' : 'Masuk'),
+                    child: Text(
+                      _busy
+                          ? 'Memverifikasi…'
+                          : _demo
+                          ? 'Masuk demo lokal'
+                          : 'Masuk',
+                    ),
                   ),
                 ],
               ),

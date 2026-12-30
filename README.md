@@ -9,6 +9,19 @@ Kalkulator ongkos kirim domestik Indonesia berbasis Flutter, RajaOngkir, Leaflet
 
 > 🚚 **Cek cepat. Bandingkan jelas. Pilih layanan yang paling masuk akal.**
 
+## Review panel Admin di komputer lokal
+
+Aktifkan Docker Desktop dengan Linux containers. Dari root repo jalankan
+
+```sh
+node tool/admin-local.mjs
+```
+
+Chrome membuka [panel lokal](http://127.0.0.1:5194/) sebagai operator demo.
+Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
+bisa membuka sesi demo selama server berjalan. Hentikan dengan
+`node tool/admin-local.mjs --stop`. Lihat [prasyarat dan daftar uji A5](supabase/verification/ad05_a5_local_review.md).
+
 ## ✨ Pengalaman utama
 
 | Langkah | Yang dilakukan | Hasil di layar |

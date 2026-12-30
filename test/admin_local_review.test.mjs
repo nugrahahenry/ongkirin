@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {request} from "node:http";
+import {join} from "node:path";
+import {composeConfig,root,site} from "../tool/admin-local-stack.mjs";
+import {reviewServer} from "../tool/admin-review/server.mjs";
+
+test("Only the A5 gateway publishes a port, exclusively on loopback",()=>{
+  const {services,networks}=composeConfig("fixture","fixture");
+  assert.equal(networks.default.internal,true);
+  assert.deepEqual(Object.values(services).flatMap(s=>s.ports??[]),["127.0.0.1:56821:8000"]);
+  assert.equal(services.edge.environment.SUPABASE_URL,"http://kong:8000");
+  assert.ok(Object.values(services).every(service=>!service.env_file));
+  assert.ok(services.edge.volumes.every(mount=>mount.read_only));
+});
+
+async function serve(t,session) {
+  const server=reviewServer(join(root,"web"),session);
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  t.after(()=>server.close());
+  return (path,method="GET",extra={})=>new Promise((resolve,reject)=>{
+    request({hostname:"127.0.0.1",port:server.address().port,path,method,
+      headers:{host:new URL(site).host,...extra}},res=>{
+      let text="";
+      res.setEncoding("utf8");
+      res.on("data",s=>text+=s);
+      res.on("end",()=>resolve({status:res.statusCode,text,headers:res.headers}));
+    }).on("error",reject).end();
+  });
+}
+
+const endpoint="/__review/session";
+const headers={origin:site,"sec-fetch-site":"same-origin","x-ongkirin-review":"1"};
+
+test("Demo login requires the exact A5 origin, host and explicit browser request",async t=>{
+  let calls=0;
+  const send=await serve(t,async()=>{calls++;return "local-only";});
+  for(const h of [{},{...headers,origin:"http://localhost:5194"},{...headers,host:"example.invalid"},
+    {...headers,"sec-fetch-site":"cross-site"},{...headers,"x-ongkirin-review":""}]) {
+    assert.equal((await send(endpoint,"POST",h)).status,403);
+  }
+  assert.equal((await send(endpoint,"GET",headers)).status,403);
+  assert.equal(calls,0);
+  const login=await send(endpoint,"POST",headers);
+  assert.equal(login.status,200);
+  assert.equal(login.headers["cache-control"],"no-store");
+  assert.equal(login.headers["access-control-allow-origin"],undefined);
+  assert.equal(calls,1);
+});
+
+test("Review server rejects traversal and never leaks Auth errors",async t=>{
+  const send=await serve(t,async()=>{throw new Error("sensitive");});
+  for (const path of ["/../pubspec.yaml","/%2e%2e/pubspec.yaml","//../.git/config","/%5C..%5Cpubspec.yaml","/%00"]) {
+    assert.equal((await send(path)).status,404);
+  }
+  assert.equal((await send("/")).status,200);
+  const response=await send(endpoint,"POST",headers);
+  assert.equal(response.status,503);
+  assert.equal(response.text,"");
+});
