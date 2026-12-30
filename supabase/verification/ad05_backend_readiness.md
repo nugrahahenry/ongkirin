@@ -9,7 +9,7 @@ Sumber pengambilan keputusan: AD-05 v1.0, khususnya Decision Gates, Operation Co
 | G02 | Lulus Auth lokal, verifikasi hosted tertahan | Periksa grants, definisi RPC, konfigurasi Auth dan target demo. Owner menetapkan operator demo. Smoke hosted memeriksa sesi dicabut dan role akses sebelum live binding. |
 | G03 | Kontrak A1/A2 siap untuk fixture, aktivasi tertahan | Pisahkan audit lama dari kontrak v1. Gunakan scope katalog demo eksplisit, keyset paging dan query SQL snapshot untuk metrik. Buktikan data hosted dan batas akses dahulu. |
 | G04 | Keputusan owner | Usulan T=5 inklusif. Harga nol diizinkan pada draft, aktivasi mensyaratkan harga positif. Allowlist gambar kosong hingga origin dan bucket publik disetujui. Category ID authoritative dari DB. |
-| G05 | ADM-STOCK lulus di Supabase lokal | [Uji A3](ad05_stock_concurrency_local.mjs) mencakup checkout bersamaan, konflik revisi, audit dan retry. Create, edit, aktivasi dan rollout hosted masih tertutup. |
+| G05 | Empat operasi A3 lulus di Supabase lokal | [Uji A3](ad05_stock_concurrency_local.mjs) dengan `--catalog` mencakup checkout bersamaan, konflik revisi, audit, retry dan arsip. Rollout hosted masih tertutup. |
 | G06 | Blocker scope dan keputusan owner | Tentukan tujuan, cohort demo yang dapat dibuktikan dan grants terpisah. PII tetap disabled. |
 | G07 | Kontrak kandidat, paritas belum disahkan | A1 store demo dan own profile siap untuk fixture. A4 membutuhkan classifier identik dan sumber resumability/rotation yang terverifikasi. |
 | G08 | Tujuh skenario Supabase lokal lulus | Runner membuktikan admin 200 dan user biasa 403 pada tiga operasi, serta 401 setelah sesi admin dicabut. Smoke hosted menunggu target demo yang terverifikasi. |
@@ -56,6 +56,15 @@ ProductRow memakai id, sku, slug, name, description, category_id, price (rupiah 
 - Gambar default allowlist kosong. Setelah owner membuktikan bucket, izinkan hanya URL HTTPS dari origin Storage yang eksplisit, path public bucket approved dengan path segmen kanonis. Tolak arbitrary URL, redirect, query/fragment, path traversal/encoding ambigu, userinfo, host alternatif, URL bertanda tangan dan objek private. Jangan mengambil gambar dari URL masukan dengan fungsi Edge. Placeholder dipakai saat URL tidak lolos.
 
 ## G05 Mutasi katalog
+
+[Operasi katalog A3](../functions/README.md#admin-catalog-write-v1) diuji pada stack
+disposable 28 migration. Buat draf serentak dengan key identik menghasilkan satu
+produk. Edit parsial mempertahankan metadata lain. Aktivasi draf harga nol,
+perubahan dengan revisi lama dan arsip yang terhalang reservasi atau bundel aktif
+ditolak. Buat, edit, aktivasi, arsip dan aktivasi ulang menghasilkan lima baris
+audit katalog meski ada retry. Fingerprint dan nama field disimpan tanpa teks
+bebas. Akses operasi ini dibatasi ke SKU demo tunggal. Gambar baru tetap tertutup
+hingga ada allowlist asal dan bucket yang disetujui.
 
 [ADM-STOCK lokal](../functions/README.md#admin-stock-v1) memakai satu baris audit privat per perubahan
 sebagai bukti idempotensi. Kolom bertipe menyimpan target, kode alasan, dan revisi awal

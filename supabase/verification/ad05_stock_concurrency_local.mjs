@@ -171,6 +171,88 @@ async function checkInventory(id, total, audits) {
   assert.equal(state, [total, 1, total - 1, audits, 1, 1].join("|"));
 }
 
+async function checkCatalog(admin, buyer, reservedProduct) {
+  const route = "/functions/v1/admin-catalog-write-v1";
+  const send = (body, status) => post(route, admin.token, body, status);
+  const prepare = { operation: "ADM-CREATE-GET" };
+  await post(route, buyer.token, prepare, 403);
+  await send(prepare, 403);
+  await sql(`insert into ongkirin_admin.operator_capabilities values
+    ('${admin.id}','ADM-CATALOG-L'), ('${admin.id}','ADM-CREATE');`);
+  const { categories } = (await send(prepare)).data;
+  const draft = {
+    operation: "ADM-CREATE", idempotency_key: randomUUID(), sku: "a3-" + runId, slug: "item-" + runId,
+    name: "Demo item", category_id: categories[0].id, price: 0, weight_grams: 130,
+    unit_label: "lembar", description: "Synthetic description",
+  };
+  for (const fields of [{ reserved_stock: 1 }, { is_active: true }, { price: -1 },
+    { weight_grams: 0 }, { category_id: randomUUID() }, { expected_revision: "1" }]) {
+    await send({ ...draft, ...fields }, 422);
+  }
+  const attempts = await Promise.all([send(draft), send(draft)]);
+  assert.deepEqual(attempts.map((x) => x.data.outcome).sort(), ["applied","replayed"]);
+  const created = attempts[0].data;
+  assert.equal(created.correlation_id, attempts[1].data.correlation_id);
+  const id = created.authoritative_row.id;
+  assert.ok(isUuid(id));
+  assert.equal(created.authoritative_row.is_active, false);
+  assert.equal(await sql(`select stock,reserved_stock,is_demo,is_active,is_bundle from public.products where id='${id}';`), "0|0|t|f|f");
+  await send({ ...draft, price: 1 }, 409);
+  assert.equal((await send({ ...draft, idempotency_key: randomUUID() }, 409)).code, "IDENTITY_CONFLICT");
+  const get = { operation: "ADM-EDIT-GET", id };
+  await send(get, 403);
+  await sql(`insert into ongkirin_admin.operator_capabilities values
+    ('${admin.id}','ADM-EDIT'), ('${admin.id}','ADM-ACTIVE');`);
+  await send({ ...get, id: runId }, 404);
+  const toggle = (product, active) => ({
+    id: product.id, expected_revision: product.revision, operation: "ADM-ACTIVE",
+    is_active: active, reason: active ? "publish" : "archive", idempotency_key: randomUUID(),
+  });
+  const load = async (target) => (await send({ operation:"ADM-ACTIVE-GET", id:target })).data.product;
+  const before = (await send(get)).data.product;
+  assert.equal((await send(toggle(before, true), 422)).code, "INCOMPLETE_PRODUCT");
+  const edit = { operation:"ADM-EDIT", id, expected_revision: before.revision,
+    idempotency_key: randomUUID(), price: 6500, name: "Edited fixture" };
+  await send({ ...edit, stock: 5 }, 422);
+  await send({ ...edit, sku: "INVALID" }, 422);
+  const saved = (await send(edit)).data;
+  assert.equal((await send(edit)).data.correlation_id, saved.correlation_id);
+  await send({ ...edit, idempotency_key: randomUUID() }, 409);
+  const after = (await send(get)).data.product;
+  assert.equal(after.price, 6500);
+  assert.equal(after.description, draft.description);
+  assert.equal(after.category_id, draft.category_id);
+  await stock(admin, restock(await getStock(admin,id), 6));
+  await send(toggle(after, true), 409);
+  const activate = toggle(await load(id), true);
+  await send(activate);
+  assert.equal((await send(activate)).data.outcome, "replayed");
+  await send({ ...edit, idempotency_key:randomUUID(), expected_revision:(await load(id)).revision, price:0 }, 422);
+  console.log("PASS duplicate create, zero-price draft, metadata CAS, partial edit, activation and stock revision");
+
+  const held = await load(reservedProduct);
+  assert.equal((await send(toggle(held,false),409)).code, "DEPENDENCY_CONFLICT");
+  await checkInventory(reservedProduct,9,1);
+  const parent = randomUUID();
+  await sql(`insert into public.products(id,slug,name,price,is_active,is_bundle,is_demo)
+    values ('${parent}','bundle-${parent}','Fixture bundle',100,true,true,true);
+    insert into public.bundle_items values ('${parent}','${id}',1);`);
+  const archive = toggle(await load(id),false);
+  assert.equal((await send(archive,409)).code, "DEPENDENCY_CONFLICT");
+  await sql(`update public.products set is_active=false where id='${parent}';`);
+  await send(archive);
+  assert.equal((await send(archive)).data.outcome, "replayed");
+  assert.equal((await load(id)).is_active, false);
+  await send(toggle(await load(id),true));
+  assert.equal((await getStock(admin,id)).stock,6);
+  assert.equal((await send(draft)).data.correlation_id,created.correlation_id);
+  assert.equal(await sql(`select count(*) from ongkirin_admin.catalog_audit where product_id='${id}';`),"5");
+  await sql(`delete from ongkirin_admin.operator_capabilities where operator_id='${admin.id}' and operation='ADM-EDIT';`);
+  await send(edit,403);
+  console.log("PASS held and bundle guards, archive, reactivation, 5 unique audit rows, replay denied after revoke");
+  return draft;
+}
+
 async function run(admin, buyer, otherBuyer) {
   const first = await fixture(buyer);
   const second = await fixture(otherBuyer);
@@ -244,12 +326,14 @@ async function run(admin, buyer, otherBuyer) {
   await checkInventory(second.id, 11, 2);
   console.log("PASS simultaneous Edge POSTs share one receipt, old retry does not revert stock");
 
+  const draft = process.argv.includes("--catalog") ? await checkCatalog(admin, buyer, first.id) : null;
   await sql(`delete from ongkirin_admin.operator_capabilities
     where operator_id='${admin.id}' and operation='ADM-STOCK';`);
   await stock(admin, current, 403);
   await sql(`insert into ongkirin_admin.operator_capabilities values ('${admin.id}', 'ADM-STOCK');`);
   await post("/auth/v1/logout?scope=local", admin.token, {}, 204);
   await stock(admin, current, 401);
+  if (draft) await post("/functions/v1/admin-catalog-write-v1",admin.token,draft,401);
   console.log("PASS replay denied after capability removal and session revocation");
 }
 

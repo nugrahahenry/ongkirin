@@ -1,13 +1,9 @@
+import { isLocalAdminTarget } from "../_shared/admin_read.mjs";
 import { handleAdminOperation, isObject, isUuid } from "../_shared/admin_read.mjs";
 
 const readStock = "ADM-STOCK-GET";
 const adjustStock = "ADM-STOCK";
 const reasons = new Set(["restock", "stocktake", "damaged", "correction"]);
-
-export function isLocalStockTarget(url, issuer) {
-  const gateway = url === "http://kong:8000" || /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(url);
-  return gateway && /^http:\/\/127\.0\.0\.1:[0-9]+\/auth\/v1$/.test(issuer);
-}
 
 function isStock(value) {
   return Number.isInteger(value) && value >= 0 && value <= 2147483647;
@@ -57,7 +53,7 @@ function projectData(data, { operation, parameters }) {
 }
 
 export function handleAdminStock(request, dependencies) {
-  const local = isLocalStockTarget(dependencies.url, dependencies.issuer);
+  const local = isLocalAdminTarget(dependencies.url, dependencies.issuer);
   return handleAdminOperation(request, {
     ...dependencies,
     enabled: local && dependencies.enabled === true,

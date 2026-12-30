@@ -1,6 +1,15 @@
 const uuidPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
+export function isLocalAdminTarget(url, issuer) {
+  const gateway = url === "http://kong:8000" || /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(url);
+  return gateway && /^http:\/\/127\.0\.0\.1:[0-9]+\/auth\/v1$/.test(issuer);
+}
+
 const errors = {
+  CATALOG_CONFLICT: [409, "Periksa kembali versi produk."],
+  IDENTITY_CONFLICT: [409, "SKU atau slug tidak tersedia."],
+  DEPENDENCY_CONFLICT: [409, "Produk masih dipakai dalam reservasi atau bundel aktif."],
+  INCOMPLETE_PRODUCT: [422, "Lengkapi data produk sebelum mengaktifkannya."],
   AUTH_REQUIRED: [401, "Sesi login tidak valid."],
   OPERATION_NOT_ALLOWED: [403, "Operasi tidak diizinkan."],
   NOT_FOUND: [404, "Data tidak ditemukan."],
@@ -151,6 +160,10 @@ export async function handleAdminOperation(
     if (snapshot.outcome === "auth_required") return fail("AUTH_REQUIRED");
     if (snapshot.outcome === "forbidden") return fail("OPERATION_NOT_ALLOWED");
     if (snapshot.outcome === "not_found") return fail("NOT_FOUND");
+    if (snapshot.outcome === "catalog_conflict") return fail("CATALOG_CONFLICT");
+    if (snapshot.outcome === "identity_conflict") return fail("IDENTITY_CONFLICT");
+    if (snapshot.outcome === "dependency_conflict") return fail("DEPENDENCY_CONFLICT");
+    if (snapshot.outcome === "incomplete_product") return fail("INCOMPLETE_PRODUCT");
     if (snapshot.outcome === "conflict") return fail("STOCK_CONFLICT");
     if (snapshot.outcome === "invalid_request") return fail("INVALID_REQUEST");
     if (

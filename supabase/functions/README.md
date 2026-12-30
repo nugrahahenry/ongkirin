@@ -80,7 +80,7 @@ disposable dengan `ONGKIRIN_ADMIN_A3_ENABLED=true`, issuer Auth loopback di
 memverifikasi token. RPC `admin_stock_v1` hanya untuk service_role, memeriksa
 sesi aktif, akun terkonfirmasi, role admin, dan capability `ADM-STOCK` pada setiap
 request, termasuk replay. Migration tidak memberikan capability kepada operator.
-Panel A1–A2 tetap baca saja.
+Izin tanpa ADM-STOCK tidak memberi akses penyesuaian stok di panel lokal.
 
 1. Baca `{"operation":"ADM-STOCK-GET","id":"00000000-0000-4000-8000-000000000031"}`.
    Gunakan `data.revision` sebagai string persis dari respons. Data juga berisi
@@ -108,6 +108,30 @@ payload berbeda, target di bawah reservasi, tanpa perubahan atau arah yang
 keliru memberi 409. Muat ulang dan minta operator meninjau target baru sebelum
 mengirim permintaan baru. SKU hilang atau di luar scope sama-sama memberi 404.
 
+## `admin-catalog-write-v1`
+
+Gate lokal dan autentikasi mengikuti `admin-stock-v1`. Setiap operasi memerlukan
+`ADM-CATALOG-L` dan capability operasi terkait. Awali dengan POST
+`{"operation":"ADM-CREATE-GET"}` untuk daftar kategori aktif. Untuk edit dan
+perubahan status, kirim `ADM-EDIT-GET` atau `ADM-ACTIVE-GET` dengan `id` SKU.
+Respons memuat `categories` dan `product` beserta revisi. Gunakan revisi yang
+ditampilkan saat operator menyetujui perubahan.
+
+- `ADM-CREATE` menerima SKU, slug, nama, kategori, harga, berat, satuan, dan
+  deskripsi opsional. Server menormalkan SKU dan slug serta membuat draf
+  nonaktif dengan stok nol. Harga nol hanya diizinkan untuk draf.
+- `ADM-EDIT` menerima patch metadata dengan `id` dan `expected_revision`.
+  SKU, slug, jumlah stok, penanda demo dan bundel tidak dapat ditulis.
+- `ADM-ACTIVE` menerima `id`, `expected_revision`, `is_active` dan
+  `reason` berupa `publish` atau `archive`. Reservasi dan bundel aktif
+  menghalangi arsip. Snapshot pesanan dipertahankan.
+
+Ketiga operasi menerima `idempotency_key` UUID per permintaan. Retry identik
+mengembalikan bukti awal. Konflik 409 meminta tinjauan operator. Respons sukses
+memuat `outcome`, `correlation_id`, `revision` dan `authoritative_row` berisi
+`id` serta `is_active`. URL gambar menunggu allowlist owner. Uji A3 lengkap
+memerlukan kedua fungsi mutasi di stack disposable.
+
 ### Verifikasi disposable
 
 Gunakan project lokal khusus `ongkirin-ad05-stock-<suffix>` (4–12 huruf kecil atau
@@ -120,7 +144,7 @@ preflight A1–A2. Masukkan publishable key stack lokal ke
 `ONGKIRIN_A3_LOCAL_PUBLISHABLE_KEY` khusus proses tes.
 
 ```powershell
-node supabase/verification/ad05_stock_concurrency_local.mjs ongkirin-ad05-stock-test01
+node supabase/verification/ad05_stock_concurrency_local.mjs ongkirin-ad05-stock-test01 --catalog
 ```
 
 Sesuaikan nama dengan stack uji. Runner memakai Docker lokal, mencari port
