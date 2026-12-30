@@ -26,7 +26,8 @@ Rollout masih menunggu preflight dan smoke Auth/Edge pada proyek demo.
 | `ADM-METRICS-P` | `demo` | `active_products` = jumlah SKU demo aktif. `low_stock` = jumlah SKU demo aktif dengan `available_qty <= T`. Usulan `T=5`, termasuk nol, menunggu owner. Agregat pada snapshot SQL yang sama. |
 | `ADM-CATALOG-L` | `demo` | DTO katalog AD-05 dengan ID/slug/SKU, nama/deskripsi, `category_id` authoritative, harga Rupiah integer, berat gram nullable, unit, image URL nullable, `stock`, `reserved_stock`, `available_qty`, `is_active`, `is_bundle`, `is_demo`, `integrity_flags`. `available_qty = stock - reserved_stock` hanya saat valid. Nilai hilang atau `reserved_stock > stock` memberi `null` + flag; jangan jepit agar tampak valid. |
 | `ADM-METRICS-O` | `isolated_demo` | Fase akses order (AD-05 A4, G06–G07). `pending_payment` = v2 `status_kind = pending` atau `attemptFailed` yang masih dapat dibayar, dengan review precedence. `fulfillment_review` = jumlah v2 dengan flag database `true`, terpisah dari classifier review gabungan. Jika evidence belum cukup untuk menentukan jumlah exact, metrik tersebut unavailable. |
-| `ADM-ORDER-L` | `isolated_demo` | Fase A4. Allowlist default: `id`, `invoice_number`, `status`, `payment_status`, `fulfillment_review`, `total`, `courier_name`, `courier_service`, `checkout_version`, `created_at`, `status_kind`, `status_group`. Tidak menyertakan data penerima, alamat, telepon, email, user ID, token/URL Snap atau ID/payload provider. Detail, PII dan ekspor di luar scope, masing-masing perlu keputusan owner. |
+| `ADM-ORDER-L` | `isolated_demo` | Fase A4. Allowlist default: `id`, `invoice_number`, `status`, `payment_status`, `fulfillment_review`, `total`, `courier_name`, `courier_service`, `checkout_version`, `created_at`, `status_kind`, `status_group`. Tidak menyertakan data penerima, alamat, telepon, email, user ID, token/URL Snap atau ID/payload provider. PII dan ekspor tetap tertutup. |
+| `ADM-ORDER-D` | `isolated_demo` | Detail dengan izin terpisah di [stack lokal A4](../functions/README.md#admin-orders-read-v1). Tambahan field `subtotal`, `shipping_cost`, `courier_etd` dan `payment_expires_at` bila tersedia. |
 
 Nama snake_case di atas adalah target wire untuk kontrak baru yang belum deploy. Adapter fixture v1 memetakan `activeProducts` → `active_products`, `lowStock` → `low_stock`, `pendingPayment` → `pending_payment`, `reviewFlag` → `fulfillment_review`, `available_quantity` → `available_qty`. Pertahankan bentuk A1 v1. Metrik produk dan pesanan dipanggil dengan capability terpisah, lalu dipetakan ke dashboard. Contoh agregat produk sintetis dengan scope terverifikasi kosong:
 
@@ -87,7 +88,7 @@ pada origin `http://127.0.0.1`. Berikan `ONGKIRIN_ADMIN_LOCAL_URL` dan
 disposable. Izinkan origin web review yang sama melalui `ONGKIRIN_APP_ORIGIN`
 di Edge lokal, lalu gunakan akun fixture Auth. Panel memeriksa `ADM-CAP`
 sebelum membuka workspace dan memakai endpoint read-only untuk Ringkasan,
-Produk, Toko, dan Profil. Panel membaca katalog demo per 50 baris sampai
+Produk, Toko, Profil dan Pesanan sesuai capability. Panel membaca katalog demo per 50 baris sampai
 cursor habis sebelum menjalankan pencarian dan filter. Cursor atau produk
 berulang menghentikan pemuatan. Panel lama A0 tetap offline dan akses
 hosted menunggu gate demo.

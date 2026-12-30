@@ -10,8 +10,8 @@ Sumber pengambilan keputusan: AD-05 v1.0, khususnya Decision Gates, Operation Co
 | G03 | Kontrak A1/A2 siap untuk fixture, aktivasi tertahan | Pisahkan audit lama dari kontrak v1. Gunakan scope katalog demo eksplisit, keyset paging dan query SQL snapshot untuk metrik. Buktikan data hosted dan batas akses dahulu. |
 | G04 | Keputusan owner | Usulan T=5 inklusif. Harga nol diizinkan pada draft, aktivasi mensyaratkan harga positif. Allowlist gambar kosong hingga origin dan bucket publik disetujui. Category ID authoritative dari DB. |
 | G05 | Empat operasi A3 lulus di Supabase lokal | [Uji A3](ad05_stock_concurrency_local.mjs) dengan `--catalog` mencakup checkout bersamaan, konflik revisi, audit, retry dan arsip. Rollout hosted masih tertutup. |
-| G06 | Blocker scope dan keputusan owner | Tentukan tujuan, cohort demo yang dapat dibuktikan dan grants terpisah. PII tetap disabled. |
-| G07 | Kontrak kandidat, paritas belum disahkan | A1 store demo dan own profile siap untuk fixture. A4 membutuhkan classifier identik dan sumber resumability/rotation yang terverifikasi. |
+| G06 | Lulus untuk cohort sintetis lokal | Izin ringkasan, daftar dan detail terpisah. Akses PII dan hosted tetap tertutup. |
+| G07 | Lulus pada skenario lokal A4 | UI memakai kelompok status consumer. Uji mencakup percobaan gagal, rotasi transaksi, refund, kedaluwarsa dan konflik bukti. |
 | G08 | Tujuh skenario Supabase lokal lulus | Runner membuktikan admin 200 dan user biasa 403 pada tiga operasi, serta 401 setelah sesi admin dicabut. Smoke hosted menunggu target demo yang terverifikasi. |
 | G09 | Menunggu verifikasi dan persetujuan owner | Data-plane tetap gated. Aktifkan A1 per operasi setelah review, dengan rollback yang bisa diuji. |
 
@@ -103,6 +103,47 @@ Lock produk dan dependency dengan urutan deterministik yang sesuai dengan checko
 Idempotency key UUID persisten pada namespace environment/scope + actor + operation + target, dengan namespace create tetap. Simpan fingerprint input tervalidasi yang kanonis termasuk revision, hasil autoritatif versi v1, dan status. Authorize sebelum baca replay. Same key + payload sama → snapshot hasil original, tanpa ulang write/audit. Key sama + payload berbeda → 409. Persist idempotency, perubahan row dan satu audit entry dalam transaksi. Definisikan retention bersama owner, key kedaluwarsa tidak boleh diam-diam menjalankan write lagi. Audit append-only internal dengan correlation ID, UUID aktor menurut policy internal, action, target, waktu, revision, reason code dan perubahan field allowlist. Jangan simpan kontak, token, request asli atau payload pembayaran dalam audit. Response setelah commit {outcome, correlation_id, authoritative_row, revision}; outcome applied/replayed.
 
 ## G06–G07 Order lintas user dan classifier
+
+Panel Flutter lokal memakai [admin-orders-read-v1](../functions/README.md#admin-orders-read-v1).
+Hanya checkout v2 yang ditandai oleh pemilik fixture di tabel privat
+`demo_order_cohort` serta memiliki pemilik yang sama dengan checkout request
+yang masuk ke semua proyeksi. Migration tidak menambahkan operator atau anggota
+cohort. Pencabutan izin daftar menolak penggunaan ulang cursor. Kegagalan
+membaca detail tidak menampilkan data lama sebagai pengganti.
+
+Pada stack PostgreSQL lokal dengan 29 migration, [runner A4](ad05_orders_local.mjs)
+membuktikan pembatasan empat checkout menjadi tiga, RLS owner-only, 401 sesi
+dicabut, 403 tanpa izin, 404 seragam dan 422 jika limit/filter cursor berubah.
+Tiga timestamp identik tetap menghasilkan tiga halaman berbeda. Adaptor Dart
+membaca metrik, daftar, filter dan rincian melalui Auth dan Edge lokal.
+SDK Supabase JS 2.112.3 yang sudah tersedia di cache dipakai untuk import di
+salinan uji. Tidak ada kredensial atau ID transaksi yang perlu dibagikan.
+
+### Bukti integrasi lokal
+
+Baseline backend `fe4e8c5`, Flutter `a569c6e`. Empat preflight metadata
+A1–A4 lulus. Advisor tetap melaporkan dua `auth_rls_initplan` pada addresses
+dan cart_items serta `function_search_path_mutable` pada set_updated_at.
+Perubahan kebijakan consumer dan fungsi lama tidak termasuk dalam A4.
+
+| Verifikasi | Hasil |
+| --- | --- |
+| Runner Docker `--orders --dart-client` | Lulus dengan Auth, Edge, RPC dan adaptor Flutter melalui loopback. Tiga reservasi berakhir pada status consumed, held dan released yang sama sebelum dan setelah pembacaan. |
+| `flutter test --no-pub` | 272 lulus termasuk 5 tes widget pesanan A4. Uji 320 dan 1440 piksel memakai HTTP fixture, terpisah dari smoke adaptor terhadap Supabase. |
+| `node --test` atas `test/*.test.mjs` | 60 lulus termasuk validasi cursor, penolakan hosted, proyeksi field dan metrik null. |
+| `flutter analyze --no-pub` pada 10 target | Bersih. |
+| `flutter build web --release --no-pub --no-web-resources-cdn -t lib/main_admin_local.dart` dengan define lokal | Build JavaScript berhasil. Dry run Wasm memperingatkan kompatibilitas plugin web. Belum ada validasi interaktif Chrome atau deploy hosted. |
+
+### Batas aktivasi hosted
+
+Status berasal dari snapshot database. Pembayaran lunas memerlukan sesi
+terminal dengan ID transaksi yang cocok dengan ledger, event applied dengan
+nominal yang sama dan status capture atau settlement. Replay duplikat dan deny
+sebelumnya tidak mengalahkan rotasi transaksi yang valid. Bukti ambigu masuk
+kelompok review. Jika hitungan pending tidak dapat dipastikan, hasilnya
+unavailable/null. Jumlah flag pengiriman hanya menghitung flag eksplisit.
+Simulasi memakai RPC E3 lokal tanpa jaringan provider. Fungsi Admin hanya
+membaca hasil dan tidak mengubah status, stok, reservasi atau pembayaran.
 
 Tujuan yang diusulkan adalah baca kesehatan checkout demo dan diagnosis status order demo saja. Cohort harus berasal dari proyek demo yang terisolasi dan bukti lineage, atau marker cohort immutable yang ditulis server saat commit dalam fase baru. Jangan infer dari field is_demo yang kosong, status Sandbox, store terkait sekarang, atau katalog saat ini. Sebelum scope terbukti, semua operasi order cross-user tetap disabled. Perlu grant terpisah untuk aggregate, list, detail dan PII. PII memerlukan purpose yang approved dan audit akses per request, tanpa export. Grant aggregate tidak memberi detail. Default semua lintas user gated.
 

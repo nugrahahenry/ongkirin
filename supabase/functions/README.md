@@ -160,6 +160,55 @@ order dan audit di stack disposable. Sesi dan capability fixture dicabut saat
 selesai. Data sintetis lainnya bertahan di stack itu untuk inspeksi. Tutup gate
 A3 pada akhir pengujian atau hentikan stack khusus ini.
 
+## `admin-orders-read-v1`
+
+Panel Admin A4 memakai POST dengan bearer Auth lokal. Gerbang default tertutup.
+Hanya gateway lokal dan issuer Auth loopback yang diterima. Edge memeriksa
+identitas, lalu RPC memeriksa sesi, konfirmasi, ban, role admin dan capability
+setiap request. Ketiga operasi memiliki izin terpisah. Tidak ada penulisan
+pesanan, ekspor, permintaan ke provider atau akses data penerima.
+
+| Body | Respons `data` dalam envelope v1 dengan scope `isolated_demo` |
+| --- | --- |
+| `{"operation":"ADM-METRICS-O"}` | `pending_payment` dan `fulfillment_review`, masing-masing `{status,value}`. |
+| `{"operation":"ADM-ORDER-L","limit":10,"status_group":"processing"}` | `items` dan `next_cursor`. Filter opsional meliputi pending, processing, completed, cancelled, review. Default 25, maksimum 50. |
+| `{"operation":"ADM-ORDER-D","id":"00000000-0000-4000-8000-000000000081"}` | Satu baris dengan subtotal, ongkir, estimasi dan batas pembayaran bila tersedia. ID contoh hanya menunjukkan format. |
+
+Urutan `created_at DESC, id DESC` mempertahankan mikrodetik. Gunakan kembali
+`cursor` dengan operator, issuer, limit dan filter yang sama. Respons 422
+berarti parameter tidak sesuai. Baris yang tak ditemukan atau di luar cakupan
+menghasilkan 404 yang sama setelah izin detail lolos. Lihat
+[keputusan A4](../verification/ad05_backend_readiness.md#g06g07-order-lintas-user-dan-classifier).
+
+### Pengujian A4 lokal
+
+1. Gunakan stack disposable kosong `ongkirin-ad05-orders-<suffix>` dengan
+   4–12 karakter huruf kecil atau angka, seluruh migration, Auth lokal dengan
+   konfirmasi otomatis akun sintetis, PostgREST, gateway dan Edge. Jangan pakai
+   proyek linked. Pastikan schema privat `ongkirin_admin` tidak diekspos.
+2. Pada konfigurasi disposable saja, gunakan gate A1 dan
+   `ONGKIRIN_ADMIN_A4_ENABLED=true`, `ONGKIRIN_ADMIN_A1_JWT_ISSUER` sesuai
+   URL Auth lokal, `ONGKIRIN_APP_ORIGIN` sesuai origin Flutter, serta
+   `ONGKIRIN_ADMIN_A4_CURSOR_SECRET` acak khusus stack minimal 32 byte.
+   Handler lokal memverifikasi bearer melalui Auth, sama seperti A1.
+   Sertakan kedua modul `_shared/admin_read.mjs` dan `_shared/admin_cursor.mjs`
+   saat menyiapkan fungsi. Jalankan [preflight A4](../verification/ad05_a4_database_preflight.sql).
+3. Di proses uji, set `ONGKIRIN_A4_LOCAL_PUBLISHABLE_KEY` dari status CLI
+   lokal dan bila perlu `ONGKIRIN_A4_DART_BIN` ke binary Dart. Dari root repo
+   jalankan perintah berikut dengan nama stack yang sesuai.
+
+```powershell
+node supabase/verification/ad05_stock_concurrency_local.mjs ongkirin-ad05-orders-test01 --orders --dart-client
+flutter test --no-pub test/admin_local_orders_test.dart
+```
+
+Runner membuat akun dan checkout sintetis, mendaftarkan tiga checkout ke
+cohort privat dan menahan satu sebagai kontrol. Setelah uji, runner melepas
+keanggotaan cohort, capability dan sesi fixture. Pesanan sintetis tetap tersimpan
+di stack disposable. Panel lokal di `lib/main_admin_local.dart` akan menampilkan
+daftar kosong bila tidak ada cohort aktif. Jangan menambahkan data asli ke
+cohort uji. Setelah pengujian matikan gate A4 atau hentikan stack tersebut.
+
 ## `create-checkout`
 
 `create-checkout` menerima `CheckoutDraft` dari Flutter melalui session Supabase.
