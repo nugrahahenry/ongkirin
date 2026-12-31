@@ -112,6 +112,8 @@ class SupabaseConfig {
       bool.fromEnvironment('ONGKIRIN_ADMIN_REVIEW') &&
       projectUrl == 'http://127.0.0.1:56821';
   static const _restPath = localShop ? 'functions/v1/shop-local' : 'rest/v1';
+  static const localPhotos =
+      localShop && bool.fromEnvironment('ONGKIRIN_LOCAL_PHOTOS');
   static const useCartRpc = e3TransactionsEnabled || localShop;
 
   static Uri? parseAuthRedirect(String value) {

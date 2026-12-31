@@ -20,6 +20,7 @@ class AdminProductList extends StatefulWidget {
     this.local = false,
     this.onCreate,
     this.onEdit,
+    this.onPhotos,
     this.onVisibility,
     this.onStock,
   });
@@ -29,6 +30,7 @@ class AdminProductList extends StatefulWidget {
   final bool local;
   final VoidCallback? onCreate;
   final ValueChanged<AdminReferenceProduct>? onEdit;
+  final ValueChanged<AdminReferenceProduct>? onPhotos;
   final ValueChanged<AdminReferenceProduct>? onVisibility;
   final ValueChanged<AdminReferenceProduct>? onStock;
 
@@ -39,6 +41,7 @@ class AdminProductList extends StatefulWidget {
 class _AdminProductListState extends State<AdminProductList> {
   bool get _showActions =>
       !widget.local ||
+      widget.onPhotos != null ||
       widget.onStock != null ||
       widget.onEdit != null ||
       widget.onVisibility != null;
@@ -577,7 +580,20 @@ class _AdminProductListState extends State<AdminProductList> {
             border: Border.all(color: catFg.withAlpha(38)),
           ),
           alignment: Alignment.center,
-          child: Icon(catIcon, size: 20, color: catFg),
+          child:
+              widget.local && widget.onPhotos != null && item.imageUrl != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    item.imageUrl!,
+                    width: 42,
+                    height: 42,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        Icon(catIcon, size: 20, color: catFg),
+                  ),
+                )
+              : Icon(catIcon, size: 20, color: catFg),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -647,13 +663,18 @@ class _AdminProductListState extends State<AdminProductList> {
 
   Widget _rowActions(AdminReferenceProduct item, {required bool compact}) {
     if (widget.local) {
-      if (item.isBundle == true || item.id == null) {
+      if (item.id == null) {
         return const SizedBox.shrink();
       }
       final actions = <String, ValueChanged<AdminReferenceProduct>>{
-        if (widget.onStock != null) 'Atur stok': widget.onStock!,
-        if (widget.onEdit != null) 'Edit produk': widget.onEdit!,
-        if (widget.onVisibility != null && item.isActive != null)
+        if (widget.onPhotos != null) 'Kelola foto': widget.onPhotos!,
+        if (item.isBundle != true && widget.onStock != null)
+          'Atur stok': widget.onStock!,
+        if (item.isBundle != true && widget.onEdit != null)
+          'Edit produk': widget.onEdit!,
+        if (item.isBundle != true &&
+            widget.onVisibility != null &&
+            item.isActive != null)
           (item.isActive! ? 'Arsipkan' : 'Aktifkan'): widget.onVisibility!,
       };
       if (actions.isEmpty) return const SizedBox.shrink();

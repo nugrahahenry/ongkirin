@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -29,6 +30,11 @@ enum _Operation {
   stores('ADM-STORES', 'demo'),
   metrics('ADM-METRICS-P', 'demo', version: 2),
   catalog('ADM-CATALOG-L', 'demo', version: 2),
+  covers('ADM-PHOTO-COVERS', 'demo'),
+  gallery('ADM-PHOTO-L', 'demo'),
+  upload('ADM-PHOTO-ADD', 'demo'),
+  replace('ADM-PHOTO-REPLACE', 'demo'),
+  reorder('ADM-PHOTO-SORT', 'demo'),
   orderMetrics('ADM-METRICS-O', 'isolated_demo'),
   orderList('ADM-ORDER-L', 'isolated_demo'),
   orderDetail('ADM-ORDER-D', 'isolated_demo'),
@@ -50,6 +56,7 @@ enum _Operation {
   final int version;
 
   String get route => switch (this) {
+    covers || gallery || upload || replace || reorder => 'admin-photos-local',
     orderMetrics || orderList || orderDetail => 'admin-orders-read-v1',
     systemAnalytics || marketingAnalytics => 'admin-analytics-v1',
     stockSnapshot || stock => 'admin-stock-v1',
@@ -84,6 +91,113 @@ class AdminReadRepository {
   final Uri _origin;
   final String _publishableKey;
   final bool _enabled;
+
+  bool get photosEnabled =>
+      _enabled &&
+      SupabaseConfig.localPhotos &&
+      _origin.toString() == 'http://127.0.0.1:56821';
+
+  Future<AdminSnapshot<Map<String, String>>> fetchPhotoCovers(
+    List<String> ids,
+  ) {
+    if (!photosEnabled) throw AdminReadFailure.unavailable;
+    return _request(_Operation.covers, (data, _) {
+      final result = <String, String>{};
+      for (final row in _items(data['items'])) {
+        final id = _id(row['id']);
+        if (!ids.contains(id) || result.containsKey(id)) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        result[id] = _photoUrl(id, row['url']);
+      }
+      return result;
+    }, fields: {'order': ids});
+  }
+
+  Future<AdminGallery> fetchGallery(String productId) =>
+      _gallery(_Operation.gallery, productId, {});
+
+  Future<AdminGallery> savePhoto(
+    AdminGallery current,
+    Uint8List bytes,
+    String key, {
+    String? target,
+  }) {
+    if (bytes.isEmpty ||
+        bytes.length > 384 * 1024 ||
+        (target != null && !current.items.any((item) => item.id == target)) ||
+        (target == null && current.items.length >= 8)) {
+      throw AdminReadFailure.invalidRequest;
+    }
+    return _gallery(
+      target == null ? _Operation.upload : _Operation.replace,
+      current.productId,
+      {
+        'expected_revision': current.revision,
+        'idempotency_key': key,
+        'photo': base64Encode(bytes),
+        'target': ?target,
+      },
+    );
+  }
+
+  Future<AdminGallery> reorderGallery(
+    AdminGallery current,
+    List<String> order,
+    String key,
+  ) {
+    if (order.length != current.items.length ||
+        order.length < 2 ||
+        !order.toSet().containsAll(current.items.map((item) => item.id))) {
+      throw AdminReadFailure.invalidRequest;
+    }
+    return _gallery(_Operation.reorder, current.productId, {
+      'expected_revision': current.revision,
+      'idempotency_key': key,
+      'order': order,
+    });
+  }
+
+  Future<AdminGallery> _gallery(
+    _Operation op,
+    String productId,
+    Map<String, Object> fields,
+  ) async {
+    if (!photosEnabled) throw AdminReadFailure.unavailable;
+    return (await _request<AdminGallery>(op, (data, _) {
+      if (_id(data['product_id']) != productId ||
+          !(op == _Operation.gallery
+              ? data['result'] == 'ready'
+              : const {'applied', 'replayed'}.contains(data['result']))) {
+        throw AdminReadFailure.invalidResponse;
+      }
+      final items = <AdminPhoto>[
+        for (final row in _items(data['items']))
+          (id: _id(row['id']), url: _photoUrl(productId, row['url'])),
+      ];
+      if (items.length > 8 ||
+          items.map((item) => item.id).toSet().length != items.length) {
+        throw AdminReadFailure.invalidResponse;
+      }
+      return (
+        productId: productId,
+        revision: _revision(data['revision']),
+        items: List.unmodifiable(items),
+      );
+    }, fields: {'id': productId, ...fields})).data;
+  }
+
+  String _photoUrl(String id, Object? raw) {
+    final url = _text(raw);
+    final prefix =
+        '${_origin.origin}/storage/v1/object/public/product-photos/$id/';
+    if (!url.startsWith(prefix) ||
+        !url.endsWith('.jpg') ||
+        !_uuid.hasMatch(url.substring(prefix.length, url.length - 4))) {
+      throw AdminReadFailure.invalidResponse;
+    }
+    return url;
+  }
 
   FulfillmentRepository? get fulfillment =>
       _enabled &&
@@ -561,8 +675,8 @@ class AdminReadRepository {
   }) async {
     final allowed = SupabaseConfig.hostedBuild
         ? SupabaseConfig.hostedAdmin &&
-            _origin.toString() == SupabaseConfig.projectUrl &&
-            _publishableKey == SupabaseConfig.publishableKey
+              _origin.toString() == SupabaseConfig.projectUrl &&
+              _publishableKey == SupabaseConfig.publishableKey
         : supportsLocalConfig(_origin, _publishableKey);
     if (!_enabled || !allowed) {
       throw AdminReadFailure.unavailable;
@@ -773,7 +887,9 @@ AdminOrder _order(Map<String, dynamic> row, {String? requestedId}) {
     paymentStatus: payment,
     fulfillmentReview: flagged,
     canResumePayment: kind == OrderStatusKind.attemptFailed,
-    stockReturnConfirmed: kind == OrderStatusKind.cancelled && payment == 'paid' &&
+    stockReturnConfirmed:
+        kind == OrderStatusKind.cancelled &&
+        payment == 'paid' &&
         FulfillmentRepository.featureEnabled,
     cancellationConfirmed:
         kind == OrderStatusKind.expired || kind == OrderStatusKind.cancelled,

@@ -7,19 +7,32 @@ import 'dart:typed_data';
 
 import 'claim_jpeg.dart';
 
-Future<Uint8List?> pickClaimPhoto() async {
-  final input = html.FileUploadInputElement()..accept = 'image/jpeg,image/png';
+Future<Uint8List?> pickClaimPhoto() => _pick(allowWebp: false);
+Future<Uint8List?> pickProductPhoto() => _pick(allowWebp: true);
+
+Future<Uint8List?> _pick({required bool allowWebp}) async {
+  final input = html.FileUploadInputElement()
+    ..accept = allowWebp
+        ? 'image/jpeg,image/png,image/webp'
+        : 'image/jpeg,image/png';
   final chosen = Future.any([input.onChange.first, input.on['cancel'].first]);
   input.click();
   await chosen.timeout(const Duration(minutes: 3));
   final file = input.files?.firstOrNull;
   if (file == null) return null;
-  return encodeClaimPhoto(file);
+  return encodeClaimPhoto(file, allowWebp: allowWebp);
 }
 
 /// Decode locally and send canvas pixels only, without original file name or EXIF.
-Future<Uint8List> encodeClaimPhoto(html.File file) async {
-  if (!['image/jpeg', 'image/png'].contains(file.type) ||
+Future<Uint8List> encodeClaimPhoto(
+  html.File file, {
+  bool allowWebp = false,
+}) async {
+  if (![
+        'image/jpeg',
+        'image/png',
+        if (allowWebp) 'image/webp',
+      ].contains(file.type) ||
       file.size > 4 * 1024 * 1024) {
     throw const FormatException();
   }

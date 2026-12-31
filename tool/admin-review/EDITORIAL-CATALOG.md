@@ -36,6 +36,29 @@ Untuk foto baru, cocokkan SKU, varian fisik, sumber file, izin penggunaan, SHA-2
 
 ## Pengujian ulang
 
+### Kelola foto dari Admin
+
+Fitur ini khusus runner A5 lokal. Docker memerlukan image `supabase/storage-api:v1.112.8` di cache. Runner biasa memakai `--pull never` dan tetap dapat membuka toko tanpa menu foto jika image belum ada. Jalankan `node tool/admin-local.mjs --check` untuk memeriksa prasyarat. Setelah image tersedia, mulai ulang runner. Gunakan mode yang sama seperti sebelumnya jika pengujian lain memerlukan proxy atau Sandbox.
+
+Saat pertama kali berjalan dengan Storage, runner menginisialisasi login layanan `supabase_storage_admin` hanya bila belum memiliki password di volume A5. Storage memakai volume Docker `photos` di jaringan internal. Kong hanya meneruskan pembacaan foto. Jangan gunakan data pribadi untuk foto draf karena objek yang alamatnya diketahui dapat dibaca publik pada loopback.
+
+1. Buka [Admin lokal](http://127.0.0.1:5194/), masuk sebagai operator dan buka Produk. Pilih **Kelola foto** di menu tindakan produk atau tombol paket.
+2. Pilih **Tambah foto** untuk JPG, PNG atau WebP sampai 4 MB. Tinjau pratinjau lalu pilih **Unggah**. Browser mengubah gambar menjadi JPEG tanpa metadata asli, paling besar 1080 piksel dan 384 KiB.
+3. Pilih foto dan tekan **Jadikan utama** atau gunakan panah untuk memindahkannya. Foto di urutan pertama menjadi sampul. Maksimum delapan foto.
+4. **Ganti foto** mempertahankan posisi dan ID entri. URL file berubah agar cache lama tidak menutupi penggantian. Jika data berubah di sesi lain, pilih **Muat ulang**. Jika respons terputus, **Coba lagi** mengirim ulang permintaan yang sama.
+5. Buka ulang detail atau gunakan **Perbarui katalog** di Toko untuk membaca perubahan pada tab yang sudah aktif.
+
+Setiap operasi memeriksa sesi aktif, profil Admin, izin `ADM-CATALOG-L` dan `ADM-EDIT`, serta ruang lingkup produk lokal. File yang gagal disimpan sebelum hasil transaksi dapat dipastikan mungkin masih ada di volume. Jangan hapus objek secara massal. Cocokkan dengan galeri dan sampul sebelum pembersihan melalui API Storage.
+
+### Pemeriksaan galeri
+
+- `node tool/admin-review/photos/check.mjs` memeriksa transaksi dan izin SQL dengan rollback. Pemeriksaan ini mandiri dari Storage.
+- `node --test test/admin_photos_local.test.mjs` memeriksa validasi dan penanganan pengulangan.
+- `flutter test --no-pub --dart-define=ONGKIRIN_ADMIN_REVIEW=true --dart-define=SUPABASE_URL=http://127.0.0.1:56821 --dart-define=ONGKIRIN_LOCAL_PHOTOS=true test/admin_photo_gallery_test.dart` menguji alur antarmuka dengan respons HTTP terisolasi.
+- Saat Storage aktif, runner menguji unggah dan baca balik JPEG di produk sementara yang tidak dipublikasikan, lalu membersihkannya. Cari `PASS Storage lokal` pada log runner sebelum menyatakan integrasi Storage lulus.
+
+### Katalog dan bundling
+
 Jalankan ketika runner lokal sudah siap. Pemeriksaan pertama mengulang seed dalam transaksi yang di-rollback. Pemeriksaan kedua memakai GET ke toko loopback dan konfigurasi tes tanpa kunci akun. Uji kelengkapan ini mengasumsikan semua SKU E1 masih aktif.
 
 ```powershell

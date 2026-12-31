@@ -1,6 +1,12 @@
 import 'order_detail.dart';
 
 typedef AdminSnapshot<T> = ({DateTime asOf, T data});
+typedef AdminPhoto = ({String id, String url});
+typedef AdminGallery = ({
+  String productId,
+  String revision,
+  List<AdminPhoto> items,
+});
 
 typedef AdminSystemMetrics = ({
   DateTime through,

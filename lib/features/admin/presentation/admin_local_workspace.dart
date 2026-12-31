@@ -19,6 +19,7 @@ import 'admin_preview_shell.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
 import 'admin_product_list.dart';
+import 'admin_photo_gallery.dart';
 import 'admin_store_list.dart';
 
 class AdminLocalWorkspace extends StatefulWidget {
@@ -58,6 +59,21 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
   }
 
   void _reload() => _navigate(_page);
+
+  bool get _canManagePhotos =>
+      widget.repository.photosEnabled &&
+      widget.capabilities.contains('ADM-EDIT') &&
+      widget.capabilities.contains('ADM-CATALOG-L');
+
+  Future<void> _openPhotos(AdminReferenceProduct product) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AdminPhotoGallery(product: product, repository: widget.repository),
+      ),
+    );
+    if (mounted && changed == true) _reload();
+  }
 
   Future<void> _mutate(
     AdminAction action, [
@@ -174,6 +190,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         final products = await _loadCatalog();
         return AdminProductList(
           local: true,
+          onPhotos: _canManagePhotos ? _openPhotos : null,
           onCreate: widget.capabilities.contains('ADM-CREATE')
               ? () => _mutate(AdminAction.create)
               : null,
@@ -278,11 +295,20 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
         cursor: cursor,
       )).data;
       if (!mounted) throw AdminReadFailure.unavailable;
+      final covers = _canManagePhotos && page.items.isNotEmpty
+          ? await _metrics(
+              () => widget.repository.fetchPhotoCovers(
+                page.items.map((item) => item.id).toList(),
+              ),
+            )
+          : null;
+      if (!mounted) throw AdminReadFailure.unavailable;
       for (final item in page.items) {
         if (!seenIds.add(item.id)) throw AdminReadFailure.invalidResponse;
         products.add(
           AdminReferenceProduct(
             id: item.id,
+            imageUrl: covers?[item.id],
             sku: item.sku ?? '—',
             name: item.name,
             category: editor?.categories[item.categoryId] ?? '—',
