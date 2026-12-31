@@ -767,6 +767,8 @@ AdminOrder _order(Map<String, dynamic> row, {String? requestedId}) {
     paymentStatus: payment,
     fulfillmentReview: flagged,
     canResumePayment: kind == OrderStatusKind.attemptFailed,
+    stockReturnConfirmed: kind == OrderStatusKind.cancelled && payment == 'paid' &&
+        FulfillmentRepository.featureEnabled,
     cancellationConfirmed:
         kind == OrderStatusKind.expired || kind == OrderStatusKind.cancelled,
   );

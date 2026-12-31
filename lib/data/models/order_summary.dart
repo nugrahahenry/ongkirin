@@ -17,6 +17,7 @@ class OrderSummary {
   final int checkoutVersion;
   final bool fulfillmentReview;
   final DateTime? paymentExpiresAt;
+  final DateTime? localCancelledAt;
 
   const OrderSummary({
     required this.id,
@@ -35,6 +36,7 @@ class OrderSummary {
     this.checkoutVersion = 1,
     this.fulfillmentReview = false,
     this.paymentExpiresAt,
+    this.localCancelledAt,
   });
 
   factory OrderSummary.fromJson(Map<String, dynamic> json) {
@@ -55,6 +57,7 @@ class OrderSummary {
       checkoutVersion: _int(json['checkout_version'], fallback: 1),
       fulfillmentReview: json['fulfillment_review'] as bool? ?? false,
       paymentExpiresAt: _parseUtc(json['payment_expires_at']),
+      localCancelledAt: _parseUtc(json['local_cancelled_at']),
     );
   }
 
@@ -62,6 +65,7 @@ class OrderSummary {
     orderStatus: status,
     paymentStatus: paymentStatus,
     fulfillmentReview: fulfillmentReview,
+    stockReturnConfirmed: checkoutVersion == 2 && localCancelledAt != null,
     cancellationConfirmed:
         status.trim().toLowerCase() == 'cancelled' &&
         paymentStatus.trim().toLowerCase() != 'pending',

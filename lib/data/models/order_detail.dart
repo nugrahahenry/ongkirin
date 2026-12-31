@@ -76,6 +76,7 @@ class OrderDetail {
   final String shippingAddress;
   final String? storeName;
   final DateTime? paymentExpiresAt;
+  final DateTime? localCancelledAt;
   final DateTime? createdAt;
   final List<OrderLineSnapshot> lines;
   final PaymentSnapshot? payment;
@@ -101,6 +102,7 @@ class OrderDetail {
     required this.shippingAddress,
     required this.storeName,
     required this.paymentExpiresAt,
+    this.localCancelledAt,
     required this.createdAt,
     required this.lines,
     required this.payment,
@@ -134,6 +136,7 @@ class OrderDetail {
         json['store_name_snapshot'] ?? json['store_name'],
       ),
       paymentExpiresAt: _parseUtc(json['payment_expires_at']),
+      localCancelledAt: _parseUtc(json['local_cancelled_at']),
       createdAt: _parseUtc(json['created_at']),
       lines: List.unmodifiable(lines),
       payment: payment,
@@ -144,6 +147,7 @@ class OrderDetail {
     orderStatus: status,
     paymentStatus: paymentStatus,
     fulfillmentReview: fulfillmentReview || !totalsConsistent,
+    stockReturnConfirmed: checkoutVersion == 2 && localCancelledAt != null,
     canResumePayment: payment?.canResume == true,
     cancellationConfirmed:
         status.toLowerCase() == 'cancelled' &&
@@ -184,11 +188,19 @@ OrderStatusKind classifyOrderStatus({
   bool verified = true,
   bool canResumePayment = false,
   bool cancellationConfirmed = false,
+  bool stockReturnConfirmed = false,
 }) {
   final order = orderStatus.trim().toLowerCase();
   final payment = paymentStatus.trim().toLowerCase();
   if (!verified || fulfillmentReview || payment == 'refunded') {
     return OrderStatusKind.review;
+  }
+  if (stockReturnConfirmed) {
+    return order == 'cancelled' &&
+            !canResumePayment &&
+            (payment == 'paid' || payment == 'pending')
+        ? OrderStatusKind.cancelled
+        : OrderStatusKind.review;
   }
   if (payment == 'paid' || payment == 'settlement' || payment == 'capture') {
     if (order == 'shipped') return OrderStatusKind.shipped;

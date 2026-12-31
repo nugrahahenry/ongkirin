@@ -21,14 +21,36 @@ enum FulfillmentFailure implements Exception {
 typedef Fulfillment = ({
   OrderStatusKind kind,
   DateTime createdAt,
-  DateTime paidAt,
+  DateTime? paidAt,
+  CancellationState? cancellation,
+  DateTime? requestedAt,
+  DateTime? decidedAt,
   String? awb,
   DateTime? awbAddedAt,
   DateTime? shippedAt,
   DateTime? receivedAt,
 });
 
-enum OrderEvent { processing, shipped, waybill, completed }
+enum OrderEvent {
+  processing,
+  shipped,
+  waybill,
+  completed,
+  requested,
+  declined,
+  cancelled,
+}
+
+enum CancellationState {
+  available,
+  protected,
+  requested,
+  declined,
+  restocked,
+  released,
+}
+
+enum CancellationAction { release, request, approve, decline }
 
 typedef OrderNotice = ({
   String orderId,
@@ -65,6 +87,8 @@ class FulfillmentRepository {
   final bool operator;
 
   static bool eligible(OrderStatusKind kind) =>
+      kind == OrderStatusKind.pending ||
+      kind == OrderStatusKind.cancelled ||
       kind == OrderStatusKind.paid ||
       kind == OrderStatusKind.shipped ||
       kind == OrderStatusKind.completed;
@@ -80,6 +104,17 @@ class FulfillmentRepository {
 
   Future<Fulfillment> addWaybill(String orderId, String awb) =>
       _order(orderId, 'ADM-RESI', awb: awb);
+
+  Future<Fulfillment> cancel(String orderId, CancellationAction action) async {
+    final op = switch (action) {
+      CancellationAction.release => operator ? 'ADM-CANCEL' : 'SHOP-CANCEL',
+      CancellationAction.request when !operator => 'SHOP-REQUEST',
+      CancellationAction.approve when operator => 'ADM-APPROVE',
+      CancellationAction.decline when operator => 'ADM-DECLINE',
+      _ => throw FulfillmentFailure.denied,
+    };
+    return _order(orderId, op);
+  }
 
   Future<T> _call<T>(
     String operation,
@@ -148,11 +183,11 @@ class FulfillmentRepository {
     if (awb != null && (!operator || !validAwb(awb))) {
       throw FulfillmentFailure.denied;
     }
-    return _call(operation, {'order_id': id, 'awb': ?awb}, (
-      data,
-    ) {
+    return _call(operation, {'order_id': id, 'awb': ?awb}, (data) {
       if (data['order_id'] != id) throw FulfillmentFailure.unavailable;
       final kind = switch (data['status']) {
+        'pending' => OrderStatusKind.pending,
+        'cancelled' => OrderStatusKind.cancelled,
         'processing' => OrderStatusKind.paid,
         'shipped' => OrderStatusKind.shipped,
         'completed' => OrderStatusKind.completed,
@@ -164,19 +199,73 @@ class FulfillmentRepository {
       final received = time('received_at');
       final added = time('awb_added_at');
       final created = time('created_at')!;
-      final paid = time('paid_at')!;
+      final paid = time('paid_at');
+      final requested = time('requested_at');
+      final decided = time('decided_at');
+      final state = data['cancellation'] == null
+          ? null
+          : CancellationState.values.byName(data['cancellation'] as String);
+      final expected = switch (operation) {
+        'ADM-CANCEL' || 'SHOP-CANCEL' => CancellationState.released,
+        'ADM-APPROVE' => CancellationState.restocked,
+        'ADM-DECLINE' => CancellationState.declined,
+        'SHOP-REQUEST' => CancellationState.requested,
+        _ => null,
+      };
+      final valid = switch (state) {
+        CancellationState.available || CancellationState.protected =>
+          kind == OrderStatusKind.pending &&
+              paid == null &&
+              requested == null &&
+              decided == null,
+        CancellationState.released =>
+          kind == OrderStatusKind.cancelled &&
+              paid == null &&
+              requested == null &&
+              decided != null,
+        CancellationState.restocked =>
+          kind == OrderStatusKind.cancelled &&
+              paid != null &&
+              requested != null &&
+              decided != null,
+        CancellationState.requested =>
+          kind == OrderStatusKind.paid &&
+              paid != null &&
+              requested != null &&
+              decided == null,
+        CancellationState.declined || null =>
+          (kind == OrderStatusKind.paid ||
+                  kind == OrderStatusKind.shipped ||
+                  kind == OrderStatusKind.completed) &&
+              paid != null &&
+              (state == null
+                  ? requested == null && decided == null
+                  : requested != null && decided != null),
+      };
+      final timeline = [
+        created,
+        ?paid,
+        ?requested,
+        ?decided,
+        ?sent,
+        ?added,
+        ?received,
+      ];
+      for (var i = 1; i < timeline.length; i++) {
+        if (timeline[i].isBefore(timeline[i - 1])) {
+          throw FulfillmentFailure.unavailable;
+        }
+      }
       final number = data['awb'] as String?;
-      if (created.isAfter(paid) ||
-          sent != null && sent.isBefore(paid) ||
+      if (!valid ||
+          expected != null && expected != state ||
           awb != null && number != awb ||
           number != null && (sent == null || !validAwb(number)) ||
-          added != null &&
-              (number == null ||
-                  added.isBefore(sent!) ||
-                  received != null && added.isAfter(received)) ||
-          (kind == OrderStatusKind.paid) != (sent == null) ||
+          added != null && number == null ||
+          (kind == OrderStatusKind.shipped ||
+                  kind == OrderStatusKind.completed) !=
+              (sent != null) ||
           (kind == OrderStatusKind.completed) != (received != null) ||
-          received != null && received.isBefore(sent!) ||
           operation == 'ADM-SHIP' && sent == null ||
           operation == 'SHOP-RECEIVE' && received == null) {
         throw FulfillmentFailure.unavailable;
@@ -185,6 +274,9 @@ class FulfillmentRepository {
         kind: kind,
         createdAt: created,
         paidAt: paid,
+        cancellation: state,
+        requestedAt: requested,
+        decidedAt: decided,
         awb: number,
         awbAddedAt: added,
         shippedAt: sent,

@@ -27,6 +27,8 @@ String _courier(AdminOrder row) {
 }
 
 String _payment(AdminOrder row) => switch (row.payment) {
+  'paid' when row.kind == OrderStatusKind.cancelled => 'Lunas · Tindak lanjuti pengembalian dana',
+  'pending' when row.kind == OrderStatusKind.cancelled => 'Belum dibayar',
   'paid' => 'Lunas',
   'failed' => 'Percobaan gagal',
   'expired' => 'Kedaluwarsa',
