@@ -135,7 +135,7 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
             const AdminStatePanel(
               phase: AdminReadPhase.empty,
               title: 'Belum ada pesanan pada tab ini',
-              message: 'Tidak ada pesanan uji yang cocok dengan filter.',
+              message: 'Tidak ada pesanan yang cocok dengan filter.',
             ),
           for (final item in page.items) ...[
             const Divider(color: AdminTokens.border, height: 1),

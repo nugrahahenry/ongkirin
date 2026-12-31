@@ -148,6 +148,10 @@ void main() {
       await tap(tester, find.widgetWithText(ChoiceChip, 'Perlu Review'));
       expect(api.calls.last['status_group'], 'review');
       expect(find.text('Belum ada pesanan pada tab ini'), findsOneWidget);
+      expect(
+        find.text('Tidak ada pesanan yang cocok dengan filter.'),
+        findsOneWidget,
+      );
       await tap(tester, find.widgetWithText(ChoiceChip, 'Diproses'));
       await tap(tester, find.text('Lihat detail'));
       expect(api.calls.last, {'operation': 'ADM-ORDER-D', 'id': _id});

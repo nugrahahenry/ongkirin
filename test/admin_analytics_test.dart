@@ -67,6 +67,31 @@ AdminReadRepository _repository({
 );
 
 void main() {
+  testWidgets('reports crossing UTC midnight require a fresh pair', (
+    tester,
+  ) async {
+    final health = (await _repository().fetchSystemAnalytics(7)).data;
+    final sales = (await _repository(
+      overrides: {'through_day': '2027-01-01'},
+    ).fetchMarketingAnalytics(7)).data;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdminAnalyticsView(
+            phase: AdminReadPhase.ready,
+            system: health,
+            marketing: sales,
+            canReadSystem: true,
+            canReadMarketing: true,
+            onRetryPreview: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Periode laporan berubah'), findsOneWidget);
+    expect(find.text('Penjualan produk'), findsNothing);
+  });
+
   test(
     'rejects invalid windows, partial small groups and invalid counters',
     () async {

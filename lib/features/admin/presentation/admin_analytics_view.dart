@@ -44,7 +44,10 @@ class AdminAnalyticsView extends StatelessWidget {
     final sales = marketing;
     final end = health?.through ?? sales?.through;
     final denied = phase == AdminReadPhase.denied;
-    if (phase != AdminReadPhase.ready || end == null) {
+    // Two parallel reads can straddle midnight UTC. Never combine different windows.
+    final differentDays =
+        sales != null && health != null && sales.through != health.through;
+    if (phase != AdminReadPhase.ready || end == null || differentDays) {
       return AdminStatePanel(
         phase: phase == AdminReadPhase.ready ? AdminReadPhase.error : phase,
         title: denied
@@ -52,7 +55,11 @@ class AdminAnalyticsView extends StatelessWidget {
             : phase == AdminReadPhase.loading
             ? 'Memuat analitik'
             : 'Analitik belum tersedia',
-        message: denied ? 'Hubungi pengelola untuk meminta akses laporan.' : '',
+        message: denied
+            ? 'Hubungi pengelola untuk meminta akses laporan.'
+            : differentDays
+            ? 'Periode laporan berubah. Muat ulang untuk menyamakan tanggal.'
+            : '',
         onAction: denied ? null : onRetryPreview,
       );
     }
@@ -63,30 +70,37 @@ class AdminAnalyticsView extends StatelessWidget {
         AdminPageHeading(
           eyebrow: 'Kinerja toko',
           title: 'Analitik',
-          subtitle: 'Transaksi · ${_range(end, days)}',
+          subtitle: _range(end, days),
           icon: Icons.insights_rounded,
-          trailing: IconButton.filledTonal(
-            tooltip: 'Muat ulang analitik',
-            onPressed: onRetryPreview,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
         ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
+        const SizedBox(height: 12),
+        Row(
           children: [
-            for (final n in const [7, 30, 90])
-              ChoiceChip(
-                label: Text('$n hari'),
-                selected: days == n,
-                onSelected: (_) {
-                  if (days != n) onDaysChanged?.call(n);
-                },
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final n in const [7, 30, 90])
+                    ChoiceChip(
+                      label: Text('$n hari'),
+                      selected: days == n,
+                      onSelected: (_) {
+                        if (days != n) onDaysChanged?.call(n);
+                      },
+                    ),
+                ],
               ),
+            ),
+            const SizedBox(width: 6),
+            IconButton.filledTonal(
+              tooltip: 'Muat ulang analitik',
+              onPressed: onRetryPreview,
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if ((canReadSystem && health == null) ||
             (canReadMarketing && sales == null)) ...[
           AdminNoticeBanner(
@@ -178,7 +192,7 @@ class AdminAnalyticsView extends StatelessWidget {
           _Panel(
             'Kesehatan layanan',
             Icons.speed_rounded,
-            'Sampel $days hari terakhir hingga sekarang. P95 adalah batas waktu untuk 95% respons berhasil.',
+            'Waktu respons P95 selama $days hari terakhir. Sebanyak 95% permintaan yang berhasil selesai dalam waktu ini atau lebih cepat.',
             [
               _Fact(
                 'Respons Admin · ${health.requests} permintaan',
