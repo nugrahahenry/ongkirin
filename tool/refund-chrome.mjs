@@ -40,11 +40,12 @@ function stageRenderer() {
   }
 }
 
-export async function runChrome(bridge) {
+export async function runChrome(bridge, {productPhotos=false}={}) {
   const cleanup = stageRenderer();
   try {
     const args = ['test','--platform','chrome','--no-pub','--reporter','expanded',
       ...(bridge ? ['--verbose','--dart-define=REFUND_PORT='+bridge.port,'test/refund_browser.dart'] :
+        productPhotos ? ['test/admin_photo_browser.dart'] :
         ['test/after_sales_test.dart','test/order_cancellation_test.dart'])];
     const child = spawn(windows?'cmd.exe':'flutter',windows?['/d','/c','flutter.bat',...args]:args,
       {cwd:root,windowsHide:true,stdio:bridge?'pipe':'inherit',env:{...process.env,FLUTTER_SUPPRESS_ANALYTICS:'true'}});
@@ -65,5 +66,5 @@ export async function runChrome(bridge) {
   }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await runChrome();
+  await runChrome(null,{productPhotos:process.argv.includes('--product-photos')});
 }

@@ -54,6 +54,7 @@ Setiap operasi memeriksa sesi aktif, profil Admin, izin `ADM-CATALOG-L` dan `ADM
 
 - `node tool/admin-review/photos/check.mjs` memeriksa transaksi dan izin SQL dengan rollback. Pemeriksaan ini mandiri dari Storage.
 - `node --test test/admin_photos_local.test.mjs` memeriksa validasi dan penanganan pengulangan.
+- `node tool/refund-chrome.mjs --product-photos` menguji konversi JPG, PNG, dan WebP langsung di Chrome dengan berkas sintetis, termasuk penolakan format dan ukuran yang salah. Perintah ini tidak menjalankan alur refund.
 - `flutter test --no-pub --dart-define=ONGKIRIN_ADMIN_REVIEW=true --dart-define=SUPABASE_URL=http://127.0.0.1:56821 --dart-define=ONGKIRIN_LOCAL_PHOTOS=true test/admin_photo_gallery_test.dart` menguji alur antarmuka dengan respons HTTP terisolasi.
 - Saat Storage aktif, runner menguji unggah dan baca balik JPEG di produk sementara yang tidak dipublikasikan, lalu membersihkannya. Cari `PASS Storage lokal` pada log runner sebelum menyatakan integrasi Storage lulus.
 
