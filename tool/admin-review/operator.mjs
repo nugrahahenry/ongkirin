@@ -5,6 +5,7 @@ import {api,site,sql,run} from "../admin-local-stack.mjs";
 import {smokeSeller} from "./seller-smoke.mjs";
 import {smokeShop} from "./shop-smoke.mjs";
 import {buildEditorialSeed} from "./editorial-catalog.mjs";
+import {smokeGallery} from "./photos/smoke.mjs";
 
 const capabilities = [
   "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
@@ -128,7 +129,7 @@ async function smoke(key,token) {
   console.log("PASS analitik 7/30/90 hari, konsistensi A2/A4 dan pengukuran latensi.");
 }
 
-export async function prepareOperator(key) {
+export async function prepareOperator(key,photos=false) {
   for(let i=0;i<30;i++) {
     const ready=await fetch(api+"/auth/v1/health",{redirect:"error",signal:AbortSignal.timeout(1500)})
       .then(r=>r.ok,()=>false);
@@ -263,6 +264,7 @@ export async function prepareOperator(key) {
       "Skenario kurir dan pembelian ulang A5");
     console.log("PASS checkout otomatis, pemetaan terlambat, konflik kota, klasifikasi seller dan Data toko (rollback).");
     await smoke(key,admin.token);
+    if (photos) await smokeGallery(check,key,admin.token,buyer.token);
     sql(readFileSync(new URL("../../supabase/verification/ad05_analytics_local.sql",import.meta.url),"utf8"),
       "Validasi agregasi dan replay A5");
     console.log("PASS agregasi, statistik waktu, kelompok kecil dan replay pembayaran (rollback).");
@@ -274,6 +276,7 @@ export async function prepareOperator(key) {
     await check(key,admin.token,"read-v1","ADM-CAP",{},401);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},401);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-MARKETING",{window_days:7},401);
+    if (photos) await check(key,admin.token,"photos-local","ADM-PHOTO-L",{id:randomUUID()},401);
     await checkVisit(401);
     await checkRevokedReviewer();
     await checkFulfillment(admin.token,"ADM-SHIP",401);

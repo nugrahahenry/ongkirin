@@ -8,6 +8,7 @@ const admins = new Set([
   "seller-applications-v1",
   "order-fulfillment-v1",
 ]);
+if (Deno.env.get("ONGKIRIN_LOCAL_PHOTOS")==="true") admins.add("admin-photos-local");
 const envVars = Object.entries(Deno.env.toObject()).filter(([key]) =>
   key.startsWith("ONGKIRIN_") || ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].includes(key)
 );
@@ -40,7 +41,8 @@ Deno.serve(async (request) => {
   try {
     const worker = await EdgeRuntime.userWorkers.create({
       servicePath: "/opt/functions/" + name, memoryLimitMb: 128, workerTimeoutMs: 60000,
-      noModuleCache: false, envVars, forceCreate: false, allowNet: ["kong:8000"],
+      noModuleCache: false, envVars, forceCreate: false,
+      allowNet: name==="admin-photos-local" ? ["kong:8000","storage:5000"] : ["kong:8000"],
     });
     const response = await worker.fetch(request);
     status = response.status;

@@ -13,6 +13,7 @@ export const work = join(root, ".dart_tool", "admin-review-a5");
 export const project = "ongkirin-review-a5";
 export const api = "http://127.0.0.1:56821";
 export const site = "http://127.0.0.1:5194";
+export const storageImage = "supabase/storage-api:v1.112.8";
 const db = project + "-db-1";
 const windows = process.platform === "win32";
 const engine = windows ? "npipe:////./pipe/dockerDesktopLinuxEngine" : "unix:///var/run/docker.sock";
@@ -87,6 +88,10 @@ function prepare(sandbox,base=join(work,"supabase")) {
   const bundle=cachedSdk(base);
   if (!bundle) throw new Error("SDK lokal belum siap. Jalankan node tool/admin-local.mjs --setup.");
   put("functions/_shared/supabase_fixture_sdk.mjs",bundle);
+  for (const file of ["index.ts","handler.mjs"]) {
+    put("functions/admin-photos-local/"+file,
+      readFileSync(join(root,"tool/admin-review/photos",file),"utf8"));
+  }
   if (sandbox) {
     if (!tls.getCACertificates) throw new Error("Mode Sandbox memerlukan Node 24.");
     const roots=new Set([...tls.getCACertificates("default"),...tls.getCACertificates("system")]);
@@ -153,6 +158,12 @@ export function composeConfig(password,secret,sandbox=false) {
       GOTRUE_LOG_LEVEL:"error"}},
     rest:{image:image("postgrest:v16.8"),environment:{PGRST_DB_URI:uri("authenticator"),
       PGRST_DB_ANON_ROLE:"anon",PGRST_DB_SCHEMAS:"public",PGRST_JWT_SECRET:secret,PGRST_LOG_LEVEL:"error"}},
+    storage:{image:storageImage,volumes:["photos:/var/lib/storage"],environment:{
+      ANON_KEY:jwt("anon",secret),SERVICE_KEY:jwt("service_role",secret),AUTH_JWT_SECRET:secret,
+      DATABASE_URL:uri("supabase_storage_admin"),STORAGE_PUBLIC_URL:api,
+      STORAGE_BACKEND:"file",FILE_STORAGE_BACKEND_PATH:"/var/lib/storage",
+      FILE_SIZE_LIMIT:"393216",GLOBAL_S3_BUCKET:"ongkirin",TENANT_ID:"ongkirin",REGION:"local",
+      ENABLE_IMAGE_TRANSFORMATION:"false",LOG_LEVEL:"error"}},
     checkout:{profiles:["sandbox"],networks:["default","web"],image:image("edge-runtime:v1.82.0"),
       command:["start","--main-service","/opt/sandbox","--quiet"],
       tmpfs:["/run/checkout:mode=0700"],
@@ -176,7 +187,7 @@ export function composeConfig(password,secret,sandbox=false) {
       volumes:[mount("tool/admin-review/kong.yml","/opt/kong.yml")],
       environment:{KONG_DATABASE:"off",KONG_DECLARATIVE_CONFIG:"/opt/kong.yml",KONG_DNS_ORDER:"LAST,A,CNAME",
         KONG_ADMIN_LISTEN:"off",KONG_PROXY_ACCESS_LOG:"off",KONG_LOG_LEVEL:"error"}}
-  },volumes:{data:{}}};
+  },volumes:{data:{},photos:{}}};
 }
 
 function compose(config,...args){
@@ -243,6 +254,25 @@ function migrate(sql, {freshVolume=false}={}) {
   sql("notify pgrst,'reload schema';","Refresh skema");
 }
 
+function initializeStorage(up) {
+  // Initialize only the unused Storage service login in this Compose project.
+  // Never rotate an existing password or connect to a linked database.
+  docker(["exec","-i",db,"psql","-XqAt","-U","supabase_admin","-d","postgres","-v","ON_ERROR_STOP=1"],
+    "Inisialisasi Storage lokal",String.raw`\getenv initial POSTGRES_PASSWORD
+      select inet_client_addr() is null and to_regclass('review_local.migrations') is not null
+        and exists (select from pg_authid where rolname='supabase_storage_admin' and rolpassword is null)
+        as initialize_storage \gset
+      \if :initialize_storage
+        alter role supabase_storage_admin password :'initial';
+      \endif`);
+  up("storage");
+  ready(()=>docker(["exec",project+"-storage-1","node","-e",
+    "fetch('http://127.0.0.1:5000/status').then(r=>process.exit(r.ok?0:1))"],"Storage",undefined,5000)==="","Storage");
+  docker(["exec","-i",project+"-storage-1","node","--input-type=module"],
+    "Bucket foto produk lokal",readFileSync(join(root,"tool/admin-review/photos/bucket.mjs"),"utf8"));
+  sql(readFileSync(join(root,"tool/admin-review/photos/gallery.sql"),"utf8"),"Galeri foto produk");
+}
+
 export function startStack({sandbox=false}={}) {
   mkdirSync(work,{recursive:true});
   const providers=sandbox?sandboxProviders(parseEnv(readFileSync(join(root,"proxy/.env"),"utf8"))):null;
@@ -258,6 +288,11 @@ export function startStack({sandbox=false}={}) {
     up("auth");
     ready(()=>sql("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
     migrate(sql);
+    const photos=docker(["image","ls","--format","{{.Repository}}:{{.Tag}}"],"Image Storage lokal")
+      .split(/\r?\n/).includes(storageImage);
+    if (photos) initializeStorage(up);
+    else console.log("Storage lokal belum tersedia. Pengelolaan foto dinonaktifkan.");
+    cfg.services.edge.environment.ONGKIRIN_LOCAL_PHOTOS=String(photos);
     if (providers) {
       sql(readFileSync(join(root,"tool/admin-review/sandbox.sql"),"utf8"),"Asal checkout A5");
       up("--force-recreate","checkout");
@@ -280,7 +315,7 @@ export function startStack({sandbox=false}={}) {
       }
     }
     console.log("Preflight A1–A4 dan analitik lulus.");
-    return jwt("anon",secret);
+    return {key:jwt("anon",secret),photos};
   } catch(error) {
     stopStack();
     throw error;

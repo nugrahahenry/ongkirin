@@ -38,8 +38,9 @@ const headers={origin:site,"sec-fetch-site":"same-origin","x-ongkirin-review":"1
 
 test("First-run prerequisites stay local unless setup is explicitly selected",()=>{
   const images=localImages();
-  assert.equal(images.length,5);
-  assert.ok(images.every(name=>/^(public\.ecr\.aws|ghcr\.io)\/supabase\/[\w-]+:v?[0-9.]+$/.test(name)));
+  assert.equal(images.length,6);
+  assert.ok(images.includes("supabase/storage-api:v1.112.8"));
+  assert.ok(images.every(name=>/^((public\.ecr\.aws|ghcr\.io)\/)?supabase\/[\w-]+:v?[0-9.]+$/.test(name)));
   assert.equal(verifySdk("unknown script"),null);
   assert.throws(()=>extractSdk(Buffer.from("untrusted archive")),/Checksum/);
   const example=join(root,"proxy",".env.template");

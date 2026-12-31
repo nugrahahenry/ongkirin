@@ -100,10 +100,10 @@ async function main() {
   let operator,server,stopProxy,started=false;
   try {
     if(existsSync(stopFile)) unlinkSync(stopFile);
-    const key=startStack({sandbox});
+    const {key,photos}=startStack({sandbox});
     started=true;
-    build(key,sandbox);
-    operator=await prepareOperator(key);
+    build(key,sandbox,photos);
+    operator=await prepareOperator(key,photos);
     server=reviewServer(web,operator.session,mode);
     const url=new URL(site);
     server.listen(Number(url.port),url.hostname);

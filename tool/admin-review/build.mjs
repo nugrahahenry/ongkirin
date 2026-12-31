@@ -4,11 +4,12 @@ import {api,digest,root,run,work} from "../admin-local-stack.mjs";
 
 export const web=join(work,"web");
 
-export function build(key, sandbox=false) {
+export function build(key, sandbox=false, photos=false) {
   const defines=JSON.stringify({
     ONGKIRIN_ADMIN_LOCAL_URL:api,
     ONGKIRIN_ADMIN_LOCAL_PUBLISHABLE_KEY:key,
     ONGKIRIN_ADMIN_REVIEW:true,
+    ONGKIRIN_LOCAL_PHOTOS:photos,
     ONGKIRIN_MARKETING_LOCAL:true,
     ONGKIRIN_SELLER_LOCAL:true,
     ONGKIRIN_FULFILLMENT_LOCAL:true,

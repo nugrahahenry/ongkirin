@@ -63,7 +63,7 @@ export function caseQueue(data,input) {
 
 // Only bounded baseline JPEGs from the web canvas. Reject metadata, comments,
 // excessive dimensions and incomplete frames before invoking Postgres.
-function jpeg(src) {
+export function jpeg(src) {
   if (typeof src !== "string" || src.length>524288 || src.length%4 || !/^[a-zA-Z0-9+/]+={0,2}$/.test(src)) return false;
   const raw=atob(src);
   const byte=i=>raw.charCodeAt(i);
