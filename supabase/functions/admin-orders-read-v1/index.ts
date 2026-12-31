@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isLocalAdminTarget } from "../_shared/admin_read.mjs";
+import { hostedDemo, isLocalAdminTarget } from "../_shared/admin_read.mjs";
 import { importAdminCursorKey } from "../_shared/admin_cursor.mjs";
 import { handleAdminOrders } from "./handler.mjs";
 
@@ -9,12 +9,13 @@ const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim() ||
 const issuer = Deno.env.get("ONGKIRIN_ADMIN_A1_JWT_ISSUER")?.trim();
 const enabled = Deno.env.get("ONGKIRIN_ADMIN_A4_ENABLED") === "true";
 const frontendOrigin = Deno.env.get("ONGKIRIN_APP_ORIGIN")?.trim();
+const hosted = hostedDemo(Deno.env, url, issuer);
 
 const cursorKey = enabled
   ? await importAdminCursorKey(Deno.env.get("ONGKIRIN_ADMIN_A4_CURSOR_SECRET")?.trim())
   : null;
 
-const service = cursorKey && url && serviceKey && isLocalAdminTarget(url, issuer)
+const service = cursorKey && url && serviceKey && (hosted || isLocalAdminTarget(url, issuer))
   ? createClient(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
   })
@@ -23,7 +24,7 @@ const service = cursorKey && url && serviceKey && isLocalAdminTarget(url, issuer
 Deno.serve((request) =>
   handleAdminOrders(request, {
     enabled: service !== null,
-    url,
+    url, hosted,
     frontendOrigin,
     issuer,
     cursorKey,

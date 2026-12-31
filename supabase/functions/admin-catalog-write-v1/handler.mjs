@@ -1,4 +1,4 @@
-import { handleAdminOperation, isLocalAdminTarget, isObject, isUuid } from "../_shared/admin_read.mjs";
+import { handleAdminOperation, acceptsDemo, isLocalAdminTarget, isObject, isUuid } from "../_shared/admin_read.mjs";
 
 const operations = new Set([
   "ADM-CREATE", "ADM-EDIT", "ADM-ACTIVE", "ADM-CREATE-GET", "ADM-EDIT-GET", "ADM-ACTIVE-GET",
@@ -94,7 +94,7 @@ function project(data, { operation, parameters: args }) {
 export function handleAdminCatalogWrite(request, dependencies) {
   return handleAdminOperation(request, {
     ...dependencies,
-    enabled: dependencies.enabled === true && isLocalAdminTarget(dependencies.url, dependencies.issuer),
+    enabled: dependencies.enabled === true && (isLocalAdminTarget(dependencies.url, dependencies.issuer) || acceptsDemo(request, dependencies)),
   }, {
     version: 1,
     maxBodyBytes: 16384,

@@ -1,4 +1,4 @@
-import { handleAdminRead, isLocalAdminTarget, isObject, isUuid } from "../_shared/admin_read.mjs";
+import { handleAdminRead, acceptsDemo, isLocalAdminTarget, isObject, isUuid } from "../_shared/admin_read.mjs";
 import { readCursor, writeCursor } from "../_shared/admin_cursor.mjs";
 
 const scope = "isolated_demo";
@@ -99,7 +99,7 @@ async function project(data, context, key) {
 export function handleAdminOrders(request, { cursorKey, ...dependencies }) {
   return handleAdminRead(request, {
     ...dependencies,
-    enabled: dependencies.enabled === true && !!cursorKey && isLocalAdminTarget(dependencies.url, dependencies.issuer),
+    enabled: dependencies.enabled === true && !!cursorKey && (isLocalAdminTarget(dependencies.url, dependencies.issuer) || acceptsDemo(request, dependencies)),
   }, {
     version: 1,
     maxBodyBytes: 12288,

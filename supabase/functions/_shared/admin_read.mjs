@@ -5,6 +5,36 @@ export function isLocalAdminTarget(url, issuer) {
   return gateway && /^http:\/\/127\.0\.0\.1:[0-9]+\/auth\/v1$/.test(issuer);
 }
 
+// A hosted service requires a second, independent opt-in in addition to its
+// feature flag. Never infer the project or web host from an incoming request.
+export function hostedDemo(env, url, issuer) {
+  const ref = env.get("ONGKIRIN_HOSTED_DEMO_REF");
+  const origin = env.get("ONGKIRIN_APP_ORIGIN");
+  if (env.get("ONGKIRIN_HOSTED_DEMO_ENABLED") !== "true" ||
+      !/^[a-z0-9]{20}$/.test(ref ?? "") || url !== "https://" + ref + ".supabase.co" ||
+      issuer !== url + "/auth/v1" || !origin) return null;
+  try {
+    const web = new URL(origin);
+    if (web.origin !== origin || web.protocol !== "https:" || web.port ||
+        !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(web.hostname) ||
+        /\.(localhost|local|internal)$/.test(web.hostname) || origin === url) return null;
+    return Object.freeze({url, issuer, origin});
+  } catch {
+    return null;
+  }
+}
+
+export function acceptsDemo(request, deps) {
+  const demo = deps.hosted;
+  return !!demo && demo.url === deps.url && demo.issuer === deps.issuer &&
+    demo.origin === request.headers.get("origin");
+}
+
+export function operationsPrefix(env, hosted, url) {
+  return hosted || (url === "http://kong:8000" && env.get("ONGKIRIN_REHEARSE_OPS") === "true")
+    ? "ongkirin_" : "review_";
+}
+
 const errors = {
   FULFILLMENT_CONFLICT: [409, "Periksa kembali status pesanan sebelum melanjutkan."],
   SELLER_CONFLICT: [409, "Status pengajuan sudah berubah. Muat ulang untuk melanjutkan."],

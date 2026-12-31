@@ -1,4 +1,4 @@
-import {handleAdminOperation, isUuid} from "../_shared/admin_read.mjs";
+import {acceptsDemo, handleAdminOperation,  isUuid} from "../_shared/admin_read.mjs";
 
 const codes = ["CATALOG","DETAIL","CART","COLLECTION"];
 const collections = ["seller-essentials","koleksi-hadiah","bundling-pilihan","saatnya-restock"];
@@ -20,9 +20,9 @@ export function handleVisit(request, deps) {
   // Reuse only the verified Auth transport. The RPC accepts consumers, never operators.
   return handleAdminOperation(request, {
     ...deps,
-    frontendOrigin: origins.includes(origin) ? origin : null,
-    enabled: deps.enabled === true && deps.url==="http://kong:8000" &&
-      deps.issuer==="http://127.0.0.1:56821/auth/v1" && (!origin || origins.includes(origin)),
+    frontendOrigin:deps.hosted?.origin ?? (origins.includes(origin)?origin:null),
+    enabled: deps.enabled === true && (acceptsDemo(request, deps) || (deps.url==="http://kong:8000" &&
+      deps.issuer==="http://127.0.0.1:56821/auth/v1" && (!origin || origins.includes(origin)))),
   }, {
     version:1, maxBodyBytes:180,
     scopeFor: op => codes.includes(op) ? "isolated_demo" : null,

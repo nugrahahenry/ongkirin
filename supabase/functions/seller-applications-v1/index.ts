@@ -1,14 +1,19 @@
+import { hostedDemo, operationsPrefix } from "../_shared/admin_read.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { handleSeller } from "./handler.mjs";
 
 const url = Deno.env.get("SUPABASE_URL");
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const issuer = Deno.env.get("ONGKIRIN_ADMIN_A1_JWT_ISSUER");
-const service = Deno.env.get("ONGKIRIN_SELLER_LOCAL") === "true" && url === "http://kong:8000" && key
+const hosted = hostedDemo(Deno.env, url, issuer);
+const prefix = operationsPrefix(Deno.env, hosted, url);
+const enabled = hosted ? Deno.env.get("ONGKIRIN_SELLER_ENABLED") === "true"
+  : url === "http://kong:8000" && Deno.env.get("ONGKIRIN_SELLER_LOCAL") === "true";
+const service = enabled && url && key
   ? createClient(url, key, {auth:{persistSession:false, autoRefreshToken:false, detectSessionInUrl:false}})
   : null;
 Deno.serve(request => handleSeller(request, {
-  enabled: service !== null, url, issuer,
+  enabled: service !== null, url, issuer, hosted,
   getUser: (token: string) => service!.auth.getUser(token),
-  execute: (params: Record<string,unknown>) => service!.rpc("review_seller_v1", params),
+  execute: (params: Record<string,unknown>) => service!.rpc(prefix + "seller_v1", params),
 }));

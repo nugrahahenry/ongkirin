@@ -1,4 +1,4 @@
-import {handleAdminOperation, isUuid} from "../_shared/admin_read.mjs";
+import {acceptsDemo, handleAdminOperation,  isUuid} from "../_shared/admin_read.mjs";
 import {caseData, caseQueue, caseResult, supportInput, storeOps, storeInput, storeResult} from "./support.mjs";
 
 const events = ["processing", "shipped", "waybill", "completed", "requested", "declined", "cancelled", "support"];
@@ -92,11 +92,11 @@ function project(data, {parameters: input, operation}) {
 
 export function handleFulfillment(request, deps) {
   const origin = request.headers.get("origin");
-  const frontendOrigin = "http://127.0.0.1:5194";
+  const frontendOrigin = deps.hosted?.origin ?? "http://127.0.0.1:5194";
   return handleAdminOperation(request, {
     ...deps, frontendOrigin,
-    enabled: deps.enabled === true && deps.url === "http://kong:8000" &&
-      deps.issuer === "http://127.0.0.1:56821/auth/v1" && (!origin || origin === frontendOrigin),
+    enabled: deps.enabled === true && (acceptsDemo(request, deps) || (deps.url === "http://kong:8000" &&
+      deps.issuer === "http://127.0.0.1:56821/auth/v1" && (!origin || origin === frontendOrigin))),
   }, {
     version: 1, maxBodyBytes: 535000, scopeFor,
     readParameters: parameters, projectData: project,

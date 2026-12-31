@@ -1,4 +1,4 @@
-import { handleAdminRead, isLocalAdminTarget } from "../_shared/admin_read.mjs";
+import { handleAdminRead, acceptsDemo, isLocalAdminTarget } from "../_shared/admin_read.mjs";
 
 const system = "ADM-ANALYTICS-SYSTEM";
 const marketing = "ADM-ANALYTICS-MARKETING";
@@ -51,7 +51,7 @@ function projectData(data, {operation, parameters}) {
 
 export function handleAdminAnalytics(request, deps) {
   return handleAdminRead(request, {
-    ...deps, enabled: deps.enabled === true && isLocalAdminTarget(deps.url,deps.issuer),
+    ...deps, enabled: deps.enabled === true && (isLocalAdminTarget(deps.url, deps.issuer) || acceptsDemo(request, deps)),
   }, {
     version:1, maxBodyBytes:512,
     scopeFor: op => [system,marketing].includes(op) ? "isolated_demo" : null,

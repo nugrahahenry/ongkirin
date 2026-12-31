@@ -10,7 +10,7 @@ function check(ok,label) {
 // All three actors are signed in on a fresh local GoTrue instance. Browser
 // tests only get scenario handles. Tokens and test logins stay in this process.
 export async function fixture({url,key,query}) {
-  const endpoint = url+'/functions/v1/order-fulfillment-v1';
+  const endpoint = url+'/functions/v1/';
   for(let i=0;i<40;i++) {
     const ok=await fetch(url+'/auth/v1/health',{redirect:'error',signal:AbortSignal.timeout(1500)})
       .then(r=>r.ok,()=>false);
@@ -40,7 +40,7 @@ export async function fixture({url,key,query}) {
     check(data.order_id && data.invoice_number && data.total===(code==='BW'?9500:8500),'Invalid E3 result');
     return {order_id:data.order_id,invoice_number:data.invoice_number,total:data.total};
   }
-  const invoke=(role,body)=>fetch(endpoint,{
+  const invoke=(role,body,route='order-fulfillment-v1')=>fetch(endpoint+encodeURIComponent(route),{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
     headers:{origin:site,'content-type':'application/json',authorization:'Bearer '+actors[role].token},
     body:JSON.stringify(body),

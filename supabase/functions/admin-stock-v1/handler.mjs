@@ -1,4 +1,4 @@
-import { isLocalAdminTarget } from "../_shared/admin_read.mjs";
+import { acceptsDemo, isLocalAdminTarget } from "../_shared/admin_read.mjs";
 import { handleAdminOperation, isObject, isUuid } from "../_shared/admin_read.mjs";
 
 const readStock = "ADM-STOCK-GET";
@@ -53,10 +53,10 @@ function projectData(data, { operation, parameters }) {
 }
 
 export function handleAdminStock(request, dependencies) {
-  const local = isLocalAdminTarget(dependencies.url, dependencies.issuer);
+  const allowed = isLocalAdminTarget(dependencies.url, dependencies.issuer) || acceptsDemo(request, dependencies);
   return handleAdminOperation(request, {
     ...dependencies,
-    enabled: local && dependencies.enabled === true,
+    enabled: allowed && dependencies.enabled === true,
   }, {
     version: 1,
     maxBodyBytes: 1024,

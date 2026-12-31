@@ -251,13 +251,14 @@ export function startStack({sandbox=false}={}) {
 // Use the same local Auth, PostgREST, Kong and Edge images as A5. A random
 // Compose project with a volatile database ensures fixture orders, stock
 // and credentials never reach a reviewer's persistent volume.
-export async function withRefundStack(test) {
+export async function withRefundStack(test,{releaseSql}={}) {
   const name="ongkirin-refund-"+randomBytes(8).toString("hex");
   const container=name+"-db-1";
-  const base=join(root,".dart_tool","refund-e2e","supabase");
+  const base=join(root,".dart_tool",releaseSql?"hosted-rehearsal":"refund-e2e","supabase");
   prepare(false,base);
   const secret=fresh();
   const config=composeConfig(fresh(),secret);
+  if(releaseSql) config.services.edge.environment.ONGKIRIN_REHEARSE_OPS="true";
   config.name=name;
   delete config.services.checkout;
   // Preserve the image's initialized data directory (including Auth roles).
@@ -287,9 +288,21 @@ export async function withRefundStack(test) {
     console.log("PASS local Auth schema");
     // Only this fresh volume has an empty migration history. Keep SQL in
     // order and send it in one psql session instead of 40 Docker round trips.
-    const statements=[];
-    migrate(text=>statements.push(text),{freshVolume:true});
-    query(statements.join("\n"),"Isolated A5 migration batch");
+    if(releaseSql){
+      const dir=join(root,"supabase","migrations");
+      const existing=readdirSync(dir).filter(f=>/^\d+_\w+\.sql$/.test(f) && f<"20261222090001").sort();
+      if(existing.length!==24) throw Error("Unexpected E3 baseline");
+      query(existing.map(f=>readFileSync(join(dir,f),"utf8")).join("\n"),"E3 baseline");
+      query(releaseSql+"rollback;","Hosted package rollback");
+      if(query("select to_regnamespace('ongkirin_admin') is null and to_regnamespace('ongkirin_ops') is null;","Rollback verification")!=="t")
+        throw Error("Rollback left new schemas");
+      console.log("PASS release rollback on E3 baseline");
+      query(releaseSql+"commit;","Hosted package rehearsal");
+    }else{
+      const statements=[];
+      migrate(text=>statements.push(text),{freshVolume:true});
+      query(statements.join("\n"),"Isolated A5 migration batch");
+    }
     up("rest","edge","kong");
     const binding=stack("port","kong","8000");
     if(!/^127\.0\.0\.1:\d+$/.test(binding) || "http://"+binding===api) throw new Error("Unexpected refund gateway");

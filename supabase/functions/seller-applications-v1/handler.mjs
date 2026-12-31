@@ -1,4 +1,4 @@
-import {handleAdminOperation,isObject,isUuid} from "../_shared/admin_read.mjs";
+import {acceptsDemo, handleAdminOperation, isObject,isUuid} from "../_shared/admin_read.mjs";
 
 const origins=["http://127.0.0.1:5194","http://localhost:51987","http://127.0.0.1:51987"];
 const businesses=["own_brand","reseller","handmade"];
@@ -52,9 +52,9 @@ function project(data,{operation,parameters:input}) {
 export function handleSeller(request,deps) {
   const origin=request.headers.get("origin");
   return handleAdminOperation(request,{
-    ...deps,frontendOrigin:origins.includes(origin)?origin:null,
-    enabled:deps.enabled===true && deps.url==="http://kong:8000" &&
-      deps.issuer==="http://127.0.0.1:56821/auth/v1" && (!origin || origins.includes(origin)),
+    ...deps,frontendOrigin:deps.hosted?.origin ?? (origins.includes(origin)?origin:null),
+    enabled:deps.enabled===true && (acceptsDemo(request, deps) || (deps.url==="http://kong:8000" &&
+      deps.issuer==="http://127.0.0.1:56821/auth/v1" && (!origin || origins.includes(origin)))),
   },{
     version:1,maxBodyBytes:512,scopeFor:op=>operations.includes(op)?"isolated_demo":null,
     readParameters:parameters,projectData:project,
