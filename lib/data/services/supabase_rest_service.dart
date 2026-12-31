@@ -727,9 +727,7 @@ class SupabaseRestService {
     try {
       final response = await client.get(
         SupabaseConfig.restUri('orders', {
-          'select': SupabaseConfig.localShop
-              ? '$extendedSelect,local_cancelled_at'
-              : extendedSelect,
+          'select': SupabaseConfig.orderFields(extendedSelect),
           'order': 'created_at.desc,id.desc',
           'limit': '100',
         }),
@@ -772,9 +770,7 @@ class SupabaseRestService {
         'product_weight_grams,packing_weight_grams';
     final orderResponse = await client.get(
       SupabaseConfig.restUri('orders', {
-        'select': SupabaseConfig.localShop
-            ? '$orderSelect,local_cancelled_at'
-            : orderSelect,
+        'select': SupabaseConfig.orderFields(orderSelect),
         'id': 'eq.$id',
         'limit': '1',
       }),

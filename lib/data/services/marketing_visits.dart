@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/config/supabase_config.dart';
+
 /// Bounded, session-scoped signals. The A5 server owns deduplication, date,
 /// conversion and payment attribution. Nothing is persisted on the device.
 class MarketingVisits {
@@ -58,7 +60,12 @@ class MarketingVisits {
   Future<void> drain() => _tail;
 
   void _queue(Map<String, String> body) {
-    if (!enabled || origin != localOrigin) return;
+    if (!enabled) return;
+    if (SupabaseConfig.hostedBuild
+        ? !SupabaseConfig.hostedMarketing || origin != SupabaseConfig.projectUrl
+        : origin != localOrigin) {
+      return;
+    }
     final token = accessToken();
     if (token == null || token.isEmpty) return;
     if (_pending >= 16) {
@@ -73,10 +80,11 @@ class MarketingVisits {
         final request =
             http.Request(
                 'POST',
-                Uri.parse('$localOrigin/functions/v1/marketing-events-v1'),
+                Uri.parse('$origin/functions/v1/marketing-events-v1'),
               )
               ..followRedirects = false
               ..headers.addAll({
+                if (SupabaseConfig.hostedMarketing) 'apikey': SupabaseConfig.publishableKey,
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer $token',
               })

@@ -47,7 +47,7 @@ class _AdminOrderListState extends State<AdminOrderList> {
     super.dispose();
   }
 
-  static const _tabs = <(OrderStatusGroup?, String, IconData)>[
+  static final _tabs = <(OrderStatusGroup?, String, IconData)>[
     (null, 'Semua', Icons.apps_rounded),
     (OrderStatusGroup.pending, 'Menunggu Pembayaran', Icons.schedule_rounded),
     (

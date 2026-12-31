@@ -197,7 +197,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
             : () => widget.onOpenDetail!(order.orderId),
         onBackToHome: widget.onOpenHome,
       );
-      if (!SupabaseConfig.localShop || !FulfillmentRepository.featureEnabled) {
+      if (!SupabaseConfig.orderOperations || !FulfillmentRepository.featureEnabled) {
         return sandbox;
       }
       return BalanceCheckout(

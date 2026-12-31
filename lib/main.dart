@@ -6,6 +6,18 @@ import 'core/config/supabase_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (SupabaseConfig.hostedBuild && !SupabaseConfig.hostedReady) {
+    runApp(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Text('Gunakan alamat resmi Ongkirin untuk masuk.'),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
   SupabaseClient? authClient;
   if (SupabaseConfig.isConfigured) {
     await Supabase.initialize(

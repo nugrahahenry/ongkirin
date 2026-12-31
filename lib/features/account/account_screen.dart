@@ -15,6 +15,7 @@ import '../../data/repositories/fulfillment_repository.dart';
 import '../payment/store_balance.dart';
 import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
+import '../admin/hosted_admin.dart';
 import '../auth/auth_screen.dart';
 import '../calculator/calculator_controller.dart';
 import '../favorites/favorites_screen.dart';
@@ -375,10 +376,22 @@ class _AccountScreenState extends State<AccountScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openAddresses,
           ),
+          // Profile visibility is only a shortcut. The workspace requires ADM-CAP.
+          if (SupabaseConfig.hostedAdmin && widget.controller.profile?.isAdmin == true) ...[
+            const Divider(height: 1, indent: 68),
+            ListTile(
+              leading: _menuIcon(Icons.admin_panel_settings_outlined),
+              title: const Text('Panel Admin', style: TextStyle(fontWeight: FontWeight.w700)),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => HostedAdmin(service: widget.service),
+              )),
+            ),
+          ],
           // Profile data may be unavailable on A5. The seller RPC checks the
           // live user role and session before returning any application.
           if (SellerRepository.featureEnabled &&
-              SupabaseConfig.projectUrl == SellerRepository.localOrigin &&
+              SellerRepository.supportsOrigin(SupabaseConfig.projectUrl) &&
               widget.controller.profile?.isAdmin != true) ...[
             const Divider(height: 1, indent: 68),
             ListTile(
@@ -436,7 +449,7 @@ class _AccountScreenState extends State<AccountScreen> {
             onTap: widget.onOpenOrders,
           ),
           const Divider(height: 1, indent: 68),
-          if (SupabaseConfig.localShop &&
+          if (SupabaseConfig.orderOperations &&
               FulfillmentRepository.featureEnabled &&
               widget.controller.profile?.isAdmin != true) ...[
             ListTile(

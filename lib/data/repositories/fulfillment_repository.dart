@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/config/supabase_config.dart';
 import '../models/order_detail.dart';
 import '../models/after_sales.dart';
 import '../models/supabase_session.dart';
@@ -74,16 +75,21 @@ class FulfillmentRepository {
     required SupabaseSession? Function() readSession,
     required String origin,
     required this.operator,
-    bool enabled = featureEnabled,
+    bool? enabled,
   }) : _client = client,
        _readSession = readSession,
        _owner = readSession()?.userId,
-       _enabled = enabled && origin == localOrigin;
+       _origin = origin,
+       _enabled = (enabled ?? featureEnabled) && supportsOrigin(origin);
 
   static const localOrigin = 'http://127.0.0.1:56821';
-  static const featureEnabled = bool.fromEnvironment(
-    'ONGKIRIN_FULFILLMENT_LOCAL',
-  );
+  static bool get featureEnabled => SupabaseConfig.hostedBuild
+      ? SupabaseConfig.hostedFulfillment
+      : const bool.fromEnvironment('ONGKIRIN_FULFILLMENT_LOCAL');
+  static bool supportsOrigin(String origin) => SupabaseConfig.hostedBuild
+      ? SupabaseConfig.hostedFulfillment && origin == SupabaseConfig.projectUrl
+      : origin == localOrigin;
+  final String _origin;
   final http.Client _client;
   final SupabaseSession? Function() _readSession;
   final bool _enabled;
@@ -146,10 +152,11 @@ class FulfillmentRepository {
       final request =
           http.Request(
               'POST',
-              Uri.parse('$localOrigin/functions/v1/order-fulfillment-v1'),
+              Uri.parse('$_origin/functions/v1/order-fulfillment-v1'),
             )
             ..followRedirects = false
             ..headers.addAll({
+              if (SupabaseConfig.hostedFulfillment) 'apikey': SupabaseConfig.publishableKey,
               'content-type': 'application/json',
               'authorization': 'Bearer ${session.accessToken}',
             })

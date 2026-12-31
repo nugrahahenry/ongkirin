@@ -7,6 +7,7 @@ class AppConfig {
   static String get baseUrl {
     if (!kIsWeb) return directBaseUrl;
     final page = Uri.base;
+    if (page.scheme == 'https') return '${page.origin}/api/v1';
     final pageHost = page.host.isEmpty ? '127.0.0.1' : page.host;
     final proxyHost = pageHost == 'localhost' ? '127.0.0.1' : pageHost;
     return Uri(

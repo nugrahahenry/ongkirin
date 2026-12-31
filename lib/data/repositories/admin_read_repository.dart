@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/config/supabase_config.dart';
 import '../models/admin_read.dart';
 import '../models/checkout_store.dart';
 import '../models/order_detail.dart';
@@ -87,7 +88,7 @@ class AdminReadRepository {
   FulfillmentRepository? get fulfillment =>
       _enabled &&
           FulfillmentRepository.featureEnabled &&
-          _origin.toString() == FulfillmentRepository.localOrigin
+          FulfillmentRepository.supportsOrigin(_origin.toString())
       ? FulfillmentRepository(
           client: _client,
           readSession: _readSession,
@@ -558,7 +559,12 @@ class AdminReadRepository {
     T Function(Map<String, dynamic> data, String caller) decode, {
     Map<String, Object> fields = const {},
   }) async {
-    if (!_enabled || !supportsLocalConfig(_origin, _publishableKey)) {
+    final allowed = SupabaseConfig.hostedBuild
+        ? SupabaseConfig.hostedAdmin &&
+            _origin.toString() == SupabaseConfig.projectUrl &&
+            _publishableKey == SupabaseConfig.publishableKey
+        : supportsLocalConfig(_origin, _publishableKey);
+    if (!_enabled || !allowed) {
       throw AdminReadFailure.unavailable;
     }
     final session = _readSession();

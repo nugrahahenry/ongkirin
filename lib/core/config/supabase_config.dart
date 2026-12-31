@@ -54,9 +54,61 @@ class SupabaseConfig {
     defaultValue: false,
   );
 
-  static bool get isConfigured => publishableKey.trim().isNotEmpty;
+  // A review release is bound to one exact web origin and one Auth project.
+  // Browser flags only select transports. Authorization always runs on the server.
+  static const hostedBuild = bool.fromEnvironment(
+    'ONGKIRIN_HOSTED_DEMO_ENABLED',
+  );
+  static const _hostedRef = String.fromEnvironment('ONGKIRIN_HOSTED_DEMO_REF');
+  static const _webOrigin = String.fromEnvironment('ONGKIRIN_APP_ORIGIN');
+
+  static bool matchesHostedTarget({
+    required Uri page,
+    required String webOrigin,
+    required String ref,
+    required String backend,
+    required String key,
+  }) =>
+      page.scheme == 'https' &&
+      page.host.isNotEmpty &&
+      page.userInfo.isEmpty &&
+      page.origin == webOrigin &&
+      RegExp(r'^https://[a-z0-9.-]+\.[a-z]{2,}$').hasMatch(webOrigin) &&
+      !RegExp(r'\.(localhost|local|internal)$').hasMatch(page.host) &&
+      RegExp(r'^[a-z0-9]{20}$').hasMatch(ref) &&
+      backend == 'https://$ref.supabase.co' &&
+      webOrigin != backend &&
+      RegExp(r'^sb_publishable_[A-Za-z0-9_-]+$').hasMatch(key);
+
+  static bool get hostedReady =>
+      hostedBuild &&
+      matchesHostedTarget(
+        page: Uri.base,
+        webOrigin: _webOrigin,
+        ref: _hostedRef,
+        backend: projectUrl,
+        key: publishableKey,
+      );
+  static bool get hostedAdmin =>
+      hostedReady && const bool.fromEnvironment('ONGKIRIN_ADMIN_A1_ENABLED');
+  static bool get hostedFulfillment =>
+      hostedReady && const bool.fromEnvironment('ONGKIRIN_FULFILLMENT_ENABLED');
+  static bool get hostedSeller =>
+      hostedReady && const bool.fromEnvironment('ONGKIRIN_SELLER_ENABLED');
+  static bool get hostedMarketing =>
+      hostedReady && const bool.fromEnvironment('ONGKIRIN_MARKETING_ENABLED');
+  static bool get isConfigured =>
+      hostedBuild ? hostedReady : publishableKey.trim().isNotEmpty;
+  static bool get orderOperations => localShop || hostedFulfillment;
+
+  static String orderFields(String fields) => localShop
+      ? '$fields,local_cancelled_at'
+      : hostedFulfillment
+      ? '$fields,local_cancelled_at:shop_cancelled_at'
+      : fields;
 
   static const localShop =
+      !hostedBuild &&
       bool.fromEnvironment('ONGKIRIN_ADMIN_REVIEW') &&
       projectUrl == 'http://127.0.0.1:56821';
   static const _restPath = localShop ? 'functions/v1/shop-local' : 'rest/v1';

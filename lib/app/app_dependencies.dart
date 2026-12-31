@@ -62,8 +62,10 @@ class AppDependencies {
       commerce: CommerceController(
         service: service,
         visits:
-            const bool.fromEnvironment('ONGKIRIN_MARKETING_LOCAL') &&
-                SupabaseConfig.projectUrl == MarketingVisits.localOrigin
+            SupabaseConfig.hostedMarketing ||
+                (!SupabaseConfig.hostedBuild &&
+                    const bool.fromEnvironment('ONGKIRIN_MARKETING_LOCAL') &&
+                    SupabaseConfig.projectUrl == MarketingVisits.localOrigin)
             ? MarketingVisits(
                 enabled: true,
                 origin: SupabaseConfig.projectUrl,

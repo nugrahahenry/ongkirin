@@ -42,7 +42,7 @@ class _RouteMapPreviewState extends State<RouteMapPreview> {
     return Uri(
       scheme: page.scheme.isEmpty ? 'http' : page.scheme,
       host: page.host.isEmpty ? '127.0.0.1' : page.host,
-      port: 8787,
+      port: page.scheme == 'https' ? page.port : 8787,
       path: '/maps/route',
     ).toString();
   }

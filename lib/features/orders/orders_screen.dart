@@ -48,7 +48,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   void initState() {
     super.initState();
     _filter = widget.initialFilter;
-    if (SupabaseConfig.localShop &&
+    if (SupabaseConfig.orderOperations &&
         SupabaseConfig.e7OrdersEnabled &&
         FulfillmentRepository.featureEnabled) {
       _listener = AppLifecycleListener(

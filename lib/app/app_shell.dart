@@ -69,7 +69,7 @@ class _AppShellState extends State<AppShell> {
   bool _sidebarCollapsed = false;
 
   bool get _inboxEnabled =>
-      SupabaseConfig.localShop &&
+      SupabaseConfig.orderOperations &&
       SupabaseConfig.e7OrdersEnabled &&
       FulfillmentRepository.featureEnabled;
 

@@ -65,7 +65,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   void initState() {
     super.initState();
     final service = widget.commerceController.service;
-    if (SupabaseConfig.localShop && FulfillmentRepository.featureEnabled) {
+    if (SupabaseConfig.orderOperations && FulfillmentRepository.featureEnabled) {
       _fulfillment = FulfillmentRepository(
         client: service.client,
         origin: SupabaseConfig.projectUrl,

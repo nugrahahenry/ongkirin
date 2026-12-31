@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../core/config/supabase_config.dart';
 import '../models/supabase_session.dart';
 
 enum SellerState { none, pending, rejected, active, inactive }
@@ -69,7 +70,12 @@ class SellerRepository {
   }) : _owner = readSession()?.userId;
 
   static const localOrigin = 'http://127.0.0.1:56821';
-  static const featureEnabled = bool.fromEnvironment('ONGKIRIN_SELLER_LOCAL');
+  static bool get featureEnabled => SupabaseConfig.hostedBuild
+      ? SupabaseConfig.hostedSeller
+      : const bool.fromEnvironment('ONGKIRIN_SELLER_LOCAL');
+  static bool supportsOrigin(String origin) => SupabaseConfig.hostedBuild
+      ? SupabaseConfig.hostedSeller && origin == SupabaseConfig.projectUrl
+      : origin == localOrigin;
   final http.Client client;
   final SupabaseSession? Function() readSession;
   final String? _owner;
@@ -82,7 +88,7 @@ class SellerRepository {
     Map<String, Object?> fields,
     T Function(Map<String, dynamic>) parse,
   ) async {
-    if (!enabled || origin != localOrigin) throw SellerFailure.denied;
+    if (!enabled || !supportsOrigin(origin)) throw SellerFailure.denied;
     final session = readSession();
     if (session == null ||
         session.isExpired ||
@@ -96,10 +102,11 @@ class SellerRepository {
       final request =
           http.Request(
               'POST',
-              Uri.parse('$localOrigin/functions/v1/seller-applications-v1'),
+              Uri.parse('$origin/functions/v1/seller-applications-v1'),
             )
             ..followRedirects = false
             ..headers.addAll({
+              if (SupabaseConfig.hostedSeller) 'apikey': SupabaseConfig.publishableKey,
               'content-type': 'application/json',
               'authorization': 'Bearer ${session.accessToken}',
             })
