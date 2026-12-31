@@ -441,15 +441,20 @@ class SupabaseRestService {
 
   Future<List<BundleItem>> fetchBundleItems(String productId) async {
     final id = _validatedUuid(productId, fallback: 'Produk tidak ditemukan.');
+    const cover = SupabaseConfig.localShop ? _coverSelect : '';
     const componentSelect =
         'id,name,slug,description,price,stock,reserved_stock,image_url,'
         'is_active,created_at,sku,category_id,weight_grams,unit_label,'
-        'is_bundle,is_demo';
+        'is_bundle,is_demo$cover';
     final response = await client.get(
       SupabaseConfig.restUri('bundle_items', {
         'select':
             'bundle_product_id,component_product_id,quantity,component:products!bundle_items_component_product_id_fkey($componentSelect)',
         'bundle_product_id': 'eq.$id',
+        if (SupabaseConfig.localShop) ...{
+          'component.product_images.order': 'sort_order.asc,id.asc',
+          'component.product_images.limit': '1',
+        },
         'order': 'component_product_id.asc',
         'limit': '50',
       }),
@@ -457,7 +462,7 @@ class SupabaseRestService {
     );
     return _decodeList(response)
         .whereType<Map<String, dynamic>>()
-        .map(BundleItem.fromJson)
+        .map((row) => BundleItem.fromJson(row, galleryOrigin: _galleryOrigin))
         .toList(growable: false);
   }
 

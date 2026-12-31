@@ -7,6 +7,7 @@ import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../core/widgets/product_artwork_placeholder.dart';
+import '../../core/widgets/product_thumbnail.dart';
 import '../../data/models/product.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
@@ -442,12 +443,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             children: _controller.bundleItems
                 .map(
                   (item) => ListTile(
-                    leading: const Icon(Icons.inventory_2_outlined),
+                    leading: ProductThumbnail(
+                      product: item.component,
+                      size: 44,
+                    ),
                     title: Text(
                       item.component?.name ?? 'Komponen belum tersedia',
                     ),
                     subtitle: Text(
-                      'Jumlah ${item.quantity} ${item.component?.unitLabel ?? 'unit'}',
+                      OngkirinFormatters.bundleQuantity(
+                        item.quantity,
+                        item.component?.unitLabel,
+                      ),
                     ),
                   ),
                 )

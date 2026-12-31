@@ -16,4 +16,14 @@ abstract final class OngkirinFormatters {
     if (value == null) return 'Berat belum tersedia';
     return '${NumberFormat.decimalPattern('id_ID').format(value)} g';
   }
+
+  static String bundleQuantity(int quantity, String? unitLabel) {
+    final unit = unitLabel?.trim() ?? '';
+    if (unit.isEmpty) return '$quantity unit';
+    if (unit.startsWith('1 ')) return '$quantity ${unit.substring(2).trim()}';
+    if (RegExp(r'^\d').hasMatch(unit)) {
+      return quantity == 1 ? unit : '$quantity × $unit';
+    }
+    return '$quantity $unit';
+  }
 }

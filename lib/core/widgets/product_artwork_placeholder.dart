@@ -44,7 +44,8 @@ class ProductArtworkPlaceholder extends StatelessWidget {
         name.contains('sheet')) {
       return Icons.layers_outlined;
     }
-    if (name.contains('printer') || name.contains('thermal')) {
+    if (name.contains('printer') ||
+        (name.contains('thermal') && !name.contains('label'))) {
       return Icons.print_outlined;
     }
     if (name.contains('mailer') || name.contains('amplop')) {
@@ -73,9 +74,6 @@ class ProductArtworkPlaceholder extends StatelessWidget {
   }
 
   static Color _colorFor(String name) {
-    if (name.contains('printer') || name.contains('thermal')) {
-      return AppColors.teal700;
-    }
     if (name.contains('bubble') || name.contains('wrap')) {
       return const Color(0xFF2563EB);
     }
