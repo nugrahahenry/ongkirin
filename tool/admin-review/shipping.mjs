@@ -41,23 +41,55 @@ export function shippingSamples(write = sql) {
   };
 }
 
+// Deduplicate pairs, not just IDs. Conflicting codes must reach quarantine
+// even when returned in the same search. No timestamps or lookup history.
+export function cityBatch(write = sql) {
+  const pending = new Set();
+  return {
+    observe(pairs) {
+      if (!Array.isArray(pairs) || pairs.length>1000 ||
+          !pairs.every(row => Array.isArray(row) && row.length===2 &&
+            Number.isInteger(row[0]) && row[0]>0 && row[0]<=2147483647 &&
+            typeof row[1]==='string' && /^[1-9][0-9]{3}$/.test(row[1]))) return false;
+      if (pending.size+pairs.length>5000) return false;
+      for (const [id,code] of pairs) pending.add(`(${id},'${code}')`);
+      return true;
+    },
+    flush() {
+      if (!pending.size) return;
+      try {
+        write('select review_local.register_city(id,code) from (values '+
+          [...pending].sort().join(',')+') refs(id,code);','Referensi kota A5');
+        pending.clear();
+      } catch {
+        console.warn('Referensi kota belum tersimpan. Akan dicoba lagi.');
+      }
+    },
+  };
+}
+
 export function startShippingProxy() {
   const samples = shippingSamples();
+  const cities = cityBatch();
+  const flush = () => { samples.flush(); cities.flush(); };
   const child = fork(join(root,'proxy','server.mjs'), [], {
     windowsHide: true, silent: true, execArgv: [],
     env: {
       PROXY_HOST: '127.0.0.1', PORT: '8787', ONGKIRIN_REVIEW_TIMING_IPC: '1',
+      ONGKIRIN_REVIEW_CITIES_IPC: '1',
       RAJAONGKIR_API_KEY: process.env.RAJAONGKIR_API_KEY || '',
     },
   });
   child.stdout.resume();
   child.stderr.resume();
   let stopping = false;
-  const timer = setInterval(samples.flush, 5000);
+  const timer = setInterval(flush, 5000);
   child.on('message', sample => {
     if (typeof sample?.ready === 'boolean') {
       console.log(sample.ready ? 'Proxy Cek Ongkir terhubung di 127.0.0.1:8787.'
         : 'Proxy aktif tanpa kunci RajaOngkir. Periksa proxy/.env.');
+    } else if (sample?.cities && Object.keys(sample).length === 1) {
+      if (!cities.observe(sample.cities)) console.warn('Batch referensi kota ditolak.');
     } else {
       samples.observe(sample);
     }
@@ -67,13 +99,13 @@ export function startShippingProxy() {
     clearInterval(timer);
     if (!stopping) {
       console.warn('Proxy Cek Ongkir berhenti. Periksa port 8787.');
-      samples.flush();
+      flush();
     }
   });
   return () => {
     stopping = true;
     clearInterval(timer);
     if (child.exitCode == null && child.signalCode == null) child.kill();
-    samples.flush();
+    flush();
   };
 }

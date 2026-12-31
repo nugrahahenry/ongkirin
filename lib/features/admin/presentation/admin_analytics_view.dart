@@ -368,7 +368,7 @@ class _ShoppingReportState extends State<_ShoppingReport> {
         Text(
           scenario
               ? 'Contoh 7 hari dari kelompok pesanan sintetis yang terpisah dari perjalanan belanja.'
-              : 'Hanya pesanan lunas dengan data terverifikasi. Kelompok kecil disembunyikan.',
+              : 'Pesanan lunas sejak toko terdaftar untuk analitik. Kelompok kecil dan data yang belum lengkap disembunyikan.',
           style: AdminTokens.sectionSubtitleStyle,
         ),
         const SizedBox(height: 12),
@@ -394,11 +394,42 @@ class _ShoppingReportState extends State<_ShoppingReport> {
 
 // Only verified BPS city codes get names. Never guess from a postcode or an address.
 String _city(String code) => switch (code) {
+  '3101' => 'Kepulauan Seribu',
   '3171' => 'Jakarta Selatan',
+  '3172' => 'Jakarta Timur',
+  '3173' => 'Jakarta Pusat',
+  '3174' => 'Jakarta Barat',
+  '3175' => 'Jakarta Utara',
+  '3201' => 'Kab. Bogor',
+  '3202' => 'Kab. Sukabumi',
+  '3204' => 'Kab. Bandung',
+  '3206' => 'Kab. Tasikmalaya',
+  '3209' => 'Kab. Cirebon',
+  '3216' => 'Kab. Bekasi',
+  '3217' => 'Bandung Barat',
+  '3271' => 'Bogor',
+  '3272' => 'Sukabumi',
   '3273' => 'Bandung',
+  '3274' => 'Cirebon',
   '3275' => 'Bekasi',
+  '3276' => 'Depok',
+  '3277' => 'Cimahi',
+  '3278' => 'Tasikmalaya',
+  '3322' => 'Kab. Semarang',
+  '3372' => 'Surakarta',
+  '3374' => 'Semarang',
+  '3471' => 'Yogyakarta',
+  '3507' => 'Kab. Malang',
+  '3515' => 'Sidoarjo',
+  '3573' => 'Malang',
   '3578' => 'Surabaya',
-  _ => 'Kota $code',
+  '3603' => 'Kab. Tangerang',
+  '3604' => 'Kab. Serang',
+  '3671' => 'Tangerang',
+  '3672' => 'Cilegon',
+  '3673' => 'Serang',
+  '3674' => 'Tangerang Selatan',
+  _ => 'Wilayah $code',
 };
 
 String _carrier(String code) => switch (code) {

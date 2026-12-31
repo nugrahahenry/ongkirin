@@ -90,11 +90,14 @@ yang diminta dan objek `data` berikut.
   error. Permintaan yang ditolak sebelum fetch tidak dihitung. Pengukuran Admin
   mencakup POST A1–A4 berstatus 200 atau 5xx termasuk smoke awal. Analitik
   tidak mengukur dirinya sendiri. Tanpa sampel berhasil, nilai P95 adalah null.
-- Proxy hanya mengirim hasil dan milidetik melalui IPC ke proses induk.
+- Sampel kinerja proxy hanya mengirim hasil dan milidetik melalui IPC ke proses induk.
   Buffer 250 sampel, ID acak untuk retry, penulisan setiap lima detik.
   Kegagalan telemetri tidak menahan jawaban tarif. Sampel dapat hilang saat
   buffer penuh atau proses berhenti paksa. Saat startup A5 membuang sampel
   yang lebih lama dari 90 hari.
+- Mode `--with-proxy` juga mengirim kamus ID lokasi dan kode BPS lewat
+  pesan IPC terpisah. Tidak ada identitas, kata pencarian, alamat, atau
+  relasi ke sampel kinerja. Lihat [sumber privat A5](marketing_events_local.md#referensi-privat-a5).
 - Di A5, [kunjungan dan pesanan](marketing_events_local.md) menyediakan empat
   agregat saat operator membaca laporan. Objek opsional `scenario` berisi
   data sintetis terpisah. Dua contoh independen memakai penyebut berbeda.

@@ -33,6 +33,11 @@ pembelian ulang seller. Skenario memakai kelompok sintetis terpisah dan
 tidak menambah penjualan, stok atau pesanan. Lihat
 [sumber dan batas pengumpulan](supabase/verification/marketing_events_local.md).
 
+Checkout v2 toko A5 yang terdaftar otomatis mencatat bukti kategori dan
+status seller. Mode `--with-proxy` mengenali referensi kota dari hasil
+pencarian RajaOngkir. Baca [cara menyiapkan referensi privat](supabase/verification/marketing_events_local.md#referensi-privat-a5)
+untuk klasifikasi akun, pemetaan tambahan, dan batas waktu laporan.
+
 ## ✨ Pengalaman utama
 
 | Langkah | Yang dilakukan | Hasil di layar |

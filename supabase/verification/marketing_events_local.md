@@ -48,10 +48,8 @@ untuk menetapkan kota, kategori stok atau status seller.
   menyembunyikan seluruh distribusi sebelum pemilihan lima teratas.
   Jika jumlah seri, urutkan menurut asal, tujuan lalu kode kurir. Skala
   grafik memakai jumlah tertinggi karena lima teratas bisa hanya sebagian
-  dari total pesanan. Label untuk 3171, 3273 dan 3275 mengikuti
-  [referensi kabupaten/kota BPS](https://sirusa.web.bps.go.id/metadata/variabel/d4636499-9582-eb8e-8cdd-1b6a09cfb1c9)
-  dan 3578 mengikuti [daftar wilayah BPS](https://sirusa.bps.go.id/sirusa/variabel/93d4004d-5275-b1f8-9dc3-626154b64a21).
-  Kode lainnya tampil sebagai kode. Kode BPS berbeda dari ID lokasi RajaOngkir.
+  dari total pesanan. Label memakai [referensi kabupaten/kota BPS](https://sirusa.web.bps.go.id/metadata/variabel/d4636499-9582-eb8e-8cdd-1b6a09cfb1c9).
+  Wilayah di luar kamus tampil dengan kode. Kode BPS berbeda dari ID lokasi RajaOngkir.
 - **Pembelian ulang seller** menghitung penjual unik sejak pembelian
   kategori stok pertama yang memenuhi syarat di seluruh riwayat cohort.
   Jendela pembelian pertama digeser 30 hari penuh ke belakang dari rentang
@@ -65,17 +63,78 @@ untuk menetapkan kota, kategori stok atau status seller.
   policy dan tanpa akses tabel dari role API. Kategori kosong berarti
   sudah ditinjau tetapi tidak ada kategori yang memenuhi syarat.
   Tidak ada klasifikasi berdasarkan nama, alamat, role admin, atau kategori
-  produk terkini. Lima fixture toko awal tidak membawa bukti ini. Sebelum
-  terhubung ke data operasional, owner perlu menyetujui definisi seller,
-  kategori restock, pemetaan kota dan cakupan riwayat. Belum ada pengisian
-  otomatis untuk pesanan di luar skenario.
+  produk terkini. Lima fixture awal memakai kurir sintetis dan tidak memiliki
+  ID tujuan pada alamat. Kartu penjualan mempertahankan histori awal.
+  Grafik rute dan retensi hanya mencakup checkout sejak pendaftaran toko.
+
+### Referensi privat A5
+
+1. Jalankan `node tool/admin-local.mjs --with-proxy`. Runner mendaftarkan
+   toko A5-LOCAL yang sudah disetujui. Trigger lokal membaca checkout baru
+   setelah E3 mengunci produk dan menyimpan semua item. Perlu kecocokan
+   toko, persetujuan alamat fasilitas, akun, quote dan request. ID asal
+   dan tujuan juga harus sama dengan lokasi toko serta alamat milik pembeli
+   saat checkout. Bila pencatatan gagal, checkout tetap berjalan dan
+   PostgreSQL memberi peringatan `A5_ORDER_CAPTURE_FAILED` dengan SQLSTATE.
+2. Saat proxy menerima respons sukses [pencarian domestik RajaOngkir](https://www.rajaongkir.com/docs/shipping-cost/endpoint-rajaongkir-for-search-base/search-destination-rajaongkir),
+   [kamus lokal](../../proxy/city-reference.mjs) mencocokkan provinsi dan
+   kabupaten/kota untuk 35 wilayah di Jawa. Contohnya, Bandung tanpa jenis
+   wilayah tetap tidak dikenal. Nama dengan penanda Kota Bandung atau
+   Kabupaten Bandung dapat dibedakan. Proses induk menerima hanya pasangan
+   ID lokasi dan kode BPS, tanpa timestamp, sesi atau teks pencarian. Batch
+   dikirim tiap lima detik. Tidak ada pencarian tambahan. ID yang memetakan
+   ke dua kode masuk karantina sampai ditinjau. Pemetaan terlambat dapat
+   melengkapi pesanan yang lolos pemeriksaan pasangan ID saat checkout.
+3. Klasifikasi akun berasal dari keputusan terverifikasi per akun di
+   [registri privat](../../tool/admin-review/order-sources.sql). Keputusan
+   terakhir yang efektif saat checkout menentukan status seller. Keputusan
+   baru dengan waktu berbeda dapat mencabut status untuk pembelian berikutnya.
+   Status yang sudah diketahui tersimpan pada order. Keputusan yang datang
+   terlambat hanya melengkapi status yang belum diketahui. Akun tanpa
+   keputusan tetap tidak dikenal. Role Auth dan hak akses tidak berubah.
+4. Kategori restock lokal mencakup kemasan, pelindung, perekat dan label
+   branding. Alat seller, gift hampers dan bundling dikecualikan.
+   Kategori baru perlu ditinjau. Daftar kategori dari SKU tersimpan pada
+   saat checkout, sehingga edit katalog tidak memindahkan pembelian lama.
+5. Pilih **Data toko** dan **Muat ulang analitik**. Transaksi hari ini
+   baru dapat masuk setelah pergantian hari UTC. Syarat jumlah pembeli
+   dan periode pengamatan tetap berlaku. Tidak ada pemberian status
+   seller otomatis dari perilaku belanja.
+
+#### Impor referensi terverifikasi
+
+Simpan berkas JSON privat di luar Git. Gunakan UUID akun A5 lokal,
+tanpa email, nomor telepon, koordinat, nama, password atau token.
+Objek dapat berisi satu atau kedua array berikut, maksimal 5.000 baris.
+
+| Array | Field wajib per baris |
+|---|---|
+| `accounts` | `account` UUID, `classification` bernilai `seller` atau `consumer`, `effective_at` UTC dalam format `YYYY-MM-DDTHH:mm:ssZ` sesuai bukti, tidak di masa depan |
+| `cities` | `location_id` integer dari pencarian domestik, `city_code` string empat digit dari referensi BPS yang sudah diverifikasi pemilik |
+
+Jangan menetapkan kota pada ID sintetis atau menebak tanggal mulai seller.
+Cek isi berkas yang sudah disetujui melalui stdin. Contoh PowerShell berikut
+menggunakan nama berkas pilihan di direktori pengguna.
+
+```powershell
+Get-Content -Raw "$HOME/ongkirin-a5-private.json" | node tool/admin-review/import-commerce.mjs --check
+```
+
+Mode `--check` menguji transaksi lalu rollback. Untuk menyimpan hanya di A5,
+ganti dengan `--apply-local` setelah verifikasi. Pengulangan identik aman.
+Konflik pada akun dan waktu yang sama, referensi bertentangan, akun yang
+tidak ada, dan field tak dikenal membatalkan seluruh batch. Impor ini tidak
+mengubah profil, pembayaran, pesanan atau konfigurasi produksi. Persetujuan
+owner untuk sumber, klasifikasi dan kebijakan retensi hosted tetap diperlukan.
 
 [Skenario pesanan](../../tool/admin-review/commerce-scenario.sql) terpisah
 dari contoh 60 kunjungan. Runner memanggil checkout dan rekonsiliasi E3
 dengan fixture di subtransaksi PostgreSQL. Contoh 7 hari menghasilkan 61
 pesanan dari 60 pembeli, empat kombinasi rute dan kurir, serta 16 pembeli
 ulang dari 40 penjual yang telah menyelesaikan 30 hari pengamatan.
-Pengujian meliputi pengulangan transaksi, kategori berbeda, batas waktu
+Uji melewati trigger checkout yang sama dan memeriksa jalur Data toko
+melalui RPC admin sebelum rollback. Pengujian meliputi perubahan katalog,
+referensi terlambat, karantina konflik, pengulangan transaksi, kategori berbeda, batas waktu
 tepat dan terlambat satu detik, penjual yang belum cukup lama, konflik
 quote, kelompok kecil dan bukti hilang. Semua baris contoh dibatalkan
 sebelum penyimpanan hasil agregat. Tidak ada panggilan ke provider.

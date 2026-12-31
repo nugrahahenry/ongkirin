@@ -254,6 +254,38 @@ void main() {
     expect(sales.retention, [60, 20]);
   });
 
+  testWidgets(
+    'distinguishes BPS cities from regencies without guessing names',
+    (tester) async {
+      final sales = (await _repository(
+        overrides: {
+          'paid_orders': 34,
+          'corridors': [
+            ['3173', '3273', 'jne', 13],
+            ['3173', '3204', 'jne', 11],
+            ['3173', '9999', 'jnt', 10],
+          ],
+        },
+      ).fetchMarketingAnalytics(7)).data;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AdminAnalyticsView(
+                phase: AdminReadPhase.ready,
+                marketing: sales,
+                canReadMarketing: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Jakarta Pusat → Bandung'), findsOneWidget);
+      expect(find.text('Jakarta Pusat → Kab. Bandung'), findsOneWidget);
+      expect(find.text('Jakarta Pusat → Wilayah 9999'), findsOneWidget);
+    },
+  );
+
   testWidgets('reports crossing UTC midnight require a fresh pair', (
     tester,
   ) async {

@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { cityReferences } from './city-reference.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const envPath = path.join(here, '.env');
@@ -20,6 +21,7 @@ const host = process.env.PROXY_HOST || '127.0.0.1';
 // Only a loopback child of the Admin launcher can emit server-side timings.
 const recordTimings = host === '127.0.0.1' && process.connected &&
   process.env.ONGKIRIN_REVIEW_TIMING_IPC === '1';
+const recordCities = recordTimings && process.env.ONGKIRIN_REVIEW_CITIES_IPC === '1';
 function report(message) {
   if (!recordTimings || !process.connected) return;
   process.send(message, (error) => {
@@ -260,6 +262,19 @@ async function forwardRajaOngkir(request, response, requestUrl) {
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
     });
     response.end(payload);
+    // Only the trusted provider response, after the browser response has ended.
+    // No address, query string, user/session ID or provider payload crosses IPC.
+    if (recordCities && requestUrl.pathname === '/api/v1/destination/domestic-destination' &&
+        upstream.status === 200 && payload.length <= 1024 * 1024) {
+      setImmediate(() => {
+        try {
+          const cities = cityReferences(JSON.parse(payload.toString('utf8')));
+          if (cities.length) report({cities});
+        } catch {
+          console.warn('Referensi kota tidak dapat dibaca.');
+        }
+      });
+    }
   } catch {
     const timedOut = controller.signal.aborted;
     if (timedOut) outcome = 'timeout';
