@@ -21,11 +21,49 @@ alter table review_local.fulfillment_events enable row level security;
 revoke all on review_local.shipping_operators, review_local.fulfillment_events
   from public, anon, authenticated, service_role;
 
-create or replace function review_local.fulfillment_request(
-  p_user_id uuid, p_session_id uuid, p_operation text, p_order_id uuid
+create table if not exists review_local.waybills (
+  order_id uuid primary key references public.orders(id),
+  courier text not null,
+  awb text not null check (awb ~ '^[A-Z0-9][A-Z0-9-]{2,38}[A-Z0-9]$'),
+  actor uuid not null,
+  recorded_at timestamptz not null default clock_timestamp(),
+  at_dispatch boolean not null,
+  unique (courier,awb)
+);
+alter table review_local.waybills enable row level security;
+revoke all on review_local.waybills from public,anon,authenticated,service_role;
+
+create or replace function review_local.fulfillment_auth(p_user_id uuid,p_session_id uuid,p_staff boolean)
+returns text language plpgsql security definer set search_path='' as $$
+begin
+  perform 1 from auth.sessions s join auth.users u on u.id=s.user_id
+    where s.id=p_session_id and s.user_id=p_user_id and u.email_confirmed_at is not null
+      and (s.not_after is null or s.not_after>now()) and (u.banned_until is null or u.banned_until<=now())
+    for share of s,u;
+  if not found then return 'auth_required'; end if;
+  if p_staff then
+    perform 1 from public.profiles p
+      join review_local.shipping_operators a on a.operator_id=p.id
+      join ongkirin_admin.operator_capabilities c on c.operator_id=p.id and c.operation='ADM-ORDER-D'
+      where p.id=p_user_id and p.role='admin' for share of p,a,c;
+  else
+    perform 1 from public.profiles where id=p_user_id and role='user' for share;
+  end if;
+  if not found then return 'forbidden'; end if;
+
+  return null;
+end $$;
+revoke all on function review_local.fulfillment_auth(uuid,uuid,boolean) from public,anon,authenticated,service_role;
+
+create or replace function review_local.dispatch_request(
+  p_user_id uuid, p_session_id uuid, p_operation text, p_order_id uuid, p_awb text
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  staff boolean := p_operation in ('ADM-FULFILLMENT','ADM-SHIP');
+  staff boolean := p_operation in ('ADM-FULFILLMENT','ADM-SHIP','ADM-RESI');
+  denial text;
+  waybill review_local.waybills;
+  paid_at timestamptz;
+  first_dispatch boolean := false;
   item public.orders;
   sent timestamptz;
   received timestamptz;
@@ -35,20 +73,12 @@ begin
     (not staff and p_operation not in ('SHOP-FULFILLMENT','SHOP-RECEIVE'))
     then return '{"outcome":"invalid_request"}'; end if;
 
-  perform 1 from auth.sessions s join auth.users u on u.id=s.user_id
-    where s.id=p_session_id and s.user_id=p_user_id and u.email_confirmed_at is not null
-      and (s.not_after is null or s.not_after>now()) and (u.banned_until is null or u.banned_until<=now())
-    for share of s,u;
-  if not found then return '{"outcome":"auth_required"}'; end if;
-  if staff then
-    perform 1 from public.profiles p
-      join review_local.shipping_operators a on a.operator_id=p.id
-      join ongkirin_admin.operator_capabilities c on c.operator_id=p.id and c.operation='ADM-ORDER-D'
-      where p.id=p_user_id and p.role='admin' for share of p,a,c;
-  else
-    perform 1 from public.profiles where id=p_user_id and role='user' for share;
-  end if;
-  if not found then return '{"outcome":"forbidden"}'; end if;
+  denial:=review_local.fulfillment_auth(p_user_id,p_session_id,staff);
+  if denial is not null then return jsonb_build_object('outcome',denial); end if;
+  if p_awb is not null and (p_operation not in ('ADM-SHIP','ADM-RESI') or
+       p_awb !~ '^[A-Z0-9][A-Z0-9-]{2,38}[A-Z0-9]$')
+    or (p_operation='ADM-RESI' and p_awb is null)
+    then return '{"outcome":"invalid_request"}'; end if;
 
   -- Only enrolled E3 checkouts from the local store batch. A store flag alone
   -- cannot authorize an order. Serialize with reconciliation and other clicks.
@@ -98,9 +128,27 @@ begin
   if (sent is null)<>(item.status='processing') or (received is not null)<>(item.status='completed')
     or received<sent then return conflict; end if;
 
+  select min(e.processed_at) into paid_at from public.e3_payment_events e
+    join public.e3_payment_sessions s on s.order_id=e.order_id
+    where e.order_id=item.id and e.result='applied' and e.gross_amount=item.total
+      and e.provider_transaction_id=s.provider_transaction_id and e.observed_status in ('capture','settlement');
+  if paid_at is null or paid_at<item.created_at or sent<paid_at then return conflict; end if;
+
+  select * into waybill from review_local.waybills where order_id=item.id;
+  if p_operation='ADM-RESI' and sent is null then return conflict; end if;
+  if p_awb is not null then
+    if nullif(btrim(item.courier_code),'') is null
+      or (waybill.awb is not null and waybill.awb<>p_awb)
+      or (waybill.awb is null and (received is not null or (sent is not null and p_operation='ADM-SHIP')))
+      then return conflict; end if;
+  elsif p_operation='ADM-SHIP' and waybill.at_dispatch then
+    return conflict;
+  end if;
+
   -- Each irreversible action has one natural idempotency key per order.
   -- Replays return the current state even if the buyer has already confirmed.
   if p_operation='ADM-SHIP' and sent is null then
+    first_dispatch:=true;
     insert into review_local.fulfillment_events(order_id,action,actor)
       values(item.id,'ship',p_user_id) returning occurred_at into sent;
     update public.orders set status='shipped',updated_at=sent where id=item.id returning status into item.status;
@@ -110,9 +158,35 @@ begin
       values(item.id,'receive',p_user_id) returning occurred_at into received;
     update public.orders set status='completed',updated_at=received where id=item.id returning status into item.status;
   end if;
+  if p_awb is not null and waybill.awb is null then
+    insert into review_local.waybills(order_id,courier,awb,actor,at_dispatch)
+      values(item.id,lower(btrim(item.courier_code)),p_awb,p_user_id,first_dispatch)
+      returning * into waybill;
+  end if;
   return jsonb_build_object('outcome','ready','as_of',clock_timestamp(),'data',
-    jsonb_build_object('order_id',item.id,'status',item.status,'shipped_at',sent,'received_at',received));
+    jsonb_build_object('order_id',item.id,'status',item.status,'created_at',item.created_at,
+      'paid_at',paid_at,'shipped_at',sent,'received_at',received,'awb',waybill.awb,
+      'awb_added_at',case when not waybill.at_dispatch then waybill.recorded_at end));
+exception when unique_violation then
+  -- Roll back the status and ship event if another order already has this waybill.
+  return conflict;
 end $$;
+
+-- Preserve the original four-parameter route for existing local installs.
+create or replace function review_local.fulfillment_request(
+  p_user_id uuid,p_session_id uuid,p_operation text,p_order_id uuid
+) returns jsonb language sql security invoker set search_path='' as $$
+  select review_local.dispatch_request(p_user_id,p_session_id,p_operation,p_order_id,null)
+$$;
+create or replace function public.review_dispatch_v1(
+  p_user_id uuid,p_session_id uuid,p_operation text,p_order_id uuid,p_awb text
+) returns jsonb language sql security invoker set search_path='' as $$
+  select review_local.dispatch_request(p_user_id,p_session_id,p_operation,p_order_id,p_awb)
+$$;
+revoke all on function review_local.dispatch_request(uuid,uuid,text,uuid,text),
+  public.review_dispatch_v1(uuid,uuid,text,uuid,text) from public,anon,authenticated;
+grant execute on function review_local.dispatch_request(uuid,uuid,text,uuid,text),
+  public.review_dispatch_v1(uuid,uuid,text,uuid,text) to service_role;
 
 create or replace function public.review_fulfillment_v1(
   p_user_id uuid,p_session_id uuid,p_operation text,p_order_id uuid

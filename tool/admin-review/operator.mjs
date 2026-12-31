@@ -213,6 +213,14 @@ export async function prepareOperator(key) {
     await checkFulfillment(buyer.token,"SHOP-RECEIVE",404);
     sql(readFileSync(new URL("./fulfillment-scenario.sql",import.meta.url),"utf8"),
       "Pengiriman dan konfirmasi penerimaan A5");
+    for (const [user,operation,status] of [[buyer,"SHOP-INBOX",200],[buyer,"ADM-INBOX",403],[admin,"ADM-INBOX",200]]) {
+      const res=await submit("/functions/v1/order-fulfillment-v1",key,{operation,unread:false},user.token);
+      const body=await res.json();
+      if (res.status!==status || (status===200 && (!Array.isArray(body.data?.items) ||
+          /"awb"|user_id|address|recipient|phone|transaction_id/i.test(JSON.stringify(body.data)) ||
+          (user===buyer && body.data.items.length!==0)))) throw new Error("Kotak notifikasi A5 "+operation+" HTTP "+res.status);
+    }
+    console.log("PASS resi, lini masa, isolasi notifikasi, penanda baca dan replay.");
     await smokeShop(key,buyer,applicant);
     const checkRevokedReviewer=await smokeSeller({key,admin,buyer,submit});
     sql(readFileSync(new URL("./marketing-scenario.sql",import.meta.url),"utf8"),

@@ -1,24 +1,63 @@
 import {handleAdminOperation, isUuid} from "../_shared/admin_read.mjs";
 
+const events = ["processing", "shipped", "waybill", "completed"];
+const validAwb = value => typeof value === "string" && /^[A-Z0-9][A-Z0-9-]{2,38}[A-Z0-9]$/.test(value);
+const validDate = value => typeof value === "string" && Number.isFinite(Date.parse(value));
+const iso = value => value === null ? null : new Date(value).toISOString();
+
 function scopeFor(operation) {
-  if (["ADM-FULFILLMENT", "ADM-SHIP"].includes(operation)) return "isolated_demo";
-  if (["SHOP-FULFILLMENT", "SHOP-RECEIVE"].includes(operation)) return "own";
+  if (["ADM-FULFILLMENT", "ADM-SHIP", "ADM-RESI", "ADM-INBOX", "ADM-READ"].includes(operation)) return "isolated_demo";
+  if (["SHOP-FULFILLMENT", "SHOP-RECEIVE", "SHOP-INBOX", "SHOP-READ"].includes(operation)) return "own";
   return null;
 }
 
-function project({order_id, status, shipped_at, received_at}, {parameters, operation}) {
-  if (order_id !== parameters.p_order_id ||
-      !["processing", "shipped", "completed"].includes(status) ||
+function parameters(body) {
+  const {operation, order_id, kind, unread, awb} = body;
+  const count = Object.keys(body).length;
+  const anchor = isUuid(order_id) && events.includes(kind);
+  if (operation.endsWith("-INBOX")) {
+    if (typeof unread !== "boolean" || !(count === 2 || (count === 4 && anchor))) return null;
+    return {p_order_id: order_id ?? null, p_kind: kind ?? null, p_unread: unread};
+  }
+  if (operation.endsWith("-READ")) {
+    return count === 3 && anchor ? {p_order_id: order_id, p_kind: kind, p_unread: null} : null;
+  }
+  if (!isUuid(order_id)) return null;
+  if (count === 2 && operation !== "ADM-RESI") return {p_order_id: order_id.toLowerCase(), p_awb: null};
+  if (count !== 3 || !["ADM-SHIP","ADM-RESI"].includes(operation) || !validAwb(awb)) return null;
+  return {p_order_id: order_id.toLowerCase(), p_awb: awb};
+}
+
+function projectInbox(data, input) {
+  const {items, unread_count, has_more} = data;
+  if (!Array.isArray(items) || items.length > 20 || typeof has_more !== "boolean" ||
+      (has_more && items.length !== 20) || !Number.isSafeInteger(unread_count) || unread_count < 0) return null;
+  const rows = [];
+  for (const {order_id, invoice_number, at_time, kind, unread} of items) {
+    if (!isUuid(order_id) || typeof invoice_number !== "string" || !/^ONG-E3-\d{17}-[A-F0-9]{8}$/.test(invoice_number) ||
+        !validDate(at_time) || !events.includes(kind) || typeof unread !== "boolean" || (input.p_unread && !unread)) return null;
+    rows.push({order_id, invoice_number, at_time: iso(at_time), kind, unread});
+  }
+  return {items: rows, unread_count, has_more};
+}
+
+function project(data, {parameters: input, operation}) {
+  if (operation.endsWith("-INBOX")) return projectInbox(data, input);
+  if (operation.endsWith("-READ")) return data.marked === true ? {marked:true} : null;
+  const {order_id,status,created_at,paid_at,shipped_at,received_at,awb,awb_added_at} = data;
+  if (order_id !== input.p_order_id || !["processing","shipped","completed"].includes(status) ||
       (operation === "SHOP-RECEIVE" && status !== "completed") ||
-      (operation === "ADM-SHIP" && status === "processing")) return null;
-  const valid = value => typeof value === "string" && Number.isFinite(Date.parse(value));
-  if (status === "processing" ? shipped_at !== null : !valid(shipped_at)) return null;
-  if (status === "completed"
-    ? !valid(received_at) || Date.parse(received_at) < Date.parse(shipped_at)
-    : received_at !== null) return null;
-  return {order_id, status,
-    shipped_at: shipped_at && new Date(shipped_at).toISOString(),
-    received_at: received_at && new Date(received_at).toISOString()};
+      (operation === "ADM-SHIP" && status === "processing") ||
+      (input.p_awb !== null && input.p_awb !== awb) ||
+      (awb !== null && (!validAwb(awb) || status === "processing")) ||
+      (awb_added_at !== null && (!awb || !validDate(awb_added_at))) ||
+      !validDate(created_at) || !validDate(paid_at)) return null;
+  if (status === "processing" ? shipped_at !== null : !validDate(shipped_at)) return null;
+  if (status === "completed" ? !validDate(received_at) : received_at !== null) return null;
+  const points = [created_at,paid_at,shipped_at,awb_added_at,received_at].filter(Boolean).map(Date.parse);
+  if (points.some((time,i) => i > 0 && time < points[i-1])) return null;
+  return {order_id,status,awb,created_at:iso(created_at),paid_at:iso(paid_at),
+    shipped_at:iso(shipped_at),awb_added_at:iso(awb_added_at),received_at:iso(received_at)};
 }
 
 export function handleFulfillment(request, deps) {
@@ -30,8 +69,6 @@ export function handleFulfillment(request, deps) {
       deps.issuer === "http://127.0.0.1:56821/auth/v1" && (!origin || origin === frontendOrigin),
   }, {
     version: 1, maxBodyBytes: 512, scopeFor,
-    readParameters: body => Object.keys(body).length === 2 && isUuid(body.order_id)
-      ? {p_order_id: body.order_id.toLowerCase()} : null,
-    projectData: project,
+    readParameters: parameters, projectData: project,
   });
 }

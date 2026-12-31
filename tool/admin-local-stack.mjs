@@ -191,6 +191,7 @@ function migrate() {
   sql(readFileSync(join(root,"tool/admin-review/commerce.sql"),"utf8"),"Agregat rute dan retensi A5");
   sql(readFileSync(join(root,"tool/admin-review/marketing.sql"),"utf8"),"Event pemasaran A5");
   sql(readFileSync(join(root,"tool/admin-review/fulfillment.sql"),"utf8"),"Pemenuhan pesanan A5");
+  sql(readFileSync(join(root,"tool/admin-review/order-inbox.sql"),"utf8"),"Notifikasi pesanan A5");
   sql("notify pgrst,'reload schema';","Refresh skema");
 }
 

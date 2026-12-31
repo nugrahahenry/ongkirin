@@ -31,17 +31,17 @@ async function send(body, data={}, overrides={}, origin="http://127.0.0.1:5194")
 
 const ship={operation:"ADM-SHIP",order_id:target};
 const receive={...ship,operation:"SHOP-RECEIVE"};
-const sent={order_id:target,status:"shipped",shipped_at:"2026-12-31T12:00:00.000Z",received_at:null};
+const sent={order_id:target,awb:null,awb_added_at:null,created_at:"2026-12-30T00:00:00.000Z",paid_at:"2026-12-30T01:00:00.000Z",status:"shipped",shipped_at:"2026-12-31T12:00:00.000Z",received_at:null};
 const done={...sent,status:"completed",received_at:"2026-12-31T12:10:00.000Z"};
 
-test("fulfillment exposes only status and server timestamps for the requested order",async()=>{
+test("fulfillment exposes only allowed timeline and waybill data for the requested order",async()=>{
   for (const [op,data,scope] of [
     ["ADM-FULFILLMENT",done,"isolated_demo"],["ADM-SHIP",sent,"isolated_demo"],
     ["ADM-SHIP",done,"isolated_demo"],["SHOP-FULFILLMENT",sent,"own"],["SHOP-RECEIVE",done,"own"],
   ]) {
     const {input,status,result}=await send({...ship,operation:op},data);
     assert.equal(status,200);
-    assert.deepEqual(input,{p_session_id:sid,p_user_id:actor,p_order_id:target,p_operation:op});
+    assert.deepEqual(input,{p_session_id:sid,p_user_id:actor,p_order_id:target,p_operation:op,p_awb:null});
     assert.deepEqual(result.data,data);
     assert.equal(result.scope_label,scope);
   }
@@ -70,4 +70,34 @@ test("no success for another order, impossible timeline or incomplete transition
     {...done,received_at:"2026-12-29T00:00:00Z"},{...done,shipped_at:null}]) {
     assert.equal((await send(receive,data)).status,503);
   }
+});
+
+test("only operators can supply a validated dispatch or subsequent waybill",async()=>{
+  for(const operation of ["ADM-SHIP","ADM-RESI"]) {
+    const {status,input,result}=await send({...ship,operation,awb:"TEST-0123"},{...sent,awb:"TEST-0123"});
+    assert.equal(status,200);
+    assert.equal(input.p_awb,result.data.awb);
+  }
+  for(const body of [{...ship,operation:"ADM-RESI"},{...receive,awb:"TEST-0123"},
+    ...["----","X","test","A BCD",null,"A".repeat(41)].map(awb=>({...ship,awb}))]) {
+    assert.equal((await send(body,sent)).status,422);
+  }
+  assert.equal((await send({...ship,awb:"TEST-0123"},sent)).status,503);
+  assert.equal((await send(ship,{...sent,paid_at:"2027-01-01Z"})).status,503);
+});
+
+test("inbox binds the reader, redacts private fields and checks cursors",async()=>{
+  const page={operation:"SHOP-INBOX",unread:true};
+  const row={order_id:target,invoice_number:"ONG-E3-20261231000000000-ABCD1234",
+    kind:"shipped",at_time:sent.shipped_at,unread:true};
+  const {result,input,status}=await send(page,{items:[{...row,awb:"private",actor}],unread_count:1,has_more:false});
+  assert.equal(status,200);
+  assert.deepEqual(result.data.items,[row]);
+  assert.equal(input.p_user_id,actor);
+  assert.equal((await send({...page,kind:"shipped"})).status,422);
+  assert.equal((await send({...page,user_id:actor})).status,422);
+  const mark={operation:"SHOP-READ",order_id:target,kind:"shipped"};
+  assert.equal((await send(mark,{marked:true})).status,200);
+  assert.equal((await send({...mark,reader:actor})).status,422);
+  assert.equal((await send({...mark,kind:"other"})).status,422);
 });

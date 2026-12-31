@@ -10,5 +10,6 @@ const service = Deno.env.get("ONGKIRIN_FULFILLMENT_LOCAL") === "true" && url ===
 Deno.serve(request => handleFulfillment(request, {
   enabled: service !== null, url, issuer,
   getUser: (token: string) => service!.auth.getUser(token),
-  execute: (params: Record<string,unknown>) => service!.rpc("review_fulfillment_v1", params),
+  execute: (params: Record<string,unknown>) => service!.rpc(
+    "p_kind" in params ? "review_inbox_v1" : "review_dispatch_v1", params),
 }));
