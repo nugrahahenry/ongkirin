@@ -187,10 +187,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         if (catalog.query == const CatalogQuery()) ...[
                           _buildHero(),
                           const SizedBox(height: AppSpacing.lg),
-                          KeyedSubtree(
-                            key: _browseKey,
-                            child: _buildCategoryStrip(),
-                          ),
+                          _buildCategoryStrip(),
                           const SizedBox(height: AppSpacing.lg),
                           _buildEditorialCollections(),
                         ] else if (catalog.query.query.isEmpty)
@@ -204,7 +201,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                           const SizedBox(height: AppSpacing.lg),
                         if (catalog.isRefreshing)
                           const LinearProgressIndicator(),
-                        _buildProductHeader(),
+                        KeyedSubtree(
+                          key: _browseKey,
+                          child: _buildProductHeader(),
+                        ),
                         if (catalog.staleErrorMessage != null) ...[
                           const SizedBox(height: AppSpacing.sm),
                           _buildStaleBanner(),
@@ -235,9 +235,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final stackVertically = constraints.maxWidth < 340 || textScale >= 1.3;
+        final stackVertically = constraints.maxWidth / textScale < 314;
         final isWide = constraints.maxWidth >= 600;
-        final minHeight = isWide ? 216.0 : 176.0;
+        final minHeight = isWide ? 216.0 : 156.0;
         final copy = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -248,14 +248,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 color: AppColors.navy900,
                 fontSize: 23,
                 height: 1.12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 fontStyle: FontStyle.italic,
                 letterSpacing: -.5,
               ),
             ),
             const SizedBox(height: AppSpacing.xs + 2),
             const Text(
-              'Perlengkapan packing, jualan, dan hadiah dalam satu tempat.',
+              'Kemas pesanan dan hadiah dalam satu tempat.',
               style: TextStyle(
                 color: UiPalette.textSecondary,
                 height: 1.38,
@@ -267,7 +267,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
               child: FilledButton.icon(
+                iconAlignment: IconAlignment.end,
                 style: FilledButton.styleFrom(
+                  shape: const StadiumBorder(),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
                     vertical: 10,
@@ -309,137 +311,125 @@ class _CatalogScreenState extends State<CatalogScreen> {
           fallbackBuilder: (_) => OngkirinParcelIllustration(compact: !isWide),
         );
 
-        return Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadii.card + 4),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.teal700.withAlpha(24),
-                blurRadius: 20,
-                offset: const Offset(0, 8),
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadii.card + 4),
+          child: Container(
+            constraints: BoxConstraints(minHeight: minHeight),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFD9F3EA), Color(0xFFEDF9F4)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.card + 4),
-            child: Container(
-              constraints: BoxConstraints(minHeight: minHeight),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFD9F3EA), Color(0xFFEDF9F4)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                border: Border.all(color: const Color(0xFFC8E7DC)),
-              ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Image.asset(
-                        _supplyHeroBackground,
+              border: Border.all(color: const Color(0xFFC8E7DC)),
+            ),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      _supplyHeroBackground,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.centerRight,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                      errorBuilder: (_, _, _) => Image.asset(
+                        'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
                         fit: BoxFit.cover,
-                        alignment: Alignment.centerRight,
-                        gaplessPlayback: true,
+                        alignment: Alignment.bottomRight,
                         excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => Image.asset(
-                          'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
-                          fit: BoxFit.cover,
-                          alignment: Alignment.bottomRight,
-                          excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: stackVertically
+                              ? const [
+                                  Color(0xF5DFF5EC),
+                                  Color(0xE6EDF9F4),
+                                  Color(0x70FFF8EC),
+                                ]
+                              : const [
+                                  Color(0xF0DAF4EA),
+                                  Color(0xD4EAF8F2),
+                                  Color(0x18EAF8F2),
+                                ],
+                          stops: stackVertically
+                              ? const [0, .62, 1]
+                              : const [0, .46, .76],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
                         ),
                       ),
                     ),
                   ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: stackVertically
-                                ? const [
-                                    Color(0xF5DFF5EC),
-                                    Color(0xE6EDF9F4),
-                                    Color(0x70FFF8EC),
-                                  ]
-                                : const [
-                                    Color(0xF0DAF4EA),
-                                    Color(0xD4EAF8F2),
-                                    Color(0x18EAF8F2),
-                                  ],
-                            stops: stackVertically
-                                ? const [0, .62, 1]
-                                : const [0, .46, .76],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
+                ),
+                if (stackVertically)
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        copy,
+                        const SizedBox(height: AppSpacing.md),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: SizedBox(
+                            height: 132,
+                            width: 156,
+                            child: foregroundArt,
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                  if (stackVertically)
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          copy,
-                          const SizedBox(height: AppSpacing.md),
-                          Align(
-                            alignment: Alignment.centerRight,
+                  )
+                else
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: minHeight),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          flex: isWide ? 6 : 11,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              AppSpacing.lg,
+                              isWide ? AppSpacing.lg : AppSpacing.md,
+                              AppSpacing.xs,
+                              isWide ? AppSpacing.lg : AppSpacing.md,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: copy,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: isWide ? 4 : 9,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              top: isWide ? 10 : 8,
+                              right: isWide ? AppSpacing.lg : 6,
+                            ),
                             child: SizedBox(
-                              height: 132,
-                              width: 156,
-                              child: foregroundArt,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: minHeight),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            flex: isWide ? 6 : 11,
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                AppSpacing.lg,
-                                isWide ? AppSpacing.lg : AppSpacing.md + 2,
-                                AppSpacing.xs,
-                                isWide ? AppSpacing.lg : AppSpacing.md + 2,
-                              ),
+                              height: isWide ? 204 : 148,
                               child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: copy,
+                                alignment: Alignment.bottomRight,
+                                child: foregroundArt,
                               ),
                             ),
                           ),
-                          Expanded(
-                            flex: isWide ? 4 : 9,
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                top: isWide ? 10 : 8,
-                                right: isWide ? AppSpacing.lg : 6,
-                              ),
-                              child: SizedBox(
-                                height: isWide ? 204 : 168,
-                                child: Align(
-                                  alignment: Alignment.bottomRight,
-                                  child: foregroundArt,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         );
@@ -451,11 +441,27 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return TextField(
       controller: _searchController,
       textInputAction: TextInputAction.search,
-      onChanged: catalog.scheduleSearch,
+      onChanged: (value) {
+        catalog.scheduleSearch(value);
+        setState(() {});
+      },
       onSubmitted: catalog.submitSearch,
       decoration: InputDecoration(
-        labelText: 'Cari produk',
-        hintText: 'Cari perlengkapan packing, kemasan, atau hadiah…',
+        hintText: 'Cari kemasan, perekat, atau hadiah',
+        hintStyle: const TextStyle(fontSize: 15, color: AppColors.slate500),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(32)),
+        ),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(32)),
+          borderSide: BorderSide(color: Color(0xFFD5E5DF)),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(32)),
+          borderSide: BorderSide(color: AppColors.teal700, width: 2),
+        ),
         prefixIcon: const Icon(Icons.search_rounded),
         suffixIcon: _searchController.text.isEmpty
             ? null
@@ -498,129 +504,118 @@ class _CatalogScreenState extends State<CatalogScreen> {
         const SizedBox(height: AppSpacing.sm),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _categoryTile(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final category in [
+                const OngkirinCategoryShortcut(
                   label: 'Semua',
                   slug: '',
-                  assetPath: null,
                   icon: Icons.grid_view_rounded,
-                  selected:
-                      catalog.query.categorySlug == null &&
-                      catalog.query.collectionId == null,
-                  onTap: () => _selectCategory(null),
+                  tint: AppColors.mint,
                 ),
-                ...categories.map(
-                  (category) => _categoryTile(
-                    label: category.label,
-                    slug: category.slug,
-                    assetPath: ongkirinCategoryAsset(category.slug),
-                    icon: category.icon,
-                    selected: catalog.query.categorySlug == category.slug,
-                    onTap: () => _selectCategory(category.slug),
+                ...categories,
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: SizedBox(
+                    width: MediaQuery.textScalerOf(context).scale(12) * 6,
+                    child: OngkirinCategoryTile(
+                      category: category,
+                      selected: category.slug.isEmpty
+                          ? catalog.query.categorySlug == null &&
+                                catalog.query.collectionId == null &&
+                                catalog.query.categorySlugs.isEmpty
+                          : catalog.query.categorySlug == category.slug,
+                      onTap: () => _selectCategory(
+                        category.slug.isEmpty ? null : category.slug,
+                      ),
+                    ),
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _categoryTile({
-    required String label,
-    required String slug,
-    required String? assetPath,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    final gradient = ongkirinCategoryGradient(slug);
-    final accent = ongkirinCategoryAccent(slug);
-    return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        child: SizedBox(
-          width: 82,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: gradient,
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              border: Border.all(
-                color: selected
-                    ? AppColors.teal700
-                    : Colors.white.withAlpha(220),
-                width: selected ? 2 : 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: selected
-                      ? AppColors.teal700.withAlpha(42)
-                      : AppColors.navy900.withAlpha(8),
-                  blurRadius: selected ? 10 : 6,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(AppRadii.card),
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(AppRadii.card),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: assetPath == null
-                              ? Icon(icon, size: 28, color: accent)
-                              : Image.asset(
-                                  assetPath,
-                                  width: 46,
-                                  height: 46,
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (_, _, _) =>
-                                      Icon(icon, size: 28, color: accent),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: selected
-                              ? AppColors.teal700
-                              : AppColors.navy900,
-                          fontSize: 11.5,
-                          fontWeight: selected
-                              ? FontWeight.w800
-                              : FontWeight.w700,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
+  Widget _compactCampaign(_EditorialCardData card) {
+    final style = _editorialStyleFor(card.collection.id);
+    final asset = style.campaignAsset;
+    final fallback = Icon(style.fallbackIcon, color: style.accentColor);
+    return Material(
+      color: style.baseColor,
+      borderRadius: BorderRadius.circular(AppRadii.input),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _selectCollection(card.collection.id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 9, 8, 0),
+              child: Text(
+                card.collection.title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  height: 1.1,
                 ),
               ),
             ),
-          ),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ExcludeSemantics(
+                      child: asset == null
+                          ? fallback
+                          : Image.asset(
+                              asset,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.centerRight,
+                              errorBuilder: (_, _, _) => fallback,
+                            ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            style.baseColor,
+                            style.baseColor.withAlpha(0),
+                          ],
+                          stops: const [0, .42],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: Icon(
+                          Icons.chevron_right_rounded,
+                          size: 17,
+                          color: style.accentColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -660,6 +655,59 @@ class _CatalogScreenState extends State<CatalogScreen> {
             final isDesktop = constraints.maxWidth >= 840 && textScale < 1.35;
             final isTablet =
                 constraints.maxWidth >= 560 && !isDesktop && textScale < 1.35;
+
+            if (!isDesktop &&
+                !isTablet &&
+                textScale < 1.35 &&
+                constraints.maxWidth / textScale >= 320 &&
+                cards.length > 1) {
+              return Column(
+                children: [
+                  SizedBox(
+                    height: 116 * textScale.clamp(1.0, 1.35),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final card in cards) ...[
+                          if (card != cards.first)
+                            const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: _compactCampaign(card)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (restock) ...[
+                    SizedBox(height: gap),
+                    Material(
+                      color: AppColors.mint,
+                      borderRadius: BorderRadius.circular(AppRadii.input),
+                      child: ListTile(
+                        leading: Image.asset(
+                          _campaignAssets.last,
+                          width: 60,
+                          fit: BoxFit.contain,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) =>
+                              const Icon(Icons.inventory_2_outlined),
+                        ),
+                        title: const Text(
+                          'Saatnya restock',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: AppColors.teal700,
+                        ),
+                        onTap: () => _selectCollection('saatnya-restock'),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            }
 
             if (isDesktop && cards.length == 3) {
               return Column(
@@ -1100,7 +1148,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        if (constraints.maxWidth < 360 || textScale >= 1.35) {
+        if (constraints.maxWidth / textScale < 338) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

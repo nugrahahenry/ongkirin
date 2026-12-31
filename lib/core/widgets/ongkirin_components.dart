@@ -330,6 +330,78 @@ class OngkirinParcelIllustration extends StatelessWidget {
   }
 }
 
+/// One hit target for the illustration and its label, even at large text sizes.
+class OngkirinCategoryTile extends StatelessWidget {
+  const OngkirinCategoryTile({
+    super.key,
+    required this.category,
+    required this.onTap,
+    this.selected,
+  });
+
+  final OngkirinCategoryShortcut category;
+  final VoidCallback onTap;
+  final bool? selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = ongkirinCategoryAsset(category.slug);
+    final active = selected == true;
+    final radius = BorderRadius.circular(AppRadii.input);
+    final fallback = Icon(
+      category.icon,
+      color: ongkirinCategoryAccent(category.slug),
+      size: 28,
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Column(
+            children: [
+              Ink(
+                height: 48,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: ongkirinCategoryGradient(category.slug),
+                  borderRadius: radius,
+                  border: active
+                      ? Border.all(color: AppColors.teal700, width: 2)
+                      : null,
+                ),
+                child: ExcludeSemantics(
+                  child: asset == null
+                      ? fallback
+                      : Image.asset(
+                          asset,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => fallback,
+                        ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                category.label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: active ? AppColors.teal700 : AppColors.navy900,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class OngkirinCategoryShortcut {
   final String label;
   final String slug;

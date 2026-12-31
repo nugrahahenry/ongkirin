@@ -185,4 +185,58 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Mobile store brings products within reach and opens the chosen collection',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final source = _Catalog()
+        ..items = [
+          for (final sku in ['PKG-019', 'PKG-023', 'PKG-028', 'PKG-001'])
+            _sku(sku),
+        ];
+      final controller = CatalogController(repository: source);
+      final service = SupabaseRestService();
+      final commerce = CommerceController(service: service);
+      addTearDown(controller.dispose);
+      addTearDown(service.close);
+      addTearDown(commerce.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: CatalogScreen(
+            catalogController: controller,
+            commerceController: commerce,
+            onOpenAccount: () {},
+            onOpenProduct: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final gift = find.text('Koleksi Hadiah');
+      await tester.scrollUntilVisible(
+        gift,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(gift).dy,
+        tester.getTopLeft(find.text('Seller Essentials')).dy,
+      );
+      await tester.tap(gift);
+      await tester.pumpAndSettle();
+      expect(controller.query.collectionId, 'koleksi-hadiah');
+      expect(controller.products.single.sku, 'PKG-023');
+      await tester.enterText(find.byType(TextField), 'tali');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Hapus pencarian'));
+      await tester.pumpAndSettle();
+      expect(controller.query.query, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
