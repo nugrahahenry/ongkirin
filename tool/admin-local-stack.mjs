@@ -156,6 +156,7 @@ function migrate() {
     }
     sql("begin;\n"+body+"\ninsert into review_local.migrations values ('"+file+"','"+digest(body)+"'); commit;","Migrasi lokal "+file);
   }
+  sql(readFileSync(join(root,"tool/admin-review/commerce.sql"),"utf8"),"Agregat rute dan retensi A5");
   sql(readFileSync(join(root,"tool/admin-review/marketing.sql"),"utf8"),"Event pemasaran A5");
   sql("notify pgrst,'reload schema';","Refresh skema");
 }

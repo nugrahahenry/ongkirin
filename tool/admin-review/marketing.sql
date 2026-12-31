@@ -161,7 +161,9 @@ begin
   if result->>'outcome'='ready' and p_operation='ADM-ANALYTICS-MARKETING' then
     until_day := (result#>>'{data,through_day}')::date;
     summary := review_local.rollup(until_day-p_window_days,until_day);
+    -- Do not fall back to stale precomputed windows when evidence is incomplete.
     result := jsonb_set(result,'{data}',result->'data'||jsonb_strip_nulls(summary)||
+      review_local.commerce_rollup(until_day-p_window_days,until_day,null)||
       jsonb_build_object('scenario',(select s.summary from review_local.scenario_report s where singleton)));
   end if;
   return result;

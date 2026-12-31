@@ -58,11 +58,28 @@ test("marketing rejects inconsistent or identifiable groups",async()=>{
   for(const delta of [{collections:[1,2,3,4]},{funnel:[50,40,20,11]},{funnel:null}]){
     assert.equal((await send(marketing,{...sales,scenario:{...scenario,...delta}})).status,503);
   }
-  const measured={...sales,collections:[10,11,12,13],retention:[60,30],funnel:[50,40,20,10],
+  const measured={...sales,paid_orders:24,collections:[10,11,12,13],retention:[60,30],funnel:[50,40,20,10],
     corridors:[["3171","3273","jne",24]]};
   assert.deepEqual((await send(marketing,measured)).data,measured);
   for(const delta of [{converted:6},{collections:[1,2,3,4]},{retention:[30,31]},{funnel:[30,20,15,12]},
     {corridors:[["private","3273","jne",12]]},{corridors:[["3171","3273","private",12]]}]){
     assert.equal((await send(marketing,{...sales,...delta})).status,503);
+  }
+});
+
+test("routes and repeat cohorts use identical privacy checks across store and scenario",async()=>{
+  const groups={corridors:[["3171","3273","jne",18],["3171","3273","jnt",10]],retention:[20,10]};
+  const scenario={funnel:[60,41,25,12],collections:[38,17,25,12],...groups};
+  const example={...scenario,order_id:"private",seller_at_purchase:"private"};
+  assert.deepEqual((await send(marketing,{...sales,scenario:example})).data,{...sales,scenario});
+  assert.equal((await send(marketing,{...sales,...groups,paid_orders:27})).status,503);
+  assert.equal((await send(marketing,{...sales,...groups,paid_orders:28})).status,200);
+  for (const delta of [
+    {retention:[20,11]}, {retention:[20,9]}, {retention:[21,11,"private"]},
+    {corridors:groups.corridors.toReversed()}, {corridors:[groups.corridors[0],groups.corridors[0]]},
+    {corridors:[["3171","3273","jne",9]]}, {corridors:[["3171","3273","jne",10,"private"]]},
+  ]) {
+    assert.equal((await send(marketing,{...sales,...delta,paid_orders:50})).status,503);
+    assert.equal((await send(marketing,{...sales,scenario:{...scenario,...delta}})).status,503);
   }
 });

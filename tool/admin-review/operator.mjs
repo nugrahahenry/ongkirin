@@ -112,7 +112,14 @@ async function smoke(key,token) {
        marketing.converted>marketing.checkouts || marketing.scenario?.funnel?.length!==4 ||
        marketing.scenario?.collections?.length!==4 || system.window_days!==window_days ||
        system.admin_p95_ms==null) throw new Error("Agregat analitik tidak konsisten");
+    const {corridors,retention}=marketing.scenario;
+    if (JSON.stringify(retention)!=="[40,16]" || JSON.stringify(corridors)!==
+        '[["3171","3273","jne",22],["3171","3273","jnt",16],["3171","3275","sicepat",13],["3171","3578","jne",10]]' ||
+        (marketing.paid_orders<10 && marketing.corridors!==null) ||
+        /user_id|order_id|seller_at_purchase|restock_categories|recipient|address|transaction_id/i.test(JSON.stringify(marketing)))
+      throw new Error("Agregat kota atau retensi tidak sesuai");
   }
+  console.log("PASS 4 rute/kurir, 16 dari 40 penjual, isolasi skenario dan redaksi data.");
   await check(key,token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:8},422);
   console.log("PASS analitik 7/30/90 hari, konsistensi A2/A4 dan pengukuran latensi.");
 }
@@ -187,6 +194,8 @@ export async function prepareOperator(key) {
     await checkVisit(403);
     sql(readFileSync(new URL("./marketing-scenario.sql",import.meta.url),"utf8"),
       "Skenario kunjungan dan atribusi A5");
+    sql(readFileSync(new URL("./commerce-scenario.sql",import.meta.url),"utf8"),
+      "Skenario kurir dan pembelian ulang A5");
     await smoke(key,admin.token);
     sql(readFileSync(new URL("../../supabase/verification/ad05_analytics_local.sql",import.meta.url),"utf8"),
       "Validasi agregasi dan replay A5");
@@ -198,6 +207,7 @@ export async function prepareOperator(key) {
     sql("delete from auth.sessions where user_id=:'actor';","Cabut sesi tes",actor);
     await check(key,admin.token,"read-v1","ADM-CAP",{},401);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},401);
+    await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-MARKETING",{window_days:7},401);
     await checkVisit(401);
     console.log("PASS event pengunjung 200, operator 403, sesi dicabut 401, deduplikasi dan atribusi v2.");
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");

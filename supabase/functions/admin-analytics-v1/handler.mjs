@@ -9,7 +9,10 @@ const routes = rows => rows === null || (Array.isArray(rows) && rows.length > 0 
   rows.every(row => Array.isArray(row) && row.length === 4 &&
     row.slice(0,2).every(code => typeof code === "string" && /^[0-9]{4}$/.test(code)) &&
     ["jne","jnt","sicepat","pos","tiki","anteraja","wahana","ninja","lion","sap","ide","rex"].includes(row[2]) &&
-    count(row[3]) && row[3] >= 10));
+    count(row[3]) && row[3] >= 10) &&
+  rows.every((row,i) => i===0 || row[3]<=rows[i-1][3]) &&
+  new Set(rows.map(row => row.slice(0,3).join(":"))).size===rows.length);
+const cohort = values => buckets(values,2) && (values===null || values[0]-values[1]>=10);
 
 function projectData(data, {operation, parameters}) {
   const {window_days, through_day} = data;
@@ -29,15 +32,21 @@ function projectData(data, {operation, parameters}) {
   }
   const {checkouts, converted, sales_idr, paid_orders, funnel, collections, retention, corridors} = data;
   if (![checkouts, converted, sales_idr, paid_orders].every(count) || converted > checkouts ||
-      !buckets(funnel,4) || !buckets(collections,4) || !buckets(retention,2) || !routes(corridors) ||
-      funnel?.some((n,i) => i && funnel[i-1]-n < 10) ||
-      (retention && retention[0]-retention[1] < 10)) return null;
+      !buckets(funnel,4) || !buckets(collections,4) || !cohort(retention) || !routes(corridors) ||
+      (corridors && corridors.reduce((sum,row) => sum+row[3],0)>paid_orders) ||
+      funnel?.some((n,i) => i && funnel[i-1]-n < 10)) return null;
   const report = {...base, checkouts, converted, sales_idr, paid_orders, funnel, collections, retention, corridors};
   if (data.scenario == null) return report;
   const sample = data.scenario;
   if (!sample.funnel || !sample.collections || !buckets(sample.funnel,4) ||
       !buckets(sample.collections,4) || sample.funnel.some((n,i) => i && sample.funnel[i-1]-n < 10)) return null;
-  return {...report, scenario:{funnel:sample.funnel, collections:sample.collections}};
+  const scenario={funnel:sample.funnel, collections:sample.collections};
+  if ("corridors" in sample || "retention" in sample) {
+    if (!routes(sample.corridors) || !cohort(sample.retention)) return null;
+    scenario.corridors=sample.corridors;
+    scenario.retention=sample.retention;
+  }
+  return {...report, scenario};
 }
 
 export function handleAdminAnalytics(request, deps) {
