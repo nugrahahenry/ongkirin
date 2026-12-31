@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/config/supabase_config.dart';
 
 import '../../../data/models/admin_read.dart';
 import '../../../data/repositories/admin_read_repository.dart';
@@ -97,6 +100,32 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
       ? const AdminReadState.unavailable()
       : AdminReadState.ready(value);
 
+  Future<String?> _pendingSellers() async {
+    final sellers = widget.sellers;
+    if (sellers == null) return null;
+    try {
+      final page = await sellers.queue();
+      return '${page.items.length}${page.hasMore ? '+' : ''}';
+    } on SellerFailure catch (error) {
+      if (error == SellerFailure.session) throw AdminReadFailure.authRequired;
+      return null;
+    }
+  }
+
+  Future<void> _openShop() async {
+    final opened = await launchUrl(
+      Uri.parse('http://127.0.0.1:5194/?shop=1'),
+      webOnlyWindowName: '_blank',
+    );
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Toko belum bisa dibuka. Izinkan tab baru di browser.'),
+        ),
+      );
+    }
+  }
+
   Future<Widget> _load(AdminPreviewPage page) async {
     switch (page) {
       case AdminPreviewPage.dashboard:
@@ -109,16 +138,23 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
             : null;
         return AdminDashboardView(
           localReview: true,
+          onShop:
+              SupabaseConfig.localShop &&
+                  Uri.base.origin == 'http://127.0.0.1:5194'
+              ? _openShop
+              : null,
+          sellerCount: await _pendingSellers(),
           onSellerReview: widget.sellers == null
               ? null
-              : () {
-                  Navigator.push(
+              : () async {
+                  await Navigator.push(
                     context,
                     MaterialPageRoute<void>(
                       builder: (_) =>
                           AdminSellerQueue(repository: widget.sellers!),
                     ),
                   );
+                  if (mounted) _reload();
                 },
           canManage: const {
             'ADM-STOCK',

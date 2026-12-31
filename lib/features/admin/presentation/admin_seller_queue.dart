@@ -110,6 +110,12 @@ class _AdminSellerQueueState extends State<AdminSellerQueue> {
     if (mounted && result != null) await _load(row: row, choice: result);
   }
 
+  String _submitted(DateTime timestamp) {
+    final date = timestamp.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year} · ${two(date.hour)}.${two(date.minute)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final queue = _queue;
@@ -133,7 +139,34 @@ class _AdminSellerQueueState extends State<AdminSellerQueue> {
           child: ListView(
             padding: const EdgeInsets.all(18),
             children: [
-              Text('Pengajuan masuk', style: text.headlineSmall),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Pengajuan masuk', style: text.headlineSmall),
+                  if (queue != null && !_busy)
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCF5EC),
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 12,
+                        ),
+                        child: Text(
+                          '${queue.items.length}${queue.hasMore ? '+' : ''} menunggu',
+                          style: const TextStyle(
+                            color: AppColors.teal700,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 6),
               const Text(
                 'Periksa jenis usaha dan volume pengiriman. Pengajuan paling awal ditampilkan lebih dulu.',
@@ -178,9 +211,7 @@ class _AdminSellerQueueState extends State<AdminSellerQueue> {
                             style: text.titleMedium,
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            '${MaterialLocalizations.of(context).formatMediumDate(row.submittedAt)} · ${TimeOfDay.fromDateTime(row.submittedAt).format(context)}',
-                          ),
+                          Text(_submitted(row.submittedAt)),
                           const Divider(height: 28),
                           Text(row.business.label, style: text.titleMedium),
                           Text('${row.volume.label} per bulan'),

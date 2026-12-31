@@ -23,6 +23,8 @@ class AdminDashboardView extends StatelessWidget {
     this.canManage = false,
     this.lowStockThreshold,
     this.onSellerReview,
+    this.sellerCount,
+    this.onShop,
   });
 
   final AdminReadState<int> activeProductsState;
@@ -35,34 +37,29 @@ class AdminDashboardView extends StatelessWidget {
   final bool canManage;
   final int? lowStockThreshold;
   final VoidCallback? onSellerReview;
+  final VoidCallback? onShop;
+  final String? sellerCount;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AdminEntrance(child: _buildHeroBanner(context)),
-        if (onSellerReview != null) ...[
+        if (localReview)
+          AdminEntrance(child: _shopHeader())
+        else ...[
+          AdminEntrance(child: _buildHeroBanner(context)),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: onSellerReview,
-            icon: const Icon(Icons.storefront_outlined),
-            label: const Text('Verifikasi seller'),
+          const AdminEntrance(
+            delayMs: 60,
+            child: AdminNoticeBanner(
+              title: 'Status sinkronisasi data',
+              message:
+                  'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
+              icon: Icons.cloud_sync_outlined,
+            ),
           ),
         ],
-        const SizedBox(height: 16),
-        AdminEntrance(
-          delayMs: 60,
-          child: AdminNoticeBanner(
-            title: localReview
-                ? (canManage ? 'Pengelolaan katalog' : 'Akses baca saja')
-                : 'Status sinkronisasi data',
-            message: localReview
-                ? 'Gunakan menu Analitik untuk melihat penjualan, konversi checkout, dan kinerja layanan.'
-                : 'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
-            icon: Icons.cloud_sync_outlined,
-          ),
-        ),
         const SizedBox(height: 18),
         AdminEntrance(delayMs: 110, child: _buildMetricGrid()),
         const SizedBox(height: 20),
@@ -70,6 +67,87 @@ class AdminDashboardView extends StatelessWidget {
       ],
     );
   }
+
+  Widget _shopHeader() => LayoutBuilder(
+    builder: (context, box) {
+      final roomy =
+          box.maxWidth >= 650 &&
+          MediaQuery.textScalerOf(context).scale(14) <= 20;
+      return Container(
+        padding: EdgeInsets.all(roomy ? 24 : 16),
+        decoration: BoxDecoration(
+          color: AdminTokens.mintSoft,
+          border: Border.all(color: AdminTokens.mintBorder),
+          borderRadius: BorderRadius.circular(20),
+          image: const DecorationImage(
+            image: AssetImage(
+              'assets/brand/motifs/brand-bg-header-wave-mint.png',
+            ),
+            fit: BoxFit.cover,
+            opacity: .34,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    canManage ? 'Pengelolaan katalog' : 'Akses baca saja',
+                    style: const TextStyle(
+                      color: AdminTokens.tealDark,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Ringkasan operasional',
+                    style: TextStyle(
+                      fontSize: 24,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: AdminTokens.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AdminTokens.teal,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(44, 48),
+                        ),
+                        onPressed: () => onNavigate(AdminPreviewPage.products),
+                        icon: const Icon(Icons.inventory_2_outlined, size: 19),
+                        label: const Text('Buka katalog'),
+                      ),
+                      if (onShop != null)
+                        OutlinedButton.icon(
+                          onPressed: onShop,
+                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                          label: const Text('Lihat toko'),
+                        ),
+                      TextButton.icon(
+                        onPressed: onRefreshPreview,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Muat ulang'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (roomy) const _FloatingMascotBadge(size: 116),
+          ],
+        ),
+      );
+    },
+  );
 
   Widget _buildHeroBanner(BuildContext context) {
     return LayoutBuilder(
@@ -262,7 +340,7 @@ class AdminDashboardView extends StatelessWidget {
       AdminPreviewMetricCard(
         label: 'Menunggu pembayaran',
         state: pendingPaymentState,
-        description: 'Status pesanan terverifikasi.',
+        description: 'Pesanan yang belum dibayar.',
         icon: Icons.schedule_rounded,
         iconTint: AdminTokens.warningBg,
         iconColor: AdminTokens.warningFg,
@@ -300,51 +378,153 @@ class AdminDashboardView extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomPanels() {
-    Widget buildReadiness({required bool compact}) => AdminCard(
+  Widget _priorities() {
+    Widget task(
+      IconData icon,
+      String label,
+      String? count,
+      VoidCallback action,
+    ) {
+      final active = count != null && count != '0';
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: action,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+            child: Row(
+              children: [
+                Icon(icon, size: 21, color: AdminTokens.tealDark),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AdminTokens.ink,
+                        ),
+                      ),
+                      Text(
+                        count == null
+                            ? 'Jumlah belum tersedia'
+                            : active
+                            ? '$count menunggu tindak lanjut'
+                            : 'Tidak ada antrean',
+                        style: TextStyle(
+                          color: active
+                              ? AdminTokens.warningFg
+                              : AdminTokens.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AdminTokens.muted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AdminCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AdminSectionHeader(
+          const AdminSectionHeader(
             icon: Icons.checklist_rounded,
-            title: localReview ? 'Panduan operasional' : 'Kesiapan akses',
-            subtitle: localReview
-                ? 'Cara kerja akses dan persediaan toko.'
-                : 'Tahapan otorisasi layanan sebelum data aktif.',
-            tint: const Color(0xFFFFF4DE),
-            iconColor: const Color(0xFFB45309),
+            title: 'Perlu perhatian',
+            subtitle: 'Buka daftar untuk memeriksa rinciannya.',
           ),
-          const SizedBox(height: 14),
-          _ReadinessRow(
-            icon: Icons.admin_panel_settings_outlined,
-            title: 'Identitas operator',
-            subtitle: 'Verifikasi sesi dan peran resmi dari server.',
-            compact: compact,
+          const SizedBox(height: 8),
+          if (onSellerReview != null) ...[
+            task(
+              Icons.storefront_outlined,
+              'Verifikasi seller',
+              sellerCount,
+              onSellerReview!,
+            ),
+            const Divider(height: 1, color: AdminTokens.border),
+          ],
+          task(
+            Icons.local_shipping_outlined,
+            'Periksa pengiriman',
+            reviewFlagState.value?.toString(),
+            () => onNavigate(AdminPreviewPage.orders),
           ),
-          const Divider(height: 18, color: AdminTokens.border),
-          _ReadinessRow(
-            icon: Icons.inventory_2_outlined,
-            title: 'Katalog dan stok',
-            subtitle: 'Perubahan stok terkunci agar reservasi aman.',
-            compact: compact,
+          const Divider(height: 1, color: AdminTokens.border),
+          task(
+            Icons.inventory_2_outlined,
+            'Periksa stok',
+            lowStockState.value?.toString(),
+            () => onNavigate(AdminPreviewPage.products),
           ),
-          const Divider(height: 18, color: AdminTokens.border),
-          _ReadinessRow(
-            icon: Icons.receipt_long_outlined,
-            title: 'Pesanan dan pembayaran',
-            subtitle: 'Privasi penerima terlindungi secara default.',
-            compact: compact,
-          ),
-          const Divider(height: 18, color: AdminTokens.border),
-          _ReadinessRow(
-            icon: Icons.storefront_outlined,
-            title: 'Toko pengiriman',
-            subtitle: 'Lokasi asal yang digunakan untuk perhitungan ongkir.',
-            compact: compact,
+          const Divider(height: 1, color: AdminTokens.border),
+          task(
+            Icons.schedule_outlined,
+            'Pantau pembayaran',
+            pendingPaymentState.value?.toString(),
+            () => onNavigate(AdminPreviewPage.orders),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildBottomPanels() {
+    Widget buildReadiness({required bool compact}) => localReview
+        ? _priorities()
+        : AdminCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AdminSectionHeader(
+                  icon: Icons.checklist_rounded,
+                  title: 'Kesiapan akses',
+                  subtitle: 'Tahapan otorisasi layanan sebelum data aktif.',
+                  tint: const Color(0xFFFFF4DE),
+                  iconColor: const Color(0xFFB45309),
+                ),
+                const SizedBox(height: 14),
+                _ReadinessRow(
+                  icon: Icons.admin_panel_settings_outlined,
+                  title: 'Identitas operator',
+                  subtitle: 'Verifikasi sesi dan peran resmi dari server.',
+                  compact: compact,
+                ),
+                const Divider(height: 18, color: AdminTokens.border),
+                _ReadinessRow(
+                  icon: Icons.inventory_2_outlined,
+                  title: 'Katalog dan stok',
+                  subtitle: 'Perubahan stok terkunci agar reservasi aman.',
+                  compact: compact,
+                ),
+                const Divider(height: 18, color: AdminTokens.border),
+                _ReadinessRow(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Pesanan dan pembayaran',
+                  subtitle: 'Privasi penerima terlindungi secara default.',
+                  compact: compact,
+                ),
+                const Divider(height: 18, color: AdminTokens.border),
+                _ReadinessRow(
+                  icon: Icons.storefront_outlined,
+                  title: 'Toko pengiriman',
+                  subtitle:
+                      'Lokasi asal yang digunakan untuk perhitungan ongkir.',
+                  compact: compact,
+                ),
+              ],
+            ),
+          );
 
     final quickAccess = AdminCard(
       child: Column(
@@ -419,9 +599,12 @@ class AdminDashboardView extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            quickAccess,
+            if (localReview) _priorities() else quickAccess,
             const SizedBox(height: 16),
-            buildReadiness(compact: compactRow),
+            if (localReview)
+              quickAccess
+            else
+              buildReadiness(compact: compactRow),
           ],
         );
       },
