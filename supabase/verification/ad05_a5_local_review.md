@@ -3,6 +3,52 @@
 A5 mengumpulkan bukti QA lokal untuk [keputusan G09](ad05_backend_readiness.md).
 Persetujuan pemilik, uji hosted dan aktivasi produksi tetap terbuka.
 
+## Verifikasi seller
+
+1. Jalankan runner di bawah. Buka [Akun seller](http://127.0.0.1:5194/?seller=1).
+   Pilih jenis usaha, volume pengiriman bulanan, lalu centang persetujuan dan
+   tekan **Kirim pengajuan**. Catat nomor singkat pada layar menunggu.
+2. Buka [dasbor](http://127.0.0.1:5194/) di tab lain dan pilih **Verifikasi seller**.
+   Muat ulang antrean jika sudah terbuka. Cocokkan nomor, jenis usaha, dan
+   volume. **Tolak** perlu alasan. Pemohon dapat memperbaiki data dan mengirim
+   ulang. **Setujui** memerlukan konfirmasi bahwa admin sudah memeriksa data.
+3. Kembali ke tab pengguna. Status diperiksa saat tab aktif kembali, setiap
+   12 detik selama menunggu di layar aktif, atau lewat **Cek status**.
+   Pastikan tertulis **Seller terverifikasi**. Tidak perlu melakukan pembayaran.
+
+Ini peninjauan deklarasi usaha secara manual. Identitas memakai akun Auth
+yang terkonfirmasi (konfirmasi otomatis khusus A5), tanpa dokumen dan tanpa
+verifikasi legalitas usaha. Email, nomor telepon dan alamat tidak masuk antrean.
+Satu pemohon dibuat per proses runner. Muat ulang tab memakai akun yang sama
+selama runner aktif. Setelah restart, akun baru digunakan dan catatan keputusan
+lama tetap ada di volume. Gunakan nomor pengajuan untuk membedakannya.
+
+Formulir yang sama ada di **Akun → Akun seller** pada aplikasi konsumen
+bila `ONGKIRIN_SELLER_LOCAL=true`, URL Supabase tepat di loopback A5, dan
+pengguna sudah login dengan profil pengguna biasa. Tautan A5 langsung membuka
+formulir dengan sesi pemohon terpisah. Hanya runner yang menyediakan sesi
+tersebut. Sesi pemohon hanya ada di memori tab, terpisah dari sinkronisasi
+Auth antartab milik operator. Jika sesi pemohon berakhir, muat ulang tab
+pemohon. Jangan publikasikan server atau meneruskan port ke jaringan lain.
+
+- Edge `seller-applications-v1` memeriksa token Auth lalu memanggil
+  `review_seller_v1`. SQL memeriksa sesi aktif dan profil. Hanya operator
+  terdaftar di `review_local.seller_reviewers` dengan peran admin bisa
+  memuat 25 pengajuan tertua atau memutuskan pengajuan akun lain.
+- `STATUS` dan `APPLY` hanya mengakses akun sendiri. Penguncian profil dan
+  indeks unik menjaga satu pengajuan tertunda. Pengajuan ulang menyertakan
+  referensi keputusan terakhir. `REVIEW` mengunci baris, menyimpan peninjau
+  dan waktu keputusan, dan menolak hasil berbeda dengan HTTP 409.
+- Persetujuan menambah satu keputusan bertanggal untuk transaksi selanjutnya.
+  Penolakan tidak menetapkan klasifikasi pembeli. Pengulangan keputusan
+  lama tidak dapat membatalkan pencabutan yang lebih baru. Tidak ada
+  perubahan role, stok, pesanan, atau klasifikasi historis.
+- `tool/admin-review/sellers.sql` dijalankan melalui soket PostgreSQL A5.
+  Tabel privat memakai RLS dan tidak ada grant langsung ke klien.
+  Uji otomatis memakai akun terpisah dan membersihkan data skenarionya.
+  Sebelum peluncuran, tetapkan standar pembuktian, kebijakan penyimpanan,
+  hak peninjau serta prosedur pencabutan dan penanganan keberatan.
+
 ## Jalankan
 
 Dari root repo gunakan `node tool/admin-local.mjs`. Perintah itu menjalankan

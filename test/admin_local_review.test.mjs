@@ -34,6 +34,36 @@ async function serve(t,session) {
 const endpoint="/__review/session";
 const headers={origin:site,"sec-fetch-site":"same-origin","x-ongkirin-review":"1"};
 
+test("Applicant login uses an independent A5 principal behind the same origin guard",async t=>{
+  const send=await serve(t,async kind=>kind);
+  const path="/__review/applicant";
+  assert.equal((await send(path,"POST",{...headers,"sec-fetch-site":"cross-site"})).status,403);
+  assert.equal((await send(path,"GET",headers)).status,403);
+  assert.equal((await send(path,"POST",headers)).text,"applicant");
+  assert.equal((await send(endpoint,"POST",headers)).text,"operator");
+});
+
+test("Opening both tabs together only throttles the duplicate login for that role",async t=>{
+  const entered=Promise.withResolvers();
+  const release=Promise.withResolvers();
+  const send=await serve(t,async kind=>{
+    if(kind==="operator"){
+      entered.resolve();
+      await release.promise;
+    }
+    return kind;
+  });
+  const login=send(endpoint,"POST",headers);
+  await entered.promise;
+  try {
+    assert.equal((await send("/__review/applicant","POST",headers)).text,"applicant");
+    assert.equal((await send(endpoint,"POST",headers)).status,429);
+  } finally {
+    release.resolve();
+  }
+  assert.equal((await login).text,"operator");
+});
+
 test("Demo login requires the exact A5 origin, host and explicit browser request",async t=>{
   let calls=0;
   const send=await serve(t,async()=>{calls++;return "local-only";});

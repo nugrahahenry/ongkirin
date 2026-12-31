@@ -22,6 +22,11 @@ Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
 bisa membuka sesi demo selama server berjalan. Hentikan dengan
 `node tool/admin-local.mjs --stop`. Lihat [prasyarat dan daftar uji A5](supabase/verification/ad05_a5_local_review.md).
 
+Untuk verifikasi seller, buka [formulir pengguna](http://127.0.0.1:5194/?seller=1)
+dan [dasbor Admin](http://127.0.0.1:5194/) di dua tab selama runner yang sama
+aktif. Pilih **Verifikasi seller** di dasbor. Kedua tab memakai akun berbeda.
+Lihat [alur pengajuan dan batas verifikasi](supabase/verification/ad05_a5_local_review.md#verifikasi-seller).
+
 Menu **Analitik** menampilkan penjualan, konversi, pembayaran, persediaan
 dan kinerja layanan. Untuk menyertakan telemetri Cek Ongkir, mulai runner
 dengan `node tool/admin-local.mjs --with-proxy` saat port 8787 bebas.

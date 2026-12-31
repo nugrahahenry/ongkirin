@@ -178,11 +178,12 @@ export async function prepareOperator(key) {
     delete from review_local.operator;
     commit;`, "Cabut sesi review sebelumnya");
   const admin=await register(key);
-  const actor={actor:admin.id};
+  const applicant=await register(key);
+  const actor={actor:admin.id,applicant:applicant.id};
   const revoke=()=>sql(`begin;
     delete from ongkirin_admin.operator_capabilities where operator_id=:'actor';
     update public.profiles set role='user' where id=:'actor';
-    delete from auth.sessions where user_id=:'actor';
+    delete from auth.sessions where user_id in (:'actor',:'applicant');
     delete from review_local.operator where id=:'actor';
     commit;`,"Cabut akses operator A5",actor);
   try {
@@ -221,12 +222,15 @@ export async function prepareOperator(key) {
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");
     return {
       revoke,
-      async session() {
-        const res=await submit("/auth/v1/token?grant_type=password",key,admin.login);
+      async session(kind) {
+        const account=kind==="applicant" ? applicant : kind==="operator" ? admin : null;
+        if(!account) throw new Error("Jenis sesi tidak tersedia");
+        const res=await submit("/auth/v1/token?grant_type=password",key,account.login);
         if(!res.ok) throw new Error("Login lokal gagal");
         const data=await res.json();
-        if(data.user?.id!==admin.id || !data.refresh_token) throw new Error("Sesi tidak sesuai");
-        return data.refresh_token;
+        if(data.user?.id!==account.id || !data.refresh_token || !data.access_token) throw new Error("Sesi tidak sesuai");
+        // The applicant tab has no operator SDK client or long-lived refresh token.
+        return kind==="applicant" ? data.access_token : data.refresh_token;
       },
     };
   } catch(error) {

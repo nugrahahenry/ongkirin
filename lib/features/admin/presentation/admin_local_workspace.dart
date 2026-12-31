@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/admin_read.dart';
 import '../../../data/repositories/admin_read_repository.dart';
+import '../../../data/repositories/seller_repository.dart';
+import 'admin_seller_queue.dart';
 import 'admin_about_view.dart';
 import 'admin_analytics_view.dart';
 import 'admin_dashboard_view.dart';
@@ -20,11 +22,13 @@ class AdminLocalWorkspace extends StatefulWidget {
   const AdminLocalWorkspace({
     super.key,
     required this.repository,
+    this.sellers,
     required this.onSignOut,
     this.capabilities = const {},
   });
 
   final AdminReadRepository repository;
+  final SellerRepository? sellers;
   final VoidCallback onSignOut;
   final Set<String> capabilities;
 
@@ -105,6 +109,17 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
             : null;
         return AdminDashboardView(
           localReview: true,
+          onSellerReview: widget.sellers == null
+              ? null
+              : () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          AdminSellerQueue(repository: widget.sellers!),
+                    ),
+                  );
+                },
           canManage: const {
             'ADM-STOCK',
             'ADM-CREATE',

@@ -22,6 +22,7 @@ class AdminDashboardView extends StatelessWidget {
     this.localReview = false,
     this.canManage = false,
     this.lowStockThreshold,
+    this.onSellerReview,
   });
 
   final AdminReadState<int> activeProductsState;
@@ -33,6 +34,7 @@ class AdminDashboardView extends StatelessWidget {
   final bool localReview;
   final bool canManage;
   final int? lowStockThreshold;
+  final VoidCallback? onSellerReview;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,14 @@ class AdminDashboardView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AdminEntrance(child: _buildHeroBanner(context)),
+        if (onSellerReview != null) ...[
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: onSellerReview,
+            icon: const Icon(Icons.storefront_outlined),
+            label: const Text('Verifikasi seller'),
+          ),
+        ],
         const SizedBox(height: 16),
         AdminEntrance(
           delayMs: 60,

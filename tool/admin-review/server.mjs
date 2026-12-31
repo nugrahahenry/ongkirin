@@ -12,7 +12,7 @@ const mime={
 
 export function reviewServer(web,session) {
   const dir=realpathSync(web);
-  let issuing=false;
+  const issuing=new Set();
   return createServer(async (req,res)=>{
     const end=(status,body="")=>{
       res.statusCode=status;
@@ -24,19 +24,20 @@ export function reviewServer(web,session) {
     res.setHeader("Cross-Origin-Resource-Policy","same-origin");
     res.setHeader("Referrer-Policy","no-referrer");
     if (req.headers.host!==new URL(site).host) return end(403);
-    if (req.url==="/__review/session") {
+    if (req.url==="/__review/session" || req.url==="/__review/applicant") {
       if (req.method!=="POST" || req.headers.origin!==site ||
           req.headers["sec-fetch-site"]!=="same-origin" || req.headers["x-ongkirin-review"]!=="1" ||
           req.headers["transfer-encoding"] || Number(req.headers["content-length"]??0)!==0) return end(403);
-      if(issuing) return end(429);
-      issuing=true;
+      const kind=req.url==="/__review/applicant"?"applicant":"operator";
+      if(issuing.has(kind)) return end(429);
+      issuing.add(kind);
       try {
         res.setHeader("Content-Type","text/plain");
-        return end(200,await session());
+        return end(200,await session(kind));
       } catch {
         return end(503);
       } finally {
-        issuing=false;
+        issuing.delete(kind);
       }
     }
     if (req.method!=="GET" && req.method!=="HEAD") return end(405);

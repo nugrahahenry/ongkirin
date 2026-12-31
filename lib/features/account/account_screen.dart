@@ -10,6 +10,7 @@ import '../../core/validation/content_filter.dart';
 import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/services/supabase_rest_service.dart';
+import '../../data/repositories/seller_repository.dart';
 import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
 import '../auth/auth_screen.dart';
@@ -19,6 +20,7 @@ import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
 import '../info/notifications_screen.dart';
 import 'account_controller.dart';
+import 'seller_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   final SupabaseRestService service;
@@ -369,6 +371,36 @@ class _AccountScreenState extends State<AccountScreen> {
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openAddresses,
           ),
+          // Profile data may be unavailable on A5. The seller RPC checks the
+          // live user role and session before returning any application.
+          if (SellerRepository.featureEnabled &&
+              SupabaseConfig.projectUrl == SellerRepository.localOrigin &&
+              widget.controller.profile?.isAdmin != true) ...[
+            const Divider(height: 1, indent: 68),
+            ListTile(
+              leading: _menuIcon(Icons.storefront_outlined),
+              title: const Text(
+                'Akun seller',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text('Daftar atau cek status verifikasi'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                final repository = SellerRepository(
+                  client: widget.service.client,
+                  origin: SupabaseConfig.projectUrl,
+                  enabled: SellerRepository.featureEnabled,
+                  readSession: () => mounted ? widget.service.session : null,
+                );
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => SellerScreen(repository: repository),
+                  ),
+                );
+              },
+            ),
+          ],
           const Divider(height: 1, indent: 68),
           ListTile(
             leading: _menuIcon(

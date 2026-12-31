@@ -9,6 +9,7 @@ export function build(key) {
     ONGKIRIN_ADMIN_LOCAL_URL:api,
     ONGKIRIN_ADMIN_LOCAL_PUBLISHABLE_KEY:key,
     ONGKIRIN_ADMIN_REVIEW:true,
+    ONGKIRIN_SELLER_LOCAL:true,
   });
   const inputs=["pubspec.lock","pubspec.yaml",".dart_tool/package_config.json", ...["lib","web","assets"].flatMap(dir =>
     readdirSync(join(root,dir),{recursive:true,withFileTypes:true})

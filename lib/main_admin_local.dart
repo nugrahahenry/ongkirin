@@ -8,6 +8,8 @@ import 'core/theme/app_theme.dart';
 import 'core/widgets/brand_logo.dart';
 import 'data/models/supabase_session.dart';
 import 'data/repositories/admin_read_repository.dart';
+import 'data/repositories/seller_repository.dart';
+import 'features/account/seller_screen.dart';
 import 'features/admin/presentation/admin_local_workspace.dart';
 import 'features/admin/presentation/admin_preview_widgets.dart';
 import 'features/admin/presentation/admin_tokens.dart';
@@ -17,23 +19,93 @@ void main() {
   const rawOrigin = String.fromEnvironment('ONGKIRIN_ADMIN_LOCAL_URL');
   const key = String.fromEnvironment('ONGKIRIN_ADMIN_LOCAL_PUBLISHABLE_KEY');
   final origin = Uri.tryParse(rawOrigin);
+  final applicant = Uri.base.queryParameters['seller'] == '1';
   final ready =
       Uri.base.scheme == 'http' &&
       Uri.base.host == '127.0.0.1' &&
       origin != null &&
-      AdminReadRepository.supportsLocalConfig(origin, key);
+      AdminReadRepository.supportsLocalConfig(origin, key) &&
+      (!applicant ||
+          (SellerRepository.featureEnabled &&
+              const bool.fromEnvironment('ONGKIRIN_ADMIN_REVIEW') &&
+              Uri.base.origin == 'http://127.0.0.1:5194' &&
+              origin.origin == SellerRepository.localOrigin));
 
   runApp(
     MaterialApp(
-      title: 'Ongkirin Admin',
+      title: applicant ? 'Ongkirin Seller' : 'Ongkirin Admin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: ready
-          ? _LocalReview(origin: origin, publishableKey: key)
+          ? applicant
+                ? const _LocalApplicant()
+                : _LocalReview(origin: origin, publishableKey: key)
           : const Scaffold(
               body: Center(child: Text('Ruang kerja belum tersedia.')),
             ),
     ),
+  );
+}
+
+// GoTrue on web synchronizes sessions across tabs for a host. The applicant
+// tab must never subscribe to the operator's auth channel or post to it.
+class _LocalApplicant extends StatefulWidget {
+  const _LocalApplicant();
+
+  @override
+  State<_LocalApplicant> createState() => _LocalApplicantState();
+}
+
+class _LocalApplicantState extends State<_LocalApplicant> {
+  final _http = http.Client();
+  late Future<SellerRepository> _login = _open();
+
+  Future<SellerRepository> _open() async {
+    final response = await _http
+        .post(
+          Uri.base.resolve('/__review/applicant'),
+          headers: const {'X-Ongkirin-Review': '1'},
+        )
+        .timeout(const Duration(seconds: 12));
+    if (response.statusCode != 200 || response.body.isEmpty) {
+      throw SellerFailure.session;
+    }
+    final session = SupabaseSession.fromStored(accessToken: response.body);
+    if (session.isExpired || session.userId == null) {
+      throw SellerFailure.session;
+    }
+    return SellerRepository(
+      client: _http,
+      readSession: () => session,
+      origin: SellerRepository.localOrigin,
+      enabled: true,
+    );
+  }
+
+  @override
+  void dispose() {
+    _http.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<SellerRepository>(
+    future: _login,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        return SellerScreen(repository: snapshot.requireData);
+      }
+      return Scaffold(
+        body: Center(
+          child: snapshot.hasError
+              ? OutlinedButton(
+                  onPressed: () => setState(() => _login = _open()),
+                  child: const Text('Coba masuk kembali'),
+                )
+              : const CircularProgressIndicator(),
+        ),
+      );
+    },
   );
 }
 
@@ -53,6 +125,7 @@ class _LocalReviewState extends State<_LocalReview> {
   late final SupabaseClient _authClient;
   late final http.Client _http;
   late final AdminReadRepository _repository;
+  SellerRepository? _sellers;
   late final StreamSubscription<AuthState> _authChanges;
   Set<String> _capabilities = const {};
   bool _admitted = false;
@@ -64,6 +137,15 @@ class _LocalReviewState extends State<_LocalReview> {
       Uri.base.origin == 'http://127.0.0.1:5194' &&
       widget.origin.origin == 'http://127.0.0.1:56821';
 
+  SupabaseSession? _session() {
+    final session = _authClient.auth.currentSession;
+    if (session == null) return null;
+    return SupabaseSession.fromStored(
+      accessToken: session.accessToken,
+      userId: session.user.id,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -74,14 +156,7 @@ class _LocalReviewState extends State<_LocalReview> {
       origin: widget.origin,
       publishableKey: widget.publishableKey,
       enabled: true,
-      readSession: () {
-        final session = _authClient.auth.currentSession;
-        if (session == null) return null;
-        return SupabaseSession.fromStored(
-          accessToken: session.accessToken,
-          userId: session.user.id,
-        );
-      },
+      readSession: _session,
     );
     _authChanges = _authClient.auth.onAuthStateChange.listen(
       (event) {
@@ -162,6 +237,14 @@ class _LocalReviewState extends State<_LocalReview> {
       if (_authClient.auth.currentSession == null) {
         throw AdminReadFailure.authRequired;
       }
+      if (_demo && SellerRepository.featureEnabled) {
+        _sellers = SellerRepository(
+          client: _http,
+          readSession: _session,
+          origin: widget.origin.origin,
+          enabled: true,
+        );
+      }
     } on AdminReadFailure catch (error) {
       return _rejectLogin(switch (error) {
         AdminReadFailure.forbidden =>
@@ -211,6 +294,7 @@ class _LocalReviewState extends State<_LocalReview> {
     if (_admitted) {
       return AdminLocalWorkspace(
         repository: _repository,
+        sellers: _sellers,
         onSignOut: _signOut,
         capabilities: _capabilities,
       );
