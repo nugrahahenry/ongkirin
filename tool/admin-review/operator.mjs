@@ -264,7 +264,9 @@ export async function prepareOperator(key,photos=false) {
       "Skenario kurir dan pembelian ulang A5");
     console.log("PASS checkout otomatis, pemetaan terlambat, konflik kota, klasifikasi seller dan Data toko (rollback).");
     await smoke(key,admin.token);
-    if (photos) await smokeGallery(check,key,admin.token,buyer.token);
+    // smokeSeller has revoked buyer. Use the still-active ordinary shop
+    // account here to distinguish a missing capability (403) from expiry (401).
+    if (photos) await smokeGallery(check,key,admin.token,applicant.token);
     sql(readFileSync(new URL("../../supabase/verification/ad05_analytics_local.sql",import.meta.url),"utf8"),
       "Validasi agregasi dan replay A5");
     console.log("PASS agregasi, statistik waktu, kelompok kecil dan replay pembayaran (rollback).");

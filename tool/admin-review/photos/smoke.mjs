@@ -59,7 +59,9 @@ export async function smokeGallery(check,key,operator,buyer) {
       if (!list.ok) throw Error("list");
       for(const {name} of await list.json()) {
         if(!/^[a-f0-9-]{36}[.]jpg$/.test(name)) throw Error("path");
-        const r=await fetch(base+"product-photos/${id}/"+name,{method:"DELETE",headers});
+        const r=await fetch(base+"product-photos/${id}/"+name,{
+          method:"DELETE",headers:{authorization:headers.authorization},
+        });
         if(!r.ok) throw Error("delete");
       }
     `);

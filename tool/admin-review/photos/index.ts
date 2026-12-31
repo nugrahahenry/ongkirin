@@ -16,7 +16,8 @@ const client=enabled ? createClient("http://kong:8000",key,{
 async function storage(path:string,method:string,body?:Uint8Array) {
   const response=await fetch("http://storage:5000/object/product-photos/"+path,{
     method, body, redirect:"error", signal:AbortSignal.timeout(4500),
-    headers:{authorization:"Bearer "+key,"content-type":"image/jpeg","x-upsert":"false"},
+    headers:body ? {authorization:"Bearer "+key,"content-type":"image/jpeg","x-upsert":"false"}
+      : {authorization:"Bearer "+key},
   });
   await response.body?.cancel();
   if (!response.ok) throw Error("Photo storage unavailable");

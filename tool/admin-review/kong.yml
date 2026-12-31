@@ -2,6 +2,12 @@ _format_version: "2.1"
 services:
   - name: product-photo-read
     url: http://storage:5000/object/public/product-photos/
+    plugins:
+      - name: cors
+        config:
+          origins: ["http://127.0.0.1:5194"]
+          methods: ["GET", "HEAD", "OPTIONS"]
+          credentials: false
     routes:
       - name: published-product-images
         paths: ["/storage/v1/object/public/product-photos/"]
