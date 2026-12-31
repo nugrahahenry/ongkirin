@@ -235,19 +235,14 @@ class _ShoppingReport extends StatefulWidget {
 }
 
 class _ShoppingReportState extends State<_ShoppingReport> {
-  bool? _useScenario;
+  bool _useScenario = false;
 
   @override
   Widget build(BuildContext context) {
     final data = widget.sales;
     final example = data.scenario;
-    final scenario =
-        example != null &&
-        (_useScenario ??
-            (data.funnel == null &&
-                data.collections == null &&
-                data.retention == null &&
-                data.corridors == null));
+    // Empty or privacy-suppressed shop data must never select example totals.
+    final scenario = example != null && _useScenario;
     final steps = scenario ? example.funnel : data.funnel;
     final clicks = scenario ? example.collections : data.collections;
     final routes = scenario ? example.corridors : data.corridors;

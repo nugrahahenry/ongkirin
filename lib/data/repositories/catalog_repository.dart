@@ -104,6 +104,9 @@ class CatalogDiscovery {
     final page = filtered.skip(offset).take(pageSize).toList(growable: false);
     final hasMore = offset + page.length < filtered.length;
     return CatalogPage(
+      activeCatalog: source
+          .where((product) => product.isActive)
+          .toList(growable: false),
       products: page,
       total: total,
       nextCursor: hasMore ? '${offset + page.length}' : null,

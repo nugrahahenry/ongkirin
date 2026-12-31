@@ -169,6 +169,16 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        expect(find.textContaining('60 kunjungan sintetis'), findsNothing);
+        expect(
+          tester
+              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Data toko'))
+              .selected,
+          isTrue,
+        );
+        await tester.ensureVisible(find.text('Skenario'));
+        await tester.tap(find.text('Skenario'));
+        await tester.pumpAndSettle();
         expect(find.textContaining('60 kunjungan sintetis'), findsOneWidget);
         expect(find.text('12 · 20%'), findsOneWidget);
         expect(find.text('Skenario pengiriman dan retensi'), findsOneWidget);

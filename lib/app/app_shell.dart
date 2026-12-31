@@ -211,6 +211,10 @@ class _AppShellState extends State<AppShell> {
           controller: widget.commerceController,
           onOpenAccount: _openAccountFromOverlay,
           onOpenCheckout: _openCheckout,
+          onShop: () {
+            Navigator.of(context).pop();
+            _openCommerce(null);
+          },
         ),
       ),
     );

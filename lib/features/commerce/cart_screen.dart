@@ -15,12 +15,14 @@ class CartScreen extends StatefulWidget {
   final CommerceController controller;
   final VoidCallback onOpenAccount;
   final VoidCallback? onOpenCheckout;
+  final VoidCallback? onShop;
 
   const CartScreen({
     super.key,
     required this.controller,
     required this.onOpenAccount,
     this.onOpenCheckout,
+    this.onShop,
   });
 
   @override
@@ -125,8 +127,10 @@ class _CartScreenState extends State<CartScreen> {
     if (controller.cartItems.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        children: const [
+        children: [
           EmptyState(
+            onAction: widget.onShop,
+            actionLabel: 'Mulai belanja',
             title: 'Keranjang masih kosong',
             message: 'Produk yang kamu tambahkan akan tampil di sini.',
             icon: Icons.shopping_bag_outlined,

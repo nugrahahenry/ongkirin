@@ -190,8 +190,15 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                         const SizedBox(height: AppSpacing.lg),
                         _buildCategories(),
                         const SizedBox(height: AppSpacing.xl),
-                        _buildCollections(),
-                        const SizedBox(height: AppSpacing.xl),
+                        if (catalog
+                                .collectionProducts('seller-essentials')
+                                .isNotEmpty ||
+                            catalog
+                                .collectionProducts('bundling-pilihan')
+                                .isNotEmpty) ...[
+                          _buildCollections(),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
                         _buildFeaturedProducts(),
                       ],
                     ),
@@ -822,9 +829,11 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (sellerEssentials != null) ...[
+        if (sellerEssentials != null &&
+            catalog.collectionProducts(sellerEssentials.id).isNotEmpty) ...[
           _buildSellerEssentials(sellerEssentials),
-          const SizedBox(height: AppSpacing.xl),
+          if (bundlingProducts.isNotEmpty)
+            const SizedBox(height: AppSpacing.xl),
         ],
         if (bundlingProducts.isNotEmpty) ...[
           Row(

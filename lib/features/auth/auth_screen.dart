@@ -83,8 +83,9 @@ class _AuthScreenState extends State<AuthScreen> {
           email: _emailController.text,
           password: _passwordController.text,
         );
-        _message =
-            'Akun berhasil dibuat. Silakan cek email jika verifikasi diminta.';
+        _message = service.isSignedIn
+            ? 'Akun berhasil dibuat. Selamat berbelanja!'
+            : 'Akun berhasil dibuat. Silakan cek email jika verifikasi diminta.';
         _messageTone = OngkirinFeedbackTone.success;
       } else {
         await service.signIn(

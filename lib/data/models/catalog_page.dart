@@ -17,6 +17,8 @@ class CatalogRemotePage {
 }
 
 class CatalogPage {
+  // Editorial slots use active SKUs across pages, independent of the shop filter.
+  final List<Product>? activeCatalog;
   final List<Product> products;
   final int? total;
   final String? nextCursor;
@@ -24,6 +26,7 @@ class CatalogPage {
   final DateTime fetchedAt;
 
   const CatalogPage({
+    this.activeCatalog,
     required this.products,
     required this.total,
     required this.nextCursor,

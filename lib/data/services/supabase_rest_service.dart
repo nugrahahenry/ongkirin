@@ -99,12 +99,17 @@ class SupabaseRestService {
       email: await storage.read(key: _emailKey),
       expiresAt: _parseStoredExpiry(await storage.read(key: _expiresAtKey)),
     );
-    if (_session!.isExpired && _session!.refreshToken != null) {
+    if (!_session!.isExpired) {
+      // Restore the same account listeners as sign-in, including the cart badge.
+      _sessionChanges.add(_session);
+    } else if (_session!.refreshToken != null) {
       try {
         await refreshSession();
       } on SupabaseRestException {
         await _clearSession();
       }
+    } else {
+      await _clearSession();
     }
   }
 

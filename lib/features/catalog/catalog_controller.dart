@@ -51,7 +51,7 @@ class CatalogController extends ChangeNotifier {
     final collection = EditorialCollections.byId(collectionId);
     if (collection == null) return const [];
     final bySku = {
-      for (final product in products)
+      for (final product in homeProducts)
         if (product.sku != null) product.sku!: product,
     };
     return [
@@ -183,13 +183,17 @@ class CatalogController extends ChangeNotifier {
   void _applyPage(CatalogPage page, {required bool replace}) {
     if (replace) {
       products = page.products;
-      if (query == const CatalogQuery()) homeProducts = page.products;
     } else {
       final known = {for (final product in products) product.id};
       products = [
         ...products,
         ...page.products.where((product) => known.add(product.id)),
       ];
+    }
+    if (page.activeCatalog != null) {
+      homeProducts = page.activeCatalog!;
+    } else if (query == const CatalogQuery()) {
+      homeProducts = products;
     }
     total = page.total;
     nextCursor = page.nextCursor;

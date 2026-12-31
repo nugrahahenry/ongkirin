@@ -38,6 +38,7 @@ class CatalogScreen extends StatefulWidget {
 class _CatalogScreenState extends State<CatalogScreen> {
   late final TextEditingController _searchController;
   final _scrollController = ScrollController();
+  final _browseKey = GlobalKey();
   final _pendingProductIds = <String>{};
   bool _showAll = false;
   bool _campaignsPrecached = false;
@@ -186,7 +187,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         if (catalog.query == const CatalogQuery()) ...[
                           _buildHero(),
                           const SizedBox(height: AppSpacing.lg),
-                          _buildCategoryStrip(),
+                          KeyedSubtree(
+                            key: _browseKey,
+                            child: _buildCategoryStrip(),
+                          ),
                           const SizedBox(height: AppSpacing.lg),
                           _buildEditorialCollections(),
                         ] else if (catalog.query.query.isEmpty)
@@ -269,10 +273,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     vertical: 10,
                   ),
                 ),
-                onPressed: () => _selectCollection(null),
+                onPressed: () {
+                  final target = _browseKey.currentContext;
+                  if (target != null) {
+                    Scrollable.ensureVisible(
+                      target,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                    );
+                  } else if (_scrollController.hasClients) {
+                    _scrollController.jumpTo(
+                      _scrollController.position.viewportDimension * .65,
+                    );
+                  }
+                },
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: const Text(
-                  'Jelajahi koleksi',
+                  'Jelajahi produk',
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -608,13 +627,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _buildEditorialCollections() {
-    final collections =
-        (catalog.visibleCollections.isEmpty
-                ? EditorialCollections.all
-                : catalog.visibleCollections)
-            .where((collection) => collection.id != 'saatnya-restock')
-            .take(3)
-            .toList(growable: false);
+    final collections = catalog.visibleCollections.where(
+      (item) => item.id != 'saatnya-restock' && item.id != 'produk-unggulan',
+    );
+    final restock = catalog.collectionProducts('saatnya-restock').isNotEmpty;
+    if (collections.isEmpty && !restock) return const SizedBox.shrink();
     final cards = collections
         .map(
           (collection) => _EditorialCardData(
@@ -666,13 +683,18 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       ],
                     ),
                   ),
-                  SizedBox(height: gap),
-                  _buildRestockBanner(heavyScrim: false, showWideButton: true),
+                  if (restock) ...[
+                    SizedBox(height: gap),
+                    _buildRestockBanner(
+                      heavyScrim: false,
+                      showWideButton: true,
+                    ),
+                  ],
                 ],
               );
             }
 
-            if (isTablet && cards.length == 3) {
+            if (isTablet && cards.length == 3 && restock) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -741,11 +763,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     heavyScrim: heavyScrim,
                   ),
                 ],
-                SizedBox(height: gap),
-                _buildRestockBanner(
-                  heavyScrim: heavyScrim,
-                  showWideButton: !heavyScrim && constraints.maxWidth >= 520,
-                ),
+                if (restock) ...[
+                  if (cards.isNotEmpty) SizedBox(height: gap),
+                  _buildRestockBanner(
+                    heavyScrim: heavyScrim,
+                    showWideButton: !heavyScrim && constraints.maxWidth >= 520,
+                  ),
+                ],
               ],
             );
           },
@@ -1029,9 +1053,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
       child: ListTile(
         leading: const Icon(Icons.filter_alt_outlined, color: AppColors.info),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: const Text('Konteks aktif di katalog'),
+        subtitle: const Text('Filter aktif'),
         trailing: IconButton(
-          tooltip: 'Hapus konteks',
+          tooltip: 'Hapus filter kategori atau koleksi',
           onPressed: () => _selectCollection(null),
           icon: const Icon(Icons.close_rounded),
         ),
@@ -1424,11 +1448,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Widget _buildEmptyState() {
-    final isFiltered =
-        catalog.query.query.trim().isNotEmpty || catalog.query.hasActiveFilters;
-    final message = catalog.query.query.trim().isEmpty
-        ? 'Belum ada produk aktif yang tersedia.'
-        : 'Tidak ada produk yang cocok dengan pencarian dan filter ini.';
+    final isFiltered = catalog.query != const CatalogQuery();
+    final message = isFiltered
+        ? 'Tidak ada produk yang cocok. Coba kata kunci lain atau hapus filter.'
+        : 'Belum ada produk aktif yang tersedia.';
     return EmptyState(
       title: 'Produk tidak ditemukan',
       message: message,
@@ -1440,7 +1463,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       onAction: isFiltered
           ? () => catalog.load(nextQuery: const CatalogQuery())
           : null,
-      actionLabel: 'Bersihkan pencarian',
+      actionLabel: 'Lihat semua produk',
     );
   }
 

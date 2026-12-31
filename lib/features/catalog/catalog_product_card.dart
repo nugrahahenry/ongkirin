@@ -33,7 +33,7 @@ class CatalogProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final available = product.availableQuantity;
-    final canAdd = product.hasValidPrice && available != null && available > 0;
+    final canAdd = product.isAvailableFor(1);
     final stockLabel = !product.hasValidAvailability
         ? 'Stok belum tersedia'
         : available == 0
@@ -133,7 +133,10 @@ class CatalogProductCard extends StatelessWidget {
                     minWidth: double.infinity,
                     minHeight: AppSizes.minTouch,
                   ),
-                  child: _buildAction(canAdd),
+                  child: Semantics(
+                    label: product.name,
+                    child: _buildAction(canAdd),
+                  ),
                 ),
               ],
             ),
