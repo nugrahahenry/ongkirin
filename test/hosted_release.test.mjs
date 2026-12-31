@@ -44,6 +44,30 @@ test('hosted gates precede Auth, scope and RPC checks',async()=>{
   }
 });
 
+test('HTTPS tester requests use the verified subject, session and a minimal projection',async()=>{
+  const sub=crypto.randomUUID();
+  const session=crypto.randomUUID();
+  const claims={iss:issuer,aud:'authenticated',role:'authenticated',sub,session_id:session,exp:Math.floor(Date.now()/1000)+60};
+  const token='fixture.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.fixture';
+  let params;
+  const response=await handleVisit(new Request(url+'/functions/v1/marketing-events-v1',{
+    method:'POST',headers:{origin,authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({operation:'CATALOG'}),
+  }),{
+    ...deps,
+    getUser:async value=>({data:{user:value===token?{id:sub}:null}}),
+    execute:async input=>{
+      params=input;
+      return {data:{outcome:'ready',as_of:new Date().toISOString(),data:{received:true,extra:'private'}}};
+    },
+  });
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('access-control-allow-origin'),origin);
+  assert.equal(params.p_user_id,sub);
+  assert.equal(params.p_session_id,session);
+  assert.deepEqual((await response.json()).data,{received:true});
+});
+
 test('candidate is pinned, one-shot, free of fixtures and closed to all testers by default',()=>{
   const sql=candidate();
   assert.equal(sql,candidate());

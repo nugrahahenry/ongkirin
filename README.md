@@ -9,6 +9,8 @@ Kalkulator ongkos kirim domestik Indonesia berbasis Flutter, RajaOngkir, Leaflet
 
 > 🚚 **Cek cepat. Bandingkan jelas. Pilih layanan yang paling masuk akal.**
 
+Untuk pengujian lewat internet, lihat [persiapan hosted dan daftar uji Diego](supabase/verification/hosted_pilot.md). Build lokal dengan sesi otomatis hanya untuk komputer pengembang.
+
 ## Jalankan toko dan Admin di komputer lokal
 
 Aktifkan Docker Desktop dengan Linux containers. Dari root repo jalankan

@@ -49,6 +49,11 @@ await withRefundStack(async database=>{
     throw Error('Missing seller approval');
   console.log('PASS marketing, analytics without scenarios, seller approval');
   const first=scenario.first.order_id;
+  const store=JSON.parse(query(readFileSync('supabase/verification/hosted_store_readiness.sql','utf8'),'Store checks'));
+  if(!store.active_demo_store_configured || !store.purchasable_demo_sku || !store.demo_inventory_consistent ||
+     store.other_store_or_product_active || store.missing_consumer_columns.length ||
+     !store.service_quote_reads || !store.cart_grants)throw Error('Unexpected shop readiness');
+  console.log('PASS store, SKU, reservations and consumer/service grants');
   const check=async(role,body,status)=>{
     const res=await scenario.invoke(role,{order_id:first,...body});
     if(res.status!==status)throw Error(body.operation+' HTTP '+res.status+' expected '+status);
