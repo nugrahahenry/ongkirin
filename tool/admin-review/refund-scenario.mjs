@@ -63,6 +63,9 @@ export async function fixture({url,key,query}) {
   async function next(){
     if(!second){
       await expect('other',{operation:'SHOP-PROOF',order_id},404);
+      // A premature click on Next must never approve a pending claim.
+      const before=await expect('buyer',{operation:'SHOP-BALANCE'});
+      check(before.balance===9500 && before.entries[0]?.kind==='refund','Missing prior approval');
       // Lost acknowledgment: replay the same approval on two connections.
       await Promise.all([1,2].map(()=>expect('staff',{operation:'ADM-SUPPORT',order_id,action:'approve_refund',revision:1})));
       const wallet=await expect('buyer',{operation:'SHOP-BALANCE'});
@@ -74,6 +77,9 @@ export async function fixture({url,key,query}) {
   }
   async function verify(){
     check(second,'Second checkout missing');
+    // Only retry a completed payment. The audit cannot pay on the user's behalf.
+    check(query("select payment_status='paid' and status='processing' from public.orders where id=:'id';",
+      'Check prior payment',{id:second.order_id})==='t','Missing prior payment');
     await Promise.all([1,2].map(()=>expect('buyer',{operation:'SHOP-PAY-BALANCE',order_id:second.order_id,total:8500})));
     const audit=query(`select
       (select count(*)=1 and bool_and(octet_length(photo)>128 and reason='damaged') from review_local.evidence)

@@ -7,53 +7,15 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:ongkirin/data/models/after_sales.dart';
 import 'package:ongkirin/data/models/order_detail.dart';
-import 'package:ongkirin/data/models/supabase_session.dart';
 import 'package:ongkirin/data/repositories/fulfillment_repository.dart';
 import 'package:ongkirin/features/orders/after_sales_panel.dart';
 import 'package:ongkirin/features/orders/claim_photo_web.dart';
 import 'package:ongkirin/features/orders/fulfillment_panel.dart';
 import 'package:ongkirin/features/payment/store_balance.dart';
 
-const _port = int.fromEnvironment('REFUND_PORT');
-Uri _route(String path) => Uri.http('127.0.0.1:$_port', path);
-
-// The test harness supplies real, disposable Auth sessions outside the browser.
-// Forward the app's request body and the unmodified Edge response.
-class _Bridge extends http.BaseClient {
-  _Bridge(this.role);
-  final String role;
-  final _client = http.Client();
-  @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    if (request.url.toString() !=
-            '${FulfillmentRepository.localOrigin}/functions/v1/order-fulfillment-v1' ||
-        request.method != 'POST') {
-      throw StateError('Unexpected destination');
-    }
-    final forwarded = http.Request('POST', _route(role))
-      ..headers['content-type'] = 'application/json'
-      ..bodyBytes = await request.finalize().toBytes();
-    return _client.send(forwarded);
-  }
-
-  @override
-  void close() => _client.close();
-}
-
-Future<Map<String, dynamic>> _checkout(String stage) async {
-  final response = await http.post(
-    _route(stage),
-    headers: {'content-type': 'application/json'},
-    body: '{}',
-  );
-  if (response.statusCode != 200) {
-    throw StateError('Checkout $stage HTTP ${response.statusCode}');
-  }
-  return jsonDecode(response.body) as Map<String, dynamic>;
-}
+import 'refund_transport.dart';
 
 Future<Uint8List> _photo() async {
   // Synthetic photo fixture follows the picker’s File-to-JPEG path.
@@ -86,24 +48,12 @@ void main() {
   testWidgets(
     'Chrome refund, admin review and a second wallet purchase',
     (tester) async {
-      expect(_port, greaterThan(0));
+      expect(refundPort, greaterThan(0));
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.reset);
-      FulfillmentRepository repo(String role) {
-        final transport = _Bridge(role);
-        addTearDown(transport.close);
-        return FulfillmentRepository(
-          client: transport,
-          origin: FulfillmentRepository.localOrigin,
-          readSession: () => SupabaseSession(userId: role, accessToken: role),
-          operator: role == 'staff',
-          enabled: true,
-        );
-      }
-
-      final buyer = repo('buyer');
-      final staff = repo('staff');
+      final buyer = refundRepo('buyer', addTearDown);
+      final staff = refundRepo('staff', addTearDown);
       Future<void> waitFor(Finder finder, String phase) async {
         for (var i = 0; i < 200; i++) {
           await tester.pump(const Duration(milliseconds: 30));
@@ -131,7 +81,7 @@ void main() {
         await tester.pump();
       }
 
-      final first = (await tester.runAsync(() => _checkout('first')))!;
+      final first = (await tester.runAsync(() => refundRequest('first')))!;
       final id = first['order_id'] as String;
       final invoice = first['invoice_number'] as String;
       Uint8List? uploaded;
@@ -205,7 +155,7 @@ void main() {
       expect(find.text('Rp 9.500'), findsOneWidget);
       await click(find.text('Refund'));
       expect(find.text(invoice), findsOneWidget);
-      final next = (await tester.runAsync(() => _checkout('next')))!;
+      final next = (await tester.runAsync(() => refundRequest('next')))!;
       expect(next['order_id'], isNot(id));
       var paid = 0;
       await page(

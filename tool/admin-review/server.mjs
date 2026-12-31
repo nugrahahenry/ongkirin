@@ -42,16 +42,20 @@ export function reviewServer(web,session) {
     }
     if (req.method!=="GET" && req.method!=="HEAD") return end(405);
     if (req.url==="/__review/health") return end(200,"ongkirin-admin-a5");
-    try {
-      const path=decodeURIComponent(req.url.split("?")[0]);
-      if (!path.startsWith("/") || /[\\:\0]/.test(path) || path.split("/").some(part=>part.startsWith("."))) return end(404);
-      const file=realpathSync(resolve(dir,path==="/"?"index.html":path.slice(1)));
-      if(!file.startsWith(dir+sep) || !statSync(file).isFile() || file.endsWith(".map")) return end(404);
-      res.setHeader("Content-Type",mime[extname(file)]??"application/octet-stream");
-      if(req.method==="HEAD") return end(200);
-      createReadStream(file).on("error",()=>res.destroy()).pipe(res);
-    } catch {
-      end(404);
-    }
+    serveAsset(dir,req,res,end);
   });
+}
+
+export function serveAsset(dir,req,res,end) {
+  try {
+    const path=decodeURIComponent(req.url.split("?")[0]);
+    if (!path.startsWith("/") || /[\\:\0]/.test(path) || path.split("/").some(part=>part.startsWith("."))) return end(404);
+    const file=realpathSync(resolve(dir,path==="/"?"index.html":path.slice(1)));
+    if(!file.startsWith(dir+sep) || !statSync(file).isFile() || file.endsWith(".map")) return end(404);
+    res.setHeader("Content-Type",mime[extname(file)]??"application/octet-stream");
+    if(req.method==="HEAD") return end(200);
+    createReadStream(file).on("error",()=>res.destroy()).pipe(res);
+  } catch {
+    end(404);
+  }
 }

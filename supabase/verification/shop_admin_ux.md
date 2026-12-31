@@ -251,6 +251,34 @@ Regresi setelah perbaikan unggah di `3db3e39` mencatat 340 tes lulus lewat
 lewat `node --test`. Analyzer pada file Dart yang berubah tidak menemukan
 masalah. Analisis `lib test` masih menghasilkan 12 info pada adapter Web lama.
 
+### Uji langsung pemilih berkas Windows
+
+Jalankan `node tool/refund-e2e.mjs --interactive` dari root repo, lalu buka
+URL loopback yang dicetak di Chrome. Perintah membangun target Flutter di
+`test/refund_review.dart` dan menyiapkan Supabase sementara. Gunakan file uji
+tanpa informasi pribadi. Semua peran pada layar ini adalah akun sekali pakai.
+Tombol perpindahan peran hanya ada di target uji, di luar bundle aplikasi.
+
+1. Klik **Ajukan komplain** dan pilih **Barang rusak atau kemasan bocor**.
+   Tulis minimal sepuluh kata, klik **Pilih foto**, pilih PNG/JPG dari disk,
+   cek pratinjau, lalu klik **Kirim komplain**.
+2. Buka **Admin** dan pilih invoice tadi. Klik **Setujui refund penuh**,
+   cocokkan bukti sebelum **Konfirmasi**, lalu kembali ke pembeli.
+3. Periksa **Saldo**. Kembali, klik **Belanja lagi** dan bayar Rp8.500
+   dengan saldo. Periksa mutasi di **Saldo** setelah pembayaran.
+4. Klik **Audit akhir** untuk memeriksa duplikasi, reservasi dan pembayaran
+   di PostgreSQL. Proses berhenti setelah lulus atau setelah 15 menit.
+   Skenario baru memerlukan proses baru.
+
+Di Chrome Windows, PNG `assets/feature_icons/ic-feature-packing-128.png`
+dipilih melalui dialog Open asli. Tombol kirim masih nonaktif saat keterangan
+sudah 13 kata tetapi file belum dipilih. Pratinjau dan bukti Admin cocok.
+`SHOP-ISSUE`, `ADM-PROOF`, `ADM-SUPPORT` dan `SHOP-PAY-BALANCE` merespons 200.
+Halaman pembeli menampilkan kredit Rp9.500, debit kedua Rp8.500 dan saldo
+akhir Rp1.000. Audit memverifikasi status pesanan kedua `paid/processing`.
+Perpindahan akun dan penyiapan keranjang memakai runner lokal. Pengujian
+ini tidak mencakup login manual, pencarian tarif atau pembayaran eksternal.
+
 ### Bukti uji pembatalan
 
 Backend `de44161` dan Flutter `07b18c5` diuji di A5. Sebanyak 329 tes Flutter
