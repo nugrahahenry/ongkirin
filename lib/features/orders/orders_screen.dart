@@ -263,7 +263,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  'Lihat status dan ringkasan pesanan dari akun yang sedang aktif.',
+                  'Pantau pembayaran dan status pesananmu.',
                   style: TextStyle(
                     color: AppColors.slate500,
                     height: 1.38,
@@ -414,17 +414,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   },
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  order.recipientName,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  order.shippingAddress,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.slate500),
-                ),
                 if (courier.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -436,13 +425,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.md),
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    const Expanded(
-                      child: Text(
-                        'Total',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                    const Text(
+                      'Total',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(
                       OngkirinFormatters.idr(order.total),

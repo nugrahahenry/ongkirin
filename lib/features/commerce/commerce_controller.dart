@@ -19,28 +19,36 @@ class CommerceController extends ChangeNotifier {
   List<UserAddress> addresses = const [];
   List<CartItem> cartItems = const [];
   List<OrderSummary> orders = const [];
-  bool isLoading = false;
+  int _generation = 0;
+  int _pending = 0;
+  int _cartRead = 0;
+  bool get isLoading => _pending > 0;
   String? errorMessage;
 
   CartSummary get cart => CartSummary(cartItems);
 
   Future<void> loadCatalog({String? search}) async {
-    await _run(() async {
-      products = await service.fetchProducts(search: search);
+    await _run((current) async {
+      final result = await service.fetchProducts(search: search);
+      if (current()) products = result;
     });
   }
 
   Future<void> loadAccountData() async {
-    await _run(() async {
-      addresses = await service.fetchAddresses();
-      cartItems = await service.fetchCart();
-      orders = await service.fetchOrders();
+    await _run((current) async {
+      final destinations = await service.fetchAddresses();
+      if (!current()) return;
+      addresses = destinations;
+      if (current()) await _readCart(current);
+      if (!current()) return;
+      final history = await service.fetchOrders();
+      if (current()) orders = history;
     });
   }
 
   Future<void> refreshCart() async {
-    await _run(() async {
-      cartItems = await service.fetchCart();
+    await _run((current) async {
+      if (current()) await _readCart(current);
     });
   }
 
@@ -49,10 +57,10 @@ class CommerceController extends ChangeNotifier {
     int quantity = 1,
   }) async {
     final record = visits?.afterAdd(productId);
-    await _run(() async {
+    await _run((current) async {
       await service.addToCart(productId: productId, quantity: quantity);
-      record?.call();
-      cartItems = await service.fetchCart();
+      if (current()) record?.call();
+      if (current()) await _readCart(current);
     });
   }
 
@@ -60,19 +68,19 @@ class CommerceController extends ChangeNotifier {
     required String cartItemId,
     required int quantity,
   }) async {
-    await _run(() async {
+    await _run((current) async {
       await service.updateCartQuantity(
         cartItemId: cartItemId,
         quantity: quantity,
       );
-      cartItems = await service.fetchCart();
+      if (current()) await _readCart(current);
     });
   }
 
   Future<void> removeFromCart(String cartItemId) async {
-    await _run(() async {
+    await _run((current) async {
       await service.removeFromCart(cartItemId);
-      cartItems = await service.fetchCart();
+      if (current()) await _readCart(current);
     });
   }
 
@@ -82,6 +90,8 @@ class CommerceController extends ChangeNotifier {
   }
 
   void clearAccountData() {
+    _generation++;
+    _pending = 0;
     visits?.reset();
     addresses = const [];
     cartItems = const [];
@@ -90,20 +100,35 @@ class CommerceController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    isLoading = true;
+  // Discard late responses after an account switch or a newer cart read.
+  Future<void> _readCart(bool Function() current) async {
+    final serial = ++_cartRead;
+    final items = await service.fetchCart();
+    if (current() && serial == _cartRead) cartItems = items;
+  }
+
+  Future<void> _run(
+    Future<void> Function(bool Function() current) action,
+  ) async {
+    final generation = _generation;
+    bool current() => generation == _generation;
+    _pending++;
     errorMessage = null;
     notifyListeners();
     try {
-      await action();
+      await action(current);
     } on SupabaseRestException catch (error) {
-      errorMessage = error.message;
+      if (current()) errorMessage = error.message;
     } catch (_) {
-      errorMessage =
-          'Data akun tidak dapat dimuat. Periksa koneksi lalu coba lagi.';
+      if (current()) {
+        errorMessage =
+            'Data akun tidak dapat dimuat. Periksa koneksi lalu coba lagi.';
+      }
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (current()) {
+        _pending--;
+        notifyListeners();
+      }
     }
   }
 }

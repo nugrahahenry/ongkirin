@@ -14,6 +14,8 @@ class CatalogController extends ChangeNotifier {
 
   CatalogQuery query = const CatalogQuery();
   List<Product> products = const [];
+  // Home should keep the unfiltered catalog when the shop narrows its results.
+  List<Product> homeProducts = const [];
   List<CatalogCategory> categories = const [];
   int? total;
   String? nextCursor;
@@ -181,6 +183,7 @@ class CatalogController extends ChangeNotifier {
   void _applyPage(CatalogPage page, {required bool replace}) {
     if (replace) {
       products = page.products;
+      if (query == const CatalogQuery()) homeProducts = page.products;
     } else {
       final known = {for (final product in products) product.id};
       products = [

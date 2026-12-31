@@ -99,7 +99,7 @@ class _AddressScreenState extends State<AddressScreen> {
           EmptyState(
             title: 'Belum ada alamat',
             message:
-                'Tambahkan alamat milikmu untuk melanjutkan checkout saat gate dibuka.',
+                'Tambahkan alamat penerima agar tujuan pengiriman bisa dipilih saat checkout.',
             icon: Icons.location_on_outlined,
             onAction: _openForm,
             actionLabel: 'Tambah alamat',

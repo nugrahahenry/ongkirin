@@ -363,7 +363,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
                                   title: 'Ringkasan total',
                                   icon: Icons.receipt_long_outlined,
                                   child: const Text(
-                                    'Pilih layanan kurir terlebih dahulu untuk memuat rincian total terpercaya dari server.',
+                                    'Pilih layanan kurir untuk melihat ongkir dan total belanja.',
                                     style: TextStyle(
                                       color: AppColors.slate500,
                                       height: 1.4,
@@ -480,7 +480,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
             Text(
               step == 1
                   ? 'Pilih alamat, asal pengiriman, dan layanan kurir.'
-                  : 'Periksa ringkasan server sebelum melanjutkan pembayaran.',
+                  : 'Periksa pesanan dan total sebelum membayar.',
               style: const TextStyle(
                 color: AppColors.slate500,
                 fontSize: 13,
@@ -564,12 +564,12 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
   Widget _buildWeightCard() {
     final quote = checkout.quote;
     return _sectionCard(
-      title: 'Berat terpercaya server',
+      title: 'Berat pengiriman',
       icon: Icons.scale_outlined,
       child: Text(
         quote == null
-            ? 'Berat dihitung dari SKU aktif dan packing store setelah quote.'
-            : '${quote.weightGrams} g · produk ${quote.productWeightGrams} g + packing ${quote.packingWeightGrams} g',
+            ? 'Berat barang dan kemasan muncul setelah kamu memilih layanan kurir.'
+            : '${quote.weightGrams} g · produk ${quote.productWeightGrams} g + kemasan ${quote.packingWeightGrams} g',
         style: const TextStyle(color: AppColors.slate500, height: 1.4),
       ),
     );
@@ -807,7 +807,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Review total server',
+            'Ringkasan pembayaran',
             style: TextStyle(
               color: AppColors.navy900,
               fontSize: 18,
@@ -900,8 +900,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            payment.errorMessage ??
-                'Status pembayaran selalu diperbarui otomatis dari server.',
+            payment.errorMessage ?? 'Cek status pembayaran di detail pesanan.',
           ),
           const SizedBox(height: AppSpacing.md),
           if (payment.canLaunch)

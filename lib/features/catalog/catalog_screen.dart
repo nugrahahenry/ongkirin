@@ -9,8 +9,6 @@ import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/catalog_query.dart';
 import '../../data/models/catalog_page.dart';
 import '../../data/models/product.dart';
-import '../favorites/favorites_screen.dart';
-import '../info/notifications_screen.dart';
 import '../commerce/commerce_controller.dart';
 import '../commerce/cart_screen.dart';
 import 'catalog_controller.dart';
@@ -79,7 +77,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
+  CatalogQuery? _lastQuery;
   void _syncExternalSearchQuery() {
+    if (_lastQuery != catalog.query) {
+      _lastQuery = catalog.query;
+      if (_scrollController.hasClients && _scrollController.offset > 0) {
+        _scrollController.jumpTo(0);
+      }
+    }
     final next = catalog.query.query;
     if (_searchController.text != next) {
       _searchController.value = TextEditingValue(
@@ -140,22 +145,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     'assets/brand/motifs/brand-bg-header-wave-mint.png',
                 actions: [
                   HeaderPillAction(
-                    tooltip: 'Notifikasi',
-                    icon: Icons.notifications_none_rounded,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const NotificationsScreen(),
-                      ),
-                    ),
-                  ),
-                  HeaderPillAction(
-                    tooltip: 'Favorit',
-                    icon: Icons.favorite_border_rounded,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const FavoritesScreen(),
-                      ),
-                    ),
+                    tooltip: 'Perbarui katalog',
+                    icon: Icons.refresh_rounded,
+                    onPressed: () {
+                      if (!catalog.isLoading && !catalog.isRefreshing) {
+                        catalog.load(refresh: true);
+                        catalog.loadCategories();
+                      }
+                    },
                   ),
                   HeaderPillAction(
                     tooltip: 'Keranjang',
@@ -186,17 +183,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       children: [
                         _buildSearchField(),
                         const SizedBox(height: AppSpacing.lg),
-                        _buildHero(),
-                        const SizedBox(height: AppSpacing.lg),
-                        _buildCategoryStrip(),
-                        const SizedBox(height: AppSpacing.lg),
-                        _buildEditorialCollections(),
+                        if (catalog.query == const CatalogQuery()) ...[
+                          _buildHero(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildCategoryStrip(),
+                          const SizedBox(height: AppSpacing.lg),
+                          _buildEditorialCollections(),
+                        ] else if (catalog.query.query.isEmpty)
+                          _buildCategoryStrip(),
                         if (catalog.query.collectionId != null ||
                             catalog.query.categorySlug != null) ...[
                           const SizedBox(height: AppSpacing.md),
                           _buildContextBanner(),
                         ],
-                        const SizedBox(height: AppSpacing.xl),
+                        if (catalog.query.query.isEmpty)
+                          const SizedBox(height: AppSpacing.lg),
+                        if (catalog.isRefreshing)
+                          const LinearProgressIndicator(),
                         _buildProductHeader(),
                         if (catalog.staleErrorMessage != null) ...[
                           const SizedBox(height: AppSpacing.sm),

@@ -923,7 +923,7 @@ class _CourierSelectionSheet extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Tarif tetap berasal dari respons RajaOngkir. Logo kurir belum ditampilkan karena aset resmi runtime belum tersedia.',
+              'Pilih satu atau beberapa kurir untuk membandingkan tarif dan waktu kirim.',
               style: const TextStyle(
                 color: AppColors.slate500,
                 fontSize: 12,

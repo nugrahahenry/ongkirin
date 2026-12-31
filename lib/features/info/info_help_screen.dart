@@ -268,7 +268,7 @@ class InfoHelpScreen extends StatelessWidget {
           'Masuk ke akun Ongkirin untuk menyimpan keranjang dan alamat.',
           'Jelajahi produk berdasarkan kategori, pencarian, atau koleksi di tab Toko.',
           'Buka detail produk untuk melihat deskripsi, berat, dan ketersediaan.',
-          'Lanjutkan checkout saat gate transaksi sudah diaktifkan.',
+          'Saat checkout tersedia, pilih tujuan dan layanan kurir untuk melihat total.',
         ],
       ),
       (

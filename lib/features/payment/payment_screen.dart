@@ -78,9 +78,8 @@ class _PaymentScreenState extends State<PaymentScreen>
           return PaymentSuccessScreen(
             total: widget.total,
             onBackToOrder: () => Navigator.of(context).pop(),
-            onBackToHome: () => Navigator.of(context).popUntil(
-              (route) => route.isFirst,
-            ),
+            onBackToHome: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
           );
         }
         return Scaffold(
@@ -386,7 +385,7 @@ class _PaymentScreenState extends State<PaymentScreen>
               const SizedBox(height: AppSpacing.sm),
               Text(
                 controller.errorMessage ??
-                    'Status terakhir tetap ditampilkan sampai ada pembaruan baru dari server.',
+                    'Status belum berubah. Cek lagi dalam beberapa saat.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.slate500, height: 1.4),
               ),
@@ -408,7 +407,7 @@ class _PaymentScreenState extends State<PaymentScreen>
         return FeatureUnavailablePanel(
           title: 'Pembayaran Sandbox belum diaktifkan',
           message:
-              controller.errorMessage ?? 'Gate payment_sandbox masih tertutup.',
+              controller.errorMessage ?? 'Pembayaran Sandbox belum tersedia.',
         );
       case PaymentControllerState.error:
         return EmptyState(
@@ -442,7 +441,7 @@ class _PaymentScreenState extends State<PaymentScreen>
             ),
             const SizedBox(height: AppSpacing.sm),
             const Text(
-              'Status settlement sudah diterima backend. Pesanan dapat dilanjutkan ke proses berikutnya.',
+              'Pembayaran sudah terkonfirmasi. Lihat detail pesanan untuk memantau prosesnya.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.slate500, height: 1.4),
             ),

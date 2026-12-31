@@ -335,7 +335,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       leading: Icon(Icons.help_outline_rounded),
                       title: Text('Detail item belum tersedia'),
                       subtitle: Text(
-                        'Snapshot item historis tidak dapat direkonstruksi dari katalog saat ini.',
+                        'Rincian produk saat pembelian tidak tersedia.',
                       ),
                     ),
                   ]
@@ -386,23 +386,27 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           const SizedBox(height: AppSpacing.sm),
           _totalRow('Ongkos kirim', detail.shippingCost),
           const Divider(height: AppSpacing.xl),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                const Text(
                   'Total',
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
-              ),
-              Text(
-                OngkirinFormatters.idr(detail.total),
-                style: const TextStyle(
-                  color: AppColors.teal700,
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w800,
+                Text(
+                  OngkirinFormatters.idr(detail.total),
+                  style: const TextStyle(
+                    color: AppColors.teal700,
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -410,11 +414,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Widget _totalRow(String label, int value) {
-    return Row(
-      children: [
-        Expanded(child: Text(label)),
-        Text(OngkirinFormatters.idr(value)),
-      ],
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 12,
+        runSpacing: 4,
+        children: [Text(label), Text(OngkirinFormatters.idr(value))],
+      ),
     );
   }
 
@@ -490,7 +497,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           if (detail.weightGrams != null) ...[
             const SizedBox(height: AppSpacing.md),
             Text(
-              'Berat snapshot ${OngkirinFormatters.grams(detail.weightGrams)}',
+              'Berat pengiriman ${OngkirinFormatters.grams(detail.weightGrams)}',
               style: const TextStyle(color: AppColors.slate500),
             ),
           ],
@@ -519,7 +526,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.message ?? 'Download nota tersedia di Web/Chrome.'),
+          content: Text(
+            error.message ?? 'Download nota tersedia di Web/Chrome.',
+          ),
         ),
       );
     }

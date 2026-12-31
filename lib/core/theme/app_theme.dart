@@ -5,6 +5,9 @@ import 'app_tokens.dart';
 
 class AppTheme {
   static ThemeData get light {
+    final actionShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.button),
+    );
     return ThemeData(
       useMaterial3: true,
       // Inter is a design token. Licensed local font files are not part of
@@ -61,6 +64,27 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppRadii.card),
           side: const BorderSide(color: AppColors.slate200),
         ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: actionShape,
+          minimumSize: const Size(48, 48),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: actionShape,
+          minimumSize: const Size(48, 48),
+        ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        selectionColor: AppColors.teal700.withAlpha(50),
+        cursorColor: AppColors.teal700,
+        selectionHandleColor: AppColors.teal700,
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.teal700,
       ),
       visualDensity: VisualDensity.standard,
       snackBarTheme: const SnackBarThemeData(

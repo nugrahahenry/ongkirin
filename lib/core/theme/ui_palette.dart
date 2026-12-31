@@ -10,7 +10,7 @@ abstract final class UiPalette {
   static const softMint = Color(0xFFE4F3ED);
   static const studio = Color(0xFFF5F3EE);
   static const textSecondary = Color(0xFF475569);
-  static const textMuted = Color(0xFF64748B);
+  static const textMuted = Color(0xFF526478);
   static const outline = Color(0xFFCBD5E1);
   static const skeleton = Color(0xFFE2E8F0);
   static const success = Color(0xFF15803D);

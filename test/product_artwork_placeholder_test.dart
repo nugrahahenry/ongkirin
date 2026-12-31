@@ -14,6 +14,11 @@ void main() {
             SizedBox(
               width: 64,
               height: 64,
+              child: ProductArtworkPlaceholder(productName: 'Bubble wrap'),
+            ),
+            SizedBox(
+              width: 64,
+              height: 64,
               child: ProductArtworkPlaceholder(productName: 'Bubble mailer'),
             ),
             SizedBox(
@@ -29,6 +34,7 @@ void main() {
     );
 
     expect(find.byIcon(Icons.blur_on_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.mail_outline_rounded), findsOneWidget);
     expect(find.byIcon(Icons.print_outlined), findsOneWidget);
   });
 }

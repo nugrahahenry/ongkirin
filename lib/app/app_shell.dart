@@ -6,6 +6,7 @@ import '../core/widgets/brand_logo.dart';
 import '../core/widgets/cek_ongkir_centerpiece.dart';
 import '../core/widgets/ongkirin_components.dart';
 import '../data/models/catalog_page.dart';
+import '../data/models/catalog_query.dart';
 import '../data/models/order_detail.dart';
 import '../data/models/product.dart';
 import '../data/services/supabase_rest_service.dart';
@@ -72,6 +73,7 @@ class _AppShellState extends State<AppShell> {
       onOpenAccount: () => _openAuthOrAccount(returnToAccount: false),
       onOpenProduct: _openProduct,
       onOpenCalculator: _openCalculator,
+      onOpenOrders: () => _selectRoot(2),
       onOpenCart: _openCart,
     ),
     CommerceScreen(
@@ -152,7 +154,10 @@ class _AppShellState extends State<AppShell> {
           controller: widget.calculatorController,
           onOpenApiSetup: widget.onOpenApiSetup,
           onOpenAccount: _openAccountFromOverlay,
-          onOpenCommerce: () => _selectRoot(1),
+          onOpenCommerce: () {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            _openCommerce(null);
+          },
         ),
       ),
     );
@@ -164,7 +169,7 @@ class _AppShellState extends State<AppShell> {
       widget.commerceController.visits?.openCollection(contextId);
     }
     widget.catalogController.load(
-      nextQuery: widget.catalogController.query.copyWith(
+      nextQuery: CatalogQuery(
         categorySlug: isCollection ? null : contextId,
         categorySlugs: const {},
         collectionId: isCollection ? contextId : null,
@@ -176,7 +181,7 @@ class _AppShellState extends State<AppShell> {
   void _searchCommerce(String rawQuery) {
     final query = rawQuery.trim();
     widget.catalogController.load(
-      nextQuery: widget.catalogController.query.copyWith(
+      nextQuery: CatalogQuery(
         query: query,
         categorySlug: null,
         categorySlugs: const {},
@@ -622,7 +627,19 @@ class _AnimatedRootSwitcherState extends State<_AnimatedRootSwitcher>
 
   @override
   Widget build(BuildContext context) {
-    final stack = IndexedStack(index: widget.index, children: widget.children);
+    final stack = IndexedStack(
+      index: widget.index,
+      children: [
+        for (var i = 0; i < widget.children.length; i++)
+          TickerMode(
+            enabled: i == widget.index,
+            child: ExcludeFocus(
+              excluding: i != widget.index,
+              child: widget.children[i],
+            ),
+          ),
+      ],
+    );
     if (MediaQuery.disableAnimationsOf(context)) return stack;
     return FadeTransition(
       opacity: _opacity,

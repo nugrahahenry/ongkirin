@@ -408,22 +408,30 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
       child: Column(
         children: [
-          _buildGoogleButton(googleReady: googleReady),
-          const SizedBox(height: AppSpacing.md),
-          const Row(
-            children: [
-              Expanded(child: Divider()),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Text(
-                  'atau',
-                  style: TextStyle(color: AppColors.slate500, fontSize: 12.5),
+          if (!SupabaseConfig.localShop) ...[
+            _buildGoogleButton(googleReady: googleReady),
+            const SizedBox(height: AppSpacing.md),
+            const Row(
+              children: [
+                Expanded(child: Divider()),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Text(
+                    'atau',
+                    style: TextStyle(color: AppColors.slate500, fontSize: 12.5),
+                  ),
                 ),
-              ),
-              Expanded(child: Divider()),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
+                Expanded(child: Divider()),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ] else ...[
+            const Text(
+              'Gunakan akun khusus perangkat ini. Hindari memakai kata sandi akun lain.',
+              style: TextStyle(color: AppColors.slate500),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           AutofillGroup(
             child: Form(
               key: _formKey,
@@ -493,7 +501,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           : null,
                     ),
                   ],
-                  if (!_registerMode)
+                  if (!_registerMode && !SupabaseConfig.localShop)
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(

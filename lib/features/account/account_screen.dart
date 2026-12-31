@@ -365,8 +365,8 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             subtitle: Text(
               SupabaseConfig.e7AddressesEnabled
-                  ? 'Kelola alamat milik akun aktif'
-                  : 'Belum tersedia pada gate E7',
+                  ? 'Atur alamat dan tujuan utama'
+                  : 'Alamat belum tersedia',
             ),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openAddresses,
@@ -412,7 +412,7 @@ class _AccountScreenState extends State<AccountScreen> {
               'Favorit',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Menunggu verifikasi favorites RLS'),
+            subtitle: const Text('Penyimpanan favorit belum tersedia'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openFavorites,
           ),
@@ -427,7 +427,7 @@ class _AccountScreenState extends State<AccountScreen> {
               'Pesanan Saya',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Lihat riwayat owner-scoped'),
+            subtitle: const Text('Lacak status pembayaran dan pesanan'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: widget.onOpenOrders,
           ),
@@ -442,7 +442,7 @@ class _AccountScreenState extends State<AccountScreen> {
               'Notifikasi',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Menunggu backend owner-bound'),
+            subtitle: const Text('Notifikasi belum tersedia'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openNotifications,
           ),

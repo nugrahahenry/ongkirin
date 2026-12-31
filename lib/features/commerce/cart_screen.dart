@@ -28,8 +28,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
+  final _scroll = ScrollController();
   final _selectedIds = <String>{};
-  bool _selectionInitialized = false;
   bool _deleting = false;
 
   CommerceController get controller => widget.controller;
@@ -39,13 +39,16 @@ class _CartScreenState extends State<CartScreen> {
     super.initState();
     controller.addListener(_onCartChanged);
     if (controller.service.isSignedIn) {
-      controller.refreshCart();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && controller.service.isSignedIn) controller.refreshCart();
+      });
     }
   }
 
   @override
   void dispose() {
     controller.removeListener(_onCartChanged);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -70,7 +73,7 @@ class _CartScreenState extends State<CartScreen> {
                   AuthRequiredPanel(
                     title: 'Masuk untuk melihat keranjang',
                     message:
-                        'Keranjang hanya dibaca dari akun yang sedang aktif.',
+                        'Simpan barang pilihanmu dan lanjutkan belanja setelah masuk.',
                     onSignIn: widget.onOpenAccount,
                   ),
                 ],
@@ -86,7 +89,14 @@ class _CartScreenState extends State<CartScreen> {
                 'assets/brand/motifs/brand-bg-header-wave-mint.png',
             onBack: () => Navigator.of(context).pop(),
           ),
-          body: SafeArea(child: _buildBody()),
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: _buildBody(),
+              ),
+            ),
+          ),
         );
       },
     );
@@ -137,10 +147,14 @@ class _CartScreenState extends State<CartScreen> {
         : OngkirinFormatters.idr(controller.cart.subtotal);
     final checkoutEnabled =
         SupabaseConfig.e3TransactionsEnabled &&
+        !controller.isLoading &&
+        !_deleting &&
+        controller.errorMessage == null &&
         invalidCount == 0 &&
         !hasUnknownPrice &&
         widget.onOpenCheckout != null;
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.lg,
@@ -153,8 +167,25 @@ class _CartScreenState extends State<CartScreen> {
           style: const TextStyle(color: AppColors.slate500),
         ),
         const SizedBox(height: AppSpacing.sm),
+        if (controller.errorMessage != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              controller.errorMessage!,
+              style: const TextStyle(color: AppColors.warning),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: controller.refreshCart,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Muat ulang keranjang'),
+            ),
+          ),
+        ],
         const Text(
-          'Pilih baris untuk dihapus',
+          'Centang untuk menghapus beberapa produk sekaligus.',
           style: TextStyle(fontSize: 12, color: AppColors.slate500),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -166,7 +197,7 @@ class _CartScreenState extends State<CartScreen> {
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Text(
-                '$invalidCount produk perlu diperiksa. Checkout akan tetap ditahan sampai stok, harga, dan produk terverifikasi.',
+                '$invalidCount produk perlu diperiksa. Sesuaikan jumlah atau hapus produk yang tidak tersedia.',
                 style: const TextStyle(color: AppColors.warning),
               ),
             ),
@@ -236,18 +267,20 @@ class _CartScreenState extends State<CartScreen> {
                 child: FilledButton(
                   onPressed: checkoutEnabled ? widget.onOpenCheckout : null,
                   child: Text(
-                    checkoutEnabled
+                    SupabaseConfig.e3TransactionsEnabled &&
+                            widget.onOpenCheckout != null
                         ? 'Lanjut checkout'
-                        : 'Checkout v2 belum aktif',
+                        : 'Checkout belum tersedia',
                     textAlign: TextAlign.center,
                   ),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                checkoutEnabled
-                    ? 'Total ongkir dan berat akan dihitung ulang oleh server saat checkout.'
-                    : 'Checkout v2 menunggu verifikasi quote E3, alamat, toko, dan pembayaran Sandbox.',
+                SupabaseConfig.e3TransactionsEnabled &&
+                        widget.onOpenCheckout != null
+                    ? 'Checkout mencakup semua produk di keranjang. Ongkir dihitung pada langkah berikutnya.'
+                    : 'Barang tersimpan di keranjang. Pembayaran belum tersedia di sini.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.slate500, fontSize: 12),
               ),
@@ -262,7 +295,9 @@ class _CartScreenState extends State<CartScreen> {
               minHeight: AppSizes.minTouch,
             ),
             child: OutlinedButton.icon(
-              onPressed: _deleting ? null : _deleteSelected,
+              onPressed: _deleting || controller.isLoading
+                  ? null
+                  : () => _deleteSelected(),
               icon: _deleting
                   ? const SizedBox(
                       width: 18,
@@ -279,67 +314,132 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Widget _buildRow(CartItem item) {
-    final valid = item.isAvailable;
-    final selected = _selectedIds.contains(item.id);
+    final product = item.product;
+    final title = product?.name ?? 'Produk tidak tersedia';
+    final busy = _deleting || controller.isLoading;
+    final available = product?.availableQuantity;
+    Future<void> adjust(int quantity) =>
+        controller.updateCartQuantity(cartItemId: item.id, quantity: quantity);
     return Card(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
           children: [
-            Checkbox(
-              value: selected,
-              onChanged: (value) {
-                setState(() {
-                  if (value == true) {
-                    _selectedIds.add(item.id);
-                  } else {
-                    _selectedIds.remove(item.id);
-                  }
-                });
-              },
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildProductArtwork(item),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        product?.hasValidPrice == true
+                            ? '${OngkirinFormatters.idr(product!.price)} / unit'
+                            : 'Harga belum tersedia',
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        available != null && product?.isActive == true
+                            ? 'Stok tersedia $available'
+                            : 'Produk tidak tersedia',
+                        style: TextStyle(
+                          color: item.isAvailable
+                              ? AppColors.success
+                              : AppColors.warning,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            _buildProductArtwork(item),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    item.product?.name ?? 'Produk tidak tersedia',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        semanticLabel: 'Pilih $title untuk dihapus',
+                        value: _selectedIds.contains(item.id),
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() {
+                                if (value == true) {
+                                  _selectedIds.add(item.id);
+                                } else {
+                                  _selectedIds.remove(item.id);
+                                }
+                              }),
+                      ),
+                      IconButton(
+                        tooltip: 'Hapus produk',
+                        onPressed: busy ? null : () => _deleteSelected(item),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    item.product?.hasValidPrice == true
-                        ? '${OngkirinFormatters.idr(item.product!.price)} / unit'
-                        : 'Harga belum tersedia',
-                    style: const TextStyle(
-                      color: AppColors.slate500,
-                      fontSize: 12,
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F6F3),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    valid
-                        ? 'Diminta ${item.quantity} · tersedia ${item.product!.availableQuantity}'
-                        : 'Perlu diperiksa',
-                    style: TextStyle(
-                      color: valid ? AppColors.success : AppColors.warning,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        IconButton(
+                          tooltip: 'Kurangi jumlah',
+                          onPressed:
+                              busy ||
+                                  item.quantity <= 1 ||
+                                  available == null ||
+                                  available < 1 ||
+                                  product?.isActive != true
+                              ? null
+                              : () => adjust(
+                                  item.quantity > available
+                                      ? available
+                                      : item.quantity - 1,
+                                ),
+                          icon: const Icon(Icons.remove_rounded),
+                        ),
+                        Semantics(
+                          liveRegion: true,
+                          label: 'Jumlah $title',
+                          child: Text(
+                            '${item.quantity}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tambah jumlah',
+                          onPressed:
+                              busy ||
+                                  product?.isAvailableFor(item.quantity + 1) !=
+                                      true
+                              ? null
+                              : () => adjust(item.quantity + 1),
+                          icon: const Icon(Icons.add_rounded),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-            IconButton(
-              tooltip: 'Hapus produk',
-              onPressed: _deleting
-                  ? null
-                  : () => controller.removeFromCart(item.id),
-              icon: const Icon(Icons.delete_outline_rounded),
             ),
           ],
         ),
@@ -377,21 +477,25 @@ class _CartScreenState extends State<CartScreen> {
 
   void _onCartChanged() {
     if (!mounted) return;
-    if (!_selectionInitialized && controller.cartItems.isNotEmpty) {
-      _selectionInitialized = true;
+    if (controller.errorMessage != null && _scroll.hasClients) {
+      _scroll.jumpTo(0);
     }
     final currentIds = controller.cartItems.map((item) => item.id).toSet();
     _selectedIds.removeWhere((id) => !currentIds.contains(id));
   }
 
-  Future<void> _deleteSelected() async {
-    if (_selectedIds.isEmpty || _deleting) return;
+  Future<void> _deleteSelected([CartItem? item]) async {
+    final ids = item == null ? _selectedIds.toList() : [item.id];
+    if (ids.isEmpty || _deleting || controller.isLoading) return;
+    final owner = controller.service.session?.userId;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus pilihan?'),
+        title: Text(item == null ? 'Hapus pilihan?' : 'Hapus produk?'),
         content: Text(
-          '${_selectedIds.length} baris akan dihapus dari keranjang.',
+          item?.product == null
+              ? '${ids.length} jenis produk akan dihapus dari keranjang.'
+              : 'Hapus ${item!.product!.name} dari keranjang?',
         ),
         actions: [
           TextButton(
@@ -405,9 +509,14 @@ class _CartScreenState extends State<CartScreen> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (!mounted ||
+        confirmed != true ||
+        owner != controller.service.session?.userId) {
+      return;
+    }
     setState(() => _deleting = true);
-    for (final id in _selectedIds.toList()) {
+    for (final id in ids) {
+      if (!mounted || owner != controller.service.session?.userId) break;
       await controller.removeFromCart(id);
       if (controller.errorMessage != null) break;
     }

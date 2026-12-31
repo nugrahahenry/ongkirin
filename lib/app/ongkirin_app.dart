@@ -29,13 +29,19 @@ class _OngkirinAppState extends State<OngkirinApp> {
   void initState() {
     super.initState();
     _dependencies = AppDependencies.compose(authClient: widget.authClient);
-    _sessionSubscription = _dependencies.supabase.sessionChanges.listen((_) {
+    String? cartOwner;
+    _sessionSubscription = _dependencies.supabase.sessionChanges.listen((
+      session,
+    ) {
+      if (session != null && cartOwner == session.userId) return;
+      cartOwner = session?.userId;
       _dependencies.commerce.clearAccountData();
       _dependencies.orders.clearForAccountChange();
       _dependencies.addresses.clearForAccountChange();
       _dependencies.account.clearForAccountChange();
       _dependencies.payment.clearForAccountChange();
       _dependencies.checkoutV2.clearForAccountChange();
+      if (session != null) unawaited(_dependencies.commerce.refreshCart());
     });
     unawaited(_dependencies.supabase.restoreSession());
     _dependencies.calculator.loadSavedApiKey();
@@ -47,8 +53,14 @@ class _OngkirinAppState extends State<OngkirinApp> {
     final transactionStatus =
         uri.queryParameters['transaction_status']?.trim().toLowerCase() ?? '';
     if (merchantOrderId.isEmpty || transactionStatus.isEmpty) return;
-    if (!const {'capture', 'settlement', 'pending', 'deny', 'cancel', 'expire'}
-        .contains(transactionStatus)) {
+    if (!const {
+      'capture',
+      'settlement',
+      'pending',
+      'deny',
+      'cancel',
+      'expire',
+    }.contains(transactionStatus)) {
       return;
     }
     await WidgetsBinding.instance.endOfFrame;
@@ -91,20 +103,20 @@ class _OngkirinAppState extends State<OngkirinApp> {
           ),
         ),
       );
-    } on SupabaseRestException catch (error) {
+    } on SupabaseRestException {
       if (!mounted) return;
       _scaffoldMessengerKey.currentState?.showSnackBar(
         SnackBar(
-          content: Text('Pembayaran ditinjau backend: ${error.message}'),
+          content: Text(
+            'Status pembayaran belum bisa diperbarui. Cek lagi di Pesanan.',
+          ),
         ),
       );
     } on Object {
       if (!mounted) return;
       _scaffoldMessengerKey.currentState?.showSnackBar(
         const SnackBar(
-          content: Text(
-            'Callback pembayaran diterima. Buka Pesanan untuk memeriksa status backend.',
-          ),
+          content: Text('Buka Pesanan untuk memeriksa status pembayaran.'),
         ),
       );
     }
@@ -135,7 +147,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
         accountController: _dependencies.account,
         paymentController: _dependencies.payment,
         checkoutController: _dependencies.checkoutV2,
-        onOpenApiSetup: () => Navigator.of(context).push(
+        onOpenApiSetup: () => _navigatorKey.currentState?.push(
           MaterialPageRoute(
             builder: (_) =>
                 ApiSetupScreen(controller: _dependencies.calculator),

@@ -32,6 +32,9 @@ class ProductArtworkPlaceholder extends StatelessWidget {
     if (name.contains('printer') || name.contains('thermal')) {
       return Icons.print_outlined;
     }
+    if (name.contains('mailer') || name.contains('amplop')) {
+      return Icons.mail_outline_rounded;
+    }
     if (name.contains('bubble') || name.contains('wrap')) {
       return Icons.blur_on_rounded;
     }

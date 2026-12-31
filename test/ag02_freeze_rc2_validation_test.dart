@@ -42,8 +42,9 @@ void main() {
       const guideBg = Color(0xFFF8FBFA);
       const holdNoteFg = Color(0xFF8A5A00);
 
+      // AG-02 measured the original muted token against the selected tile.
       final oldSelectedSubtitle = _contrastRatio(
-        UiPalette.textMuted,
+        const Color(0xFF64748B),
         selectedMint,
       );
       final newSelectedSubtitle = _contrastRatio(
@@ -71,6 +72,10 @@ void main() {
       );
 
       expect(oldSelectedSubtitle, lessThan(4.5));
+      expect(
+        _contrastRatio(UiPalette.textMuted, selectedMint),
+        greaterThanOrEqualTo(4.5),
+      );
       expect(newSelectedSubtitle, greaterThanOrEqualTo(4.5));
       expect(unselectedSubtitle, greaterThanOrEqualTo(4.5));
       expect(titleOnMint, greaterThanOrEqualTo(4.5));

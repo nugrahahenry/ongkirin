@@ -11,8 +11,6 @@ import '../../data/models/catalog_page.dart';
 import '../../data/models/product.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_product_card.dart';
-import '../favorites/favorites_screen.dart';
-import '../info/notifications_screen.dart';
 import '../commerce/commerce_controller.dart';
 
 class HomeLandingScreen extends StatefulWidget {
@@ -24,6 +22,7 @@ class HomeLandingScreen extends StatefulWidget {
   final ValueChanged<Product> onOpenProduct;
   final VoidCallback? onOpenCalculator;
   final VoidCallback? onOpenCart;
+  final VoidCallback? onOpenOrders;
 
   const HomeLandingScreen({
     super.key,
@@ -35,6 +34,7 @@ class HomeLandingScreen extends StatefulWidget {
     required this.onOpenProduct,
     this.onOpenCalculator,
     this.onOpenCart,
+    this.onOpenOrders,
   });
 
   @override
@@ -148,24 +148,14 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                     'assets/brand/motifs/brand-bg-header-wave-mint.png',
                 actions: [
                   HeaderPillAction(
-                    tooltip: 'Notifikasi',
-                    icon: Icons.notifications_none_rounded,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const NotificationsScreen(),
-                      ),
-                    ),
-                  ),
-                  HeaderPillAction(
-                    tooltip: 'Favorit',
-                    icon: Icons.favorite_border_rounded,
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => FavoritesScreen(
-                          onExploreProducts: () => widget.onOpenCommerce(null),
-                        ),
-                      ),
-                    ),
+                    tooltip: 'Perbarui katalog',
+                    icon: Icons.refresh_rounded,
+                    onPressed: () {
+                      if (!catalog.isLoading && !catalog.isRefreshing) {
+                        catalog.load(refresh: true);
+                        catalog.loadCategories();
+                      }
+                    },
                   ),
                   HeaderPillAction(
                     tooltip: 'Keranjang',
@@ -347,8 +337,8 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final stackVertically = constraints.maxWidth < 340 || textScale >= 1.3;
-        final minHeight = constraints.maxWidth >= 600 ? 228.0 : 186.0;
+        final stackVertically = constraints.maxWidth < 310 || textScale >= 1.3;
+        final minHeight = constraints.maxWidth >= 600 ? 218.0 : 172.0;
         final copy = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -366,7 +356,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             ),
             const SizedBox(height: AppSpacing.xs + 2),
             const Text(
-              'Semua kebutuhan paketmu dalam satu aplikasi.',
+              'Perlengkapan kirim dan cek ongkir dalam satu tempat.',
               style: TextStyle(
                 color: UiPalette.textSecondary,
                 height: 1.38,
@@ -387,7 +377,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                 onPressed: () => widget.onOpenCommerce(null),
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: const Text(
-                  'Jelajahi sekarang',
+                  'Buka toko',
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.ellipsis,
@@ -520,198 +510,117 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
   }
 
   Widget _buildQuickActions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Aksi cepat',
-          style: TextStyle(
-            color: AppColors.navy900,
-            fontSize: 18.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -.3,
-            height: 1.2,
-          ),
+    final actions = [
+      if (widget.onOpenCalculator != null)
+        (
+          Icons.local_shipping_outlined,
+          'Cek Ongkir',
+          'Bandingkan tarif',
+          widget.onOpenCalculator!,
+          AppColors.teal700,
+          AppColors.mint,
         ),
-        const SizedBox(height: AppSpacing.sm),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            final gap = AppSpacing.sm;
-            final columns = constraints.maxWidth >= 336 && textScale < 1.5
-                ? 2
-                : 1;
-            final cards = [
-              _quickAction(
-                Icons.inventory_2_outlined,
-                'Asisten Packing',
-                'Temukan kemasan yang pas',
-                assetPath: 'assets/feature_icons/ic-feature-packing-128.png',
-                cardGradient: const LinearGradient(
-                  colors: [Color(0xFFFFF4E1), Color(0xFFFFE6BE)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderColor: const Color(0xFFF6D9AA),
-                iconColor: const Color(0xFFD97706),
-              ),
-              _quickAction(
-                Icons.store_mall_directory_outlined,
-                'Lokasi Toko',
-                'Cek toko terdekat',
-                assetPath:
-                    'assets/feature_icons/ic-feature-store-location-128.png',
-                cardGradient: const LinearGradient(
-                  colors: [Color(0xFFE1F6EE), Color(0xFFC4ECDD)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderColor: const Color(0xFFAEDFCF),
-                iconColor: AppColors.teal700,
-              ),
-            ];
-            if (columns == 1) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  cards[0],
-                  SizedBox(height: gap),
-                  cards[1],
-                ],
-              );
-            }
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: cards[0]),
-                  SizedBox(width: gap),
-                  Expanded(child: cards[1]),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _quickAction(
-    IconData icon,
-    String title,
-    String subtitle, {
-    String? assetPath,
-    LinearGradient? cardGradient,
-    Color? borderColor,
-    Color iconColor = AppColors.teal700,
-    VoidCallback? onTap,
-  }) {
-    final enabled = onTap != null;
-    return Semantics(
-      button: enabled,
-      label: enabled ? '$title. $subtitle' : '$title. Belum tersedia',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient:
-              cardGradient ??
-              const LinearGradient(
-                colors: [AppColors.mint, Color(0xFFCCEBE0)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          border: Border.all(
-            color: borderColor ?? Colors.white.withAlpha(220),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.navy900.withAlpha(10),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadii.card),
-          child: InkWell(
-            onTap: onTap ?? () => _showUnavailable(title),
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 42,
-                    height: 42,
-                    child: Center(
-                      child: assetPath == null
-                          ? Icon(icon, color: iconColor, size: 28)
-                          : Image.asset(
-                              assetPath,
-                              width: 40,
-                              height: 40,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) =>
-                                  Icon(icon, color: iconColor, size: 28),
+      (
+        Icons.shopping_bag_outlined,
+        'Keranjang',
+        commerce.cart.itemCount > 0
+            ? '${commerce.cart.itemCount} barang'
+            : 'Lihat belanjaan',
+        widget.onOpenCart ?? () => widget.onOpenCommerce(null),
+        AppColors.warning,
+        AppColors.warningSurface,
+      ),
+      (
+        Icons.receipt_long_outlined,
+        'Pesanan',
+        'Pantau status',
+        widget.onOpenOrders ?? widget.onOpenAccount,
+        const Color(0xFF315C99),
+        const Color(0xFFE9F2FF),
+      ),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final stack = box.maxWidth / scale < 296;
+        final compact = !stack && box.maxWidth / scale < 624;
+        final width = stack
+            ? box.maxWidth
+            : (box.maxWidth - 8 * (actions.length - 1)) / actions.length;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (icon, title, subtitle, action, ink, surface) in actions)
+              SizedBox(
+                width: width,
+                child: Material(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: action,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 4 : 14,
+                        vertical: 12,
+                      ),
+                      child: compact
+                          ? Column(
+                              children: [
+                                Icon(icon, color: ink, size: 24),
+                                const SizedBox(height: 5),
+                                Text(
+                                  title,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.navy900,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            )
+                          : Row(
+                              children: [
+                                Icon(icon, color: ink),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.navy900,
+                                        ),
+                                      ),
+                                      Text(
+                                        subtitle,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: UiPalette.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: ink,
+                                  size: 18,
+                                ),
+                              ],
                             ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm + 2),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.navy900,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            letterSpacing: -.2,
-                            height: 1.18,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          enabled ? subtitle : 'Segera hadir',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: UiPalette.textSecondary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                            height: 1.28,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(210),
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      color: iconColor,
-                      size: 18,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ),
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -1211,8 +1120,8 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
   }
 
   Widget _buildFeaturedProducts() {
-    final products = catalog
-        .collectionProducts('produk-unggulan')
+    final curated = catalog.collectionProducts('produk-unggulan');
+    final products = (curated.isEmpty ? catalog.homeProducts : curated)
         .take(6)
         .toList(growable: false);
     if (products.isEmpty) {
@@ -1232,9 +1141,9 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Produk unggulan',
+                curated.isEmpty ? 'Pilihan toko' : 'Produk unggulan',
                 style: TextStyle(
                   color: AppColors.navy900,
                   fontSize: 18.5,
@@ -1329,11 +1238,5 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
       default:
         return Icons.category_outlined;
     }
-  }
-
-  void _showUnavailable(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature belum tersedia di demo ini.')),
-    );
   }
 }
