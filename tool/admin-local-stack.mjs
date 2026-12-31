@@ -13,7 +13,7 @@ export const site = "http://127.0.0.1:5194";
 const db = project + "-db-1";
 const windows = process.platform === "win32";
 const engine = windows ? "npipe:////./pipe/dockerDesktopLinuxEngine" : "unix:///var/run/docker.sock";
-const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1", "admin-analytics-v1"];
+const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1", "admin-analytics-v1", "marketing-events-v1"];
 
 export function digest(input) {
   return createHash("sha256").update(input).digest("hex");
@@ -115,7 +115,7 @@ export function composeConfig(password,secret) {
       environment:{SUPABASE_URL:"http://kong:8000",SUPABASE_SERVICE_ROLE_KEY:jwt("service_role",secret),
         ONGKIRIN_ADMIN_A1_ENABLED:"true", ONGKIRIN_ADMIN_A2_ENABLED:"true",
         ONGKIRIN_ADMIN_A3_ENABLED:"true", ONGKIRIN_ADMIN_A4_ENABLED:"true",
-        ONGKIRIN_ADMIN_ANALYTICS_ENABLED:"true",
+        ONGKIRIN_ADMIN_ANALYTICS_ENABLED:"true", ONGKIRIN_MARKETING_LOCAL:"true",
         ONGKIRIN_ADMIN_A1_JWT_ISSUER:api+"/auth/v1", ONGKIRIN_APP_ORIGIN:site,
         ONGKIRIN_ADMIN_A2_CURSOR_SECRET:fresh(),ONGKIRIN_ADMIN_A4_CURSOR_SECRET:fresh()}},
     kong:{image:image("kong:2.8.1"),networks:["default","web"],ports:["127.0.0.1:56821:8000"],
@@ -156,6 +156,7 @@ function migrate() {
     }
     sql("begin;\n"+body+"\ninsert into review_local.migrations values ('"+file+"','"+digest(body)+"'); commit;","Migrasi lokal "+file);
   }
+  sql(readFileSync(join(root,"tool/admin-review/marketing.sql"),"utf8"),"Event pemasaran A5");
   sql("notify pgrst,'reload schema';","Refresh skema");
 }
 

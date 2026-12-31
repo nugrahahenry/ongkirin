@@ -53,6 +53,11 @@ test("analytics projections preserve zero and omit unapproved fields",async()=>{
 });
 
 test("marketing rejects inconsistent or identifiable groups",async()=>{
+  const scenario={funnel:[60,41,25,12],collections:[38,17,25,12]};
+  assert.deepEqual((await send(marketing,{...sales,scenario:{...scenario,extra:"private"}})).data,{...sales,scenario});
+  for(const delta of [{collections:[1,2,3,4]},{funnel:[50,40,20,11]},{funnel:null}]){
+    assert.equal((await send(marketing,{...sales,scenario:{...scenario,...delta}})).status,503);
+  }
   const measured={...sales,collections:[10,11,12,13],retention:[60,30],funnel:[50,40,20,10],
     corridors:[["3171","3273","jne",24]]};
   assert.deepEqual((await send(marketing,measured)).data,measured);

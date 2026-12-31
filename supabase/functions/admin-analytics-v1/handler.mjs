@@ -32,7 +32,12 @@ function projectData(data, {operation, parameters}) {
       !buckets(funnel,4) || !buckets(collections,4) || !buckets(retention,2) || !routes(corridors) ||
       funnel?.some((n,i) => i && funnel[i-1]-n < 10) ||
       (retention && retention[0]-retention[1] < 10)) return null;
-  return {...base, checkouts, converted, sales_idr, paid_orders, funnel, collections, retention, corridors};
+  const report = {...base, checkouts, converted, sales_idr, paid_orders, funnel, collections, retention, corridors};
+  if (data.scenario == null) return report;
+  const sample = data.scenario;
+  if (!sample.funnel || !sample.collections || !buckets(sample.funnel,4) ||
+      !buckets(sample.collections,4) || sample.funnel.some((n,i) => i && sample.funnel[i-1]-n < 10)) return null;
+  return {...report, scenario:{funnel:sample.funnel, collections:sample.collections}};
 }
 
 export function handleAdminAnalytics(request, deps) {

@@ -1,7 +1,8 @@
-// Only staged Admin functions are reachable in the private review network.
+// Only staged functions are reachable in the private review network.
 const admins = new Set([
   "admin-read-v1", "admin-catalog-read-v2", "admin-catalog-write-v1",
   "admin-stock-v1", "admin-orders-read-v1", "admin-analytics-v1",
+  "marketing-events-v1",
 ]);
 const envVars = Object.entries(Deno.env.toObject()).filter(([key]) =>
   key.startsWith("ONGKIRIN_") || ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].includes(key)
@@ -40,7 +41,7 @@ Deno.serve(async (request) => {
   } catch {
     return new Response(null, { status: 503 });
   } finally {
-    if (request.method === "POST" && name !== "admin-analytics-v1" && (status === 200 || status >= 500)) {
+    if (request.method === "POST" && name.startsWith("admin-") && name !== "admin-analytics-v1" && (status === 200 || status >= 500)) {
       // This long-lived main service has no worker waitUntil API. A failed
       // sample must never change the response of an already committed action.
       void recordTiming(start, status);

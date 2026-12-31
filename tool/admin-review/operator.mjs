@@ -45,6 +45,34 @@ async function seed(key) {
   sql(readFileSync(new URL("./fixtures.sql",import.meta.url),"utf8"),"Fixture A5",{buyer:buyer.id,second:second.id});
 }
 
+async function smokeVisits(key, actor, token) {
+  const path="/functions/v1/marketing-events-v1";
+  const checkVisit=async(body,expected,bearer=token)=>{
+    const response=await submit(path,key,body,bearer);
+    if(response.status!==expected) throw new Error("Kunjungan A5 HTTP "+response.status+" (ekspektasi "+expected+")");
+    if(expected===200 && JSON.stringify((await response.json()).data)!=='{"received":true}') {
+      throw new Error("Respons event tidak valid");
+    }
+  };
+  const catalog={operation:"CATALOG"};
+  const collection={operation:"COLLECTION",collection:"seller-essentials"};
+  await checkVisit(catalog,401,null);
+  await checkVisit({...collection,email:"extra"},422);
+  await checkVisit({operation:"PAID"},422);
+  await Promise.all([checkVisit(catalog,200),checkVisit(catalog,200)]);
+  await checkVisit(collection,200);
+  await checkVisit(collection,200);
+  // Remove only this fresh smoke session's visits before linking the operator.
+  const counts=sql(`with removed as (
+    delete from review_local.visits v using review_local.visit_keys k,auth.sessions s
+    where v.id=k.visit and s.id=k.session_id and s.user_id=:'actor'
+    returning v.catalog,v.collections)
+    select count(*)=1 and bool_and(catalog and collections=array['seller-essentials']) from removed;`,
+    "Dedup sesi A5",actor);
+  if(counts!=="t") throw new Error("Duplikasi kunjungan");
+  return expected=>checkVisit(catalog,expected);
+}
+
 async function smoke(key,token) {
   const read=(...args)=>check(key,token,...args);
   const caps=await read("read-v1","ADM-CAP");
@@ -76,7 +104,8 @@ async function smoke(key,token) {
     const marketing=await read("analytics-v1","ADM-ANALYTICS-MARKETING",{window_days});
     if(system.fulfillment_review!==metrics.fulfillment_review.value ||
        system.critical_skus!==products.low_stock.value || marketing.paid_orders!==system.paid ||
-       marketing.converted>marketing.checkouts || system.window_days!==window_days ||
+       marketing.converted>marketing.checkouts || marketing.scenario?.funnel?.length!==4 ||
+       marketing.scenario?.collections?.length!==4 || system.window_days!==window_days ||
        system.admin_p95_ms==null) throw new Error("Agregat analitik tidak konsisten");
   }
   await check(key,token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:8},422);
@@ -143,12 +172,16 @@ export async function prepareOperator(key) {
     await check(key,null,"read-v1","ADM-CAP",{},401);
     await check(key,admin.token,"read-v1","ADM-CAP",{},403);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},403);
+    const checkVisit=await smokeVisits(key,actor,admin.token);
     sql(`begin;
       insert into review_local.operator values (:'actor');
       update public.profiles set role='admin', full_name='Operator Ongkirin' where id=:'actor';
       insert into ongkirin_admin.operator_capabilities(operator_id,operation)
         select :'actor',unnest(array['${capabilities.join("','")}']);
       commit;`,"Operator A5",actor);
+    await checkVisit(403);
+    sql(readFileSync(new URL("./marketing-scenario.sql",import.meta.url),"utf8"),
+      "Skenario kunjungan dan atribusi A5");
     await smoke(key,admin.token);
     sql(readFileSync(new URL("../../supabase/verification/ad05_analytics_local.sql",import.meta.url),"utf8"),
       "Validasi agregasi dan replay A5");
@@ -160,6 +193,8 @@ export async function prepareOperator(key) {
     sql("delete from auth.sessions where user_id=:'actor';","Cabut sesi tes",actor);
     await check(key,admin.token,"read-v1","ADM-CAP",{},401);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},401);
+    await checkVisit(401);
+    console.log("PASS event pengunjung 200, operator 403, sesi dicabut 401, deduplikasi dan atribusi v2.");
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");
     return {
       revoke,
