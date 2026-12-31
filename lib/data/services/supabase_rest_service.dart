@@ -966,7 +966,7 @@ class SupabaseRestService {
     if (quantity <= 0) {
       throw const SupabaseRestException('Jumlah produk harus lebih dari nol.');
     }
-    if (SupabaseConfig.e3TransactionsEnabled) {
+    if (SupabaseConfig.useCartRpc) {
       await _invokeCartRpc(
         'increment_cart_item',
         {'p_product_id': productId, 'p_quantity': quantity},
@@ -1006,7 +1006,7 @@ class SupabaseRestService {
   }) async {
     await _ensureSignedIn();
     if (quantity <= 0) {
-      if (SupabaseConfig.e3TransactionsEnabled) {
+      if (SupabaseConfig.useCartRpc) {
         await _invokeCartRpc(
           'set_cart_item_quantity',
           {'p_cart_item_id': cartItemId, 'p_quantity': 0},
@@ -1017,7 +1017,7 @@ class SupabaseRestService {
       await removeFromCart(cartItemId);
       return;
     }
-    if (SupabaseConfig.e3TransactionsEnabled) {
+    if (SupabaseConfig.useCartRpc) {
       await _invokeCartRpc(
         'set_cart_item_quantity',
         {'p_cart_item_id': cartItemId, 'p_quantity': quantity},

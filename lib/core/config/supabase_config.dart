@@ -56,6 +56,12 @@ class SupabaseConfig {
 
   static bool get isConfigured => publishableKey.trim().isNotEmpty;
 
+  static const localShop =
+      bool.fromEnvironment('ONGKIRIN_ADMIN_REVIEW') &&
+      projectUrl == 'http://127.0.0.1:56821';
+  static const _restPath = localShop ? 'functions/v1/shop-local' : 'rest/v1';
+  static const useCartRpc = e3TransactionsEnabled || localShop;
+
   static Uri? parseAuthRedirect(String value) {
     final trimmed = value.trim();
     if (trimmed.isEmpty) return null;
@@ -93,7 +99,7 @@ class SupabaseConfig {
 
   static Uri restUri(String table, [Map<String, String>? queryParameters]) {
     return Uri.parse(
-      '$projectUrl/rest/v1/$table',
+      '$projectUrl/$_restPath/$table',
     ).replace(queryParameters: queryParameters);
   }
 
@@ -102,6 +108,6 @@ class SupabaseConfig {
   }
 
   static Uri rpcUri(String functionName) {
-    return Uri.parse('$projectUrl/rest/v1/rpc/$functionName');
+    return Uri.parse('$projectUrl/$_restPath/rpc/$functionName');
   }
 }

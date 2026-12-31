@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {setTimeout as sleep} from "node:timers/promises";
 import {api,site,sql,run} from "../admin-local-stack.mjs";
 import {smokeSeller} from "./seller-smoke.mjs";
+import {smokeShop} from "./shop-smoke.mjs";
 
 const capabilities = [
   "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
@@ -198,7 +199,9 @@ export async function prepareOperator(key) {
         select :'actor',unnest(array['${capabilities.join("','")}']);
       commit;`,"Operator A5",actor);
     await checkVisit(403);
-    const checkRevokedReviewer=await smokeSeller({key,admin,buyer:await register(key),submit});
+    const buyer=await register(key);
+    await smokeShop(key,buyer,applicant);
+    const checkRevokedReviewer=await smokeSeller({key,admin,buyer,submit});
     sql(readFileSync(new URL("./marketing-scenario.sql",import.meta.url),"utf8"),
       "Skenario kunjungan dan atribusi A5");
     sql(readFileSync(new URL("./commerce-scenario.sql",import.meta.url),"utf8"),

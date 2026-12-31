@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
+import 'app/ongkirin_app.dart';
+import 'core/config/supabase_config.dart';
 import 'core/widgets/brand_logo.dart';
 import 'data/models/supabase_session.dart';
 import 'data/repositories/admin_read_repository.dart';
@@ -20,6 +22,24 @@ void main() {
   const key = String.fromEnvironment('ONGKIRIN_ADMIN_LOCAL_PUBLISHABLE_KEY');
   final origin = Uri.tryParse(rawOrigin);
   final applicant = Uri.base.queryParameters['seller'] == '1';
+  if (Uri.base.queryParameters['shop'] == '1') {
+    // The consumer app uses its own REST sign-in and secure session storage.
+    // Do not start the review operator or subscribe to its auth broadcasts.
+    if (SupabaseConfig.localShop &&
+        Uri.base.origin == 'http://127.0.0.1:5194' &&
+        rawOrigin == SupabaseConfig.projectUrl &&
+        key == SupabaseConfig.publishableKey &&
+        SupabaseConfig.isConfigured) {
+      runApp(const OngkirinApp());
+    } else {
+      runApp(
+        const MaterialApp(
+          home: Scaffold(body: Center(child: Text('Toko belum tersedia.'))),
+        ),
+      );
+    }
+    return;
+  }
   final ready =
       Uri.base.scheme == 'http' &&
       Uri.base.host == '127.0.0.1' &&
