@@ -6,6 +6,7 @@ import {api,site,sql} from "../admin-local-stack.mjs";
 const capabilities = [
   "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
   "ADM-STOCK","ADM-CREATE","ADM-EDIT","ADM-ACTIVE","ADM-METRICS-O","ADM-ORDER-L","ADM-ORDER-D",
+  "ADM-ANALYTICS-SYSTEM","ADM-ANALYTICS-MARKETING",
 ];
 
 async function submit(path,key,body,token) {
@@ -70,6 +71,16 @@ async function smoke(key,token) {
   if(/recipient|shipping_address|phone|user_id|transaction_id|snap_token|raw_response/i.test(
     JSON.stringify([orders,detail]))) throw new Error("Periksa redaksi pesanan");
   console.log("PASS A1–A4: 12 operasi baca/form, 5 status pesanan, tanpa kontak pembeli.");
+  for (const window_days of [7,30,90]) {
+    const system=await read("analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days});
+    const marketing=await read("analytics-v1","ADM-ANALYTICS-MARKETING",{window_days});
+    if(system.fulfillment_review!==metrics.fulfillment_review.value ||
+       system.critical_skus!==products.low_stock.value || marketing.paid_orders!==system.paid ||
+       marketing.converted>marketing.checkouts || system.window_days!==window_days ||
+       system.admin_p95_ms==null) throw new Error("Agregat analitik tidak konsisten");
+  }
+  await check(key,token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:8},422);
+  console.log("PASS analitik 7/30/90 hari, konsistensi A2/A4 dan pengukuran latensi.");
 }
 
 export async function prepareOperator(key) {
@@ -113,15 +124,21 @@ export async function prepareOperator(key) {
   try {
     await check(key,null,"read-v1","ADM-CAP",{},401);
     await check(key,admin.token,"read-v1","ADM-CAP",{},403);
+    await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},403);
     sql(`begin;
       insert into review_local.operator values (:'actor');
-      update public.profiles set role='admin', full_name='Operator demo' where id=:'actor';
+      update public.profiles set role='admin', full_name='Operator Ongkirin' where id=:'actor';
       insert into ongkirin_admin.operator_capabilities(operator_id,operation)
         select :'actor',unnest(array['${capabilities.join("','")}']);
       commit;`,"Operator A5",actor);
     await smoke(key,admin.token);
+    sql("delete from ongkirin_admin.operator_capabilities where operator_id=:'actor' and operation='ADM-ANALYTICS-MARKETING';","Uji izin terpisah",actor);
+    await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-MARKETING",{window_days:7},403);
+    await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7});
+    sql("insert into ongkirin_admin.operator_capabilities values (:'actor','ADM-ANALYTICS-MARKETING');","Pulihkan akses fixture",actor);
     sql("delete from auth.sessions where user_id=:'actor';","Cabut sesi tes",actor);
     await check(key,admin.token,"read-v1","ADM-CAP",{},401);
+    await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},401);
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");
     return {
       revoke,

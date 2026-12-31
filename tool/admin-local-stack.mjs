@@ -13,7 +13,7 @@ export const site = "http://127.0.0.1:5194";
 const db = project + "-db-1";
 const windows = process.platform === "win32";
 const engine = windows ? "npipe:////./pipe/dockerDesktopLinuxEngine" : "unix:///var/run/docker.sock";
-const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1"];
+const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1", "admin-analytics-v1"];
 
 export function digest(input) {
   return createHash("sha256").update(input).digest("hex");
@@ -115,6 +115,7 @@ export function composeConfig(password,secret) {
       environment:{SUPABASE_URL:"http://kong:8000",SUPABASE_SERVICE_ROLE_KEY:jwt("service_role",secret),
         ONGKIRIN_ADMIN_A1_ENABLED:"true", ONGKIRIN_ADMIN_A2_ENABLED:"true",
         ONGKIRIN_ADMIN_A3_ENABLED:"true", ONGKIRIN_ADMIN_A4_ENABLED:"true",
+        ONGKIRIN_ADMIN_ANALYTICS_ENABLED:"true",
         ONGKIRIN_ADMIN_A1_JWT_ISSUER:api+"/auth/v1", ONGKIRIN_APP_ORIGIN:site,
         ONGKIRIN_ADMIN_A2_CURSOR_SECRET:fresh(),ONGKIRIN_ADMIN_A4_CURSOR_SECRET:fresh()}},
     kong:{image:image("kong:2.8.1"),networks:["default","web"],ports:["127.0.0.1:56821:8000"],
@@ -176,13 +177,13 @@ export function startStack() {
     up("--force-recreate","kong");
     const binding=docker(["port",project+"-kong-1","8000/tcp"],"Port A5");
     if(binding!=="127.0.0.1:56821") throw new Error("Binding eksternal ditolak");
-    for (const stage of ["a1","a2","a3","a4"]) {
+    for (const stage of ["a1","a2","a3","a4","analytics"]) {
       const source=readFileSync(join(root,"supabase","verification","ad05_"+stage+"_database_preflight.sql"),"utf8");
       if (JSON.parse(sql(source,"Preflight "+stage)).database_checks_pass !== true) {
         throw new Error("Preflight "+stage+" gagal. Periksa migration lokal sebelum melanjutkan.");
       }
     }
-    console.log("Preflight A1–A4 lulus.");
+    console.log("Preflight A1–A4 dan analitik lulus.");
     return jwt("anon",secret);
   } catch(error) {
     stopStack();
