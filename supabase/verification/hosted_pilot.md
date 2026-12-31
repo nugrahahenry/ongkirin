@@ -1,8 +1,17 @@
 # Persiapan uji online Ongkirin
 
-**Status awal** — build dan basis data sudah diuji di lingkungan terisolasi. Pengguna belum mendapat akses online dari perubahan ini. Push Git tidak memasang fungsi atau migrasi.
+**Status setelah pemasangan dari `3e94341`** — paket database dan sembilan Edge Functions versi 1 sudah terpasang di proyek Ongkirin terhubung. Akses pilot masih ditutup. Belum ada publikasi Web, perubahan origin, pengaturan pembayaran, atau pendaftaran peserta dan operator dalam tahap ini.
 
-## Hasil pemeriksaan
+## Bukti pemasangan
+
+1. Seluruh DDL diuji dalam transaksi rollback di target. Audit sesudahnya memastikan kedua schema privat belum ada dan 14 RPC masih belum terpasang. SQL kandidat dijalankan satu kali setelah konfirmasi ini.
+2. SHA-256 berkas `candidate.sql` adalah `b5e04b2914576ad37395be420c94f11327d1080b7aac17cf6df67dade1f03930`. Pasca-commit, 19 RPC ditemukan. Lima hash E3 tetap identik, grants dan RLS yang diperiksa sesuai. Ketiga trigger aktif. Pemeriksaan ulang toko, SKU dan reservasi lulus.
+3. `hosted_pilot_postflight.sql` memeriksa 33 tabel privat, akses schema, pembatasan kolom pembatalan dan ketiadaan pendaftaran saat instalasi. Hasil `enrollment_empty=true` berlaku sebelum pilot dibuka. Nilai null berarti sesi audit tidak dapat memastikan status pendaftaran.
+4. Sembilan fungsi baru terdaftar ACTIVE dengan verifikasi JWT menyala. Flag global dan fitur belum disetel. POST kosong tanpa token ditolak HTTP 401 untuk kesembilan fungsi. Versi dan waktu pembaruan enam fungsi lama tidak berubah. Hasil 401 menguji gateway. Pengujian atas sesi pembeli dan Admin di hosted masih menunggu aktivasi yang disetujui.
+
+**Jangan ulangi pemasangan di proyek ini.** Tabel riwayat migrasi CLI tetap tidak ditemukan. Simpan catatan pemasangan manual ini sebagai acuan sampai ada rencana rekonsiliasi terpisah. Untuk mengecek keadaan saat ini jalankan hanya ketiga query read-only berikut. Langkah pemasangan di bawah berlaku untuk target baru yang baseline-nya sesuai.
+
+## Kondisi sebelum pemasangan
 
 Audit hanya-baca terhadap proyek terhubung yang berlabel production, pada baseline Git `e92f345`, menghasilkan bukti berikut.
 
@@ -37,14 +46,16 @@ $env:NODE_USE_SYSTEM_CA='1'
 $env:DENO_TLS_CA_STORE='system'
 npx --offline supabase db query "--remote=$ProjectRef" --read-only -o json --file supabase/verification/hosted_release_inventory.sql
 npx --offline supabase db query "--remote=$ProjectRef" --read-only -o json --file supabase/verification/hosted_store_readiness.sql
+# Jalankan hanya jika kedua schema pilot sudah ada.
+npx --offline supabase db query "--remote=$ProjectRef" --read-only -o json --file supabase/verification/hosted_pilot_postflight.sql
 npx --offline supabase functions list "--remote=$ProjectRef"
 ```
 
-## Keputusan sebelum mengubah hosted
+## Keputusan sebelum aktivasi atau pemasangan di target baru
 
 1. Pilih proyek staging terpisah dan satu domain HTTPS untuk aplikasi. Jika memilih proyek terhubung, pemilik harus menyetujui risiko berbagi katalog, stok, Auth dan callback dengan aplikasi lama. `ONGKIRIN_APP_ORIGIN` juga dipakai fungsi checkout v2 sehingga perubahan bisa memutus alur localhost. Gunakan origin tanpa slash penutup.
 2. Pastikan proyek memiliki baseline E3 yang sama. Proyek kosong memerlukan bootstrap dan validasi E3 terpisah. Paket hanya untuk selisih sesudah E3. Simpan bukti backup/restore, versi Edge, pengaturan Auth dan rencana pemulihan. Periksa ulang SHA paket yang telah disetujui.
-3. Minta persetujuan terpisah untuk SQL dan grants, konfigurasi rahasia, sembilan Edge Functions, pendaftaran UUID penguji/operator dan toko, perubahan origin dan publikasi Web. Batasi akses Web saat uji. Izin pada modul baru tidak membatasi otomatis semua rute E3 lama.
+3. Persetujuan saat ini hanya mencakup SQL kandidat, grants dan sembilan Edge Functions dalam kondisi nonaktif di proyek terhubung. Konfigurasi rahasia, pendaftaran UUID penguji/operator dan toko, perubahan origin, aktivasi fitur dan publikasi Web memerlukan persetujuan lanjutan. Batasi akses Web saat uji. Izin pada modul baru tidak membatasi otomatis semua rute E3 lama.
 4. Gunakan akun uji dengan email yang dikuasai, verifikasi email dan sandi unik. Ganti kredensial yang sempat dibagikan sebelum akses online. Jangan menggunakan operator dengan sandi contoh atau meneruskan secret ke penguji. Tentukan persetujuan serta retensi foto komplain dan telemetri sebelum membuka masing-masing fitur.
 
 ## Urutan setelah disetujui

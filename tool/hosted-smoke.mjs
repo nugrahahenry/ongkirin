@@ -11,6 +11,12 @@ await withRefundStack(async database=>{
       inventory.tables_missing_or_no_rls.length || inventory.unsafe_order_writes || inventory.review_schema ||
       !inventory.admin_schema || !inventory.operations_schema) throw Error('Invalid hosted inventory');
   console.log('PASS 19 RPCs, API grants, 15 RLS tables, no review_local schema');
+  const checks=JSON.parse(query(readFileSync('supabase/verification/hosted_pilot_postflight.sql','utf8'),'Pilot postflight'));
+  if(checks.pilot_rpc_ok!==true || checks.triggers_ok!==true || checks.private_table_count!==33 ||
+      checks.private_tables_locked!==true || checks.private_schemas_locked!==true ||
+      checks.enrollment_empty!==true || checks.client_can_set_cancellation!==false)
+    throw Error('Pilot postflight failed before enrollment');
+  console.log('PASS 33 private tables, pilot grants, triggers, cancellation and empty enrollment');
   // Only the fixture SQL uses this adapter. Production SQL is tested byte for byte.
   const scenario=await fixture({...database,query:(source,label,vars)=>{
     const result=query(source.replaceAll('review_local.', 'ongkirin_ops.'),label,vars);
