@@ -2,6 +2,7 @@
 // a backslash path against "canvaskit/", then falls back to serving test/.
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+import {createInterface} from 'node:readline';
 import {constants,copyFileSync,mkdirSync,readFileSync,rmdirSync,unlinkSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
@@ -39,13 +40,24 @@ function stageRenderer() {
   }
 }
 
-export async function runChrome() {
+export async function runChrome(bridge) {
   const cleanup = stageRenderer();
   try {
     const args = ['test','--platform','chrome','--no-pub','--reporter','expanded',
-      'test/after_sales_test.dart','test/order_cancellation_test.dart'];
+      ...(bridge ? ['--verbose','--dart-define=REFUND_PORT='+bridge.port,'test/refund_browser.dart'] :
+        ['test/after_sales_test.dart','test/order_cancellation_test.dart'])];
     const child = spawn(windows?'cmd.exe':'flutter',windows?['/d','/c','flutter.bat',...args]:args,
-      {cwd:root,windowsHide:true,stdio:'inherit',env:{...process.env,FLUTTER_SUPPRESS_ANALYTICS:'true'}});
+      {cwd:root,windowsHide:true,stdio:bridge?'pipe':'inherit',env:{...process.env,FLUTTER_SUPPRESS_ANALYTICS:'true'}});
+    if (bridge) {
+      for (const input of [child.stdout,child.stderr]) {
+        createInterface({input}).on('line',line=>{
+          const address = /Serving tests at (http:\/\/localhost:\d+)\/static\/index\.html/.exec(line);
+          if (address) bridge.allow(address[1]);
+          if (/^\d+:\d+ [+-]|REFUND_STEP|\.dart:\d+:\d+: Error|Failed to load|EXCEPTION CAUGHT|The following|Expected:|Actual:|Error:|TimeoutException|Bad state|TestFailure/.test(line)
+              && !/Bearer |token|@|[A-Za-z0-9+/=_-]{55}/i.test(line)) console.log(line.slice(0,200));
+        });
+      }
+    }
     const [code] = await once(child,'exit');
     if (code !== 0) throw new Error('Flutter Chrome test failed');
   } finally {

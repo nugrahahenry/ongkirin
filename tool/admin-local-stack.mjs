@@ -40,16 +40,19 @@ function docker(args, label, input) {
 }
 
 export function sql(input, label, vars={}) {
+  return databaseQuery(db,input,label,vars);
+}
+
+function databaseQuery(container,input,label,vars={}) {
   const args = Object.entries(vars).flatMap(([key,value]) => {
     if (!/^[a-z_]+$/.test(key) || !/^[0-9a-f-]{36}$/.test(value)) throw new Error("ID fixture tidak valid");
     return ["-v", key + "=" + value];
   });
-  return docker(["exec","-i",db,"psql","-XqAt","-U","postgres","-d","postgres",
+  return docker(["exec","-i",container,"psql","-XqAt","-U","postgres","-d","postgres",
     "-v","ON_ERROR_STOP=1","-v","VERBOSITY=sqlstate",...args], label, input);
 }
 
-function prepare(sandbox) {
-  const base = join(work,"supabase");
+function prepare(sandbox,base=join(work,"supabase")) {
   const put = (name, data) => {
     const target = join(base,name);
     mkdirSync(resolve(target,".."), {recursive:true});
@@ -59,7 +62,7 @@ function prepare(sandbox) {
   const dart=join(root,".dart_tool");
   const sdk="functions/_shared/supabase_fixture_sdk.mjs";
   const candidates=[
-    join(base,sdk),process.env.ONGKIRIN_ADMIN_SDK_UMD,
+    join(base,sdk),join(work,"supabase",sdk),process.env.ONGKIRIN_ADMIN_SDK_UMD,
     join(root,"node_modules/@supabase/supabase-js/dist/umd/supabase.js"),
     ...readdirSync(dart).filter(name=>name.startsWith("ad05-")).flatMap(name=>[
       join(dart,name,"supabase",sdk),join(dart,name,"vendor/package/dist/umd/supabase.js"),
@@ -174,11 +177,12 @@ function ready(check, label) {
   throw new Error("Belum siap: "+label);
 }
 
-function migrate() {
+function migrate(sql, {freshVolume=false}={}) {
   const dir=join(root,"supabase","migrations");
   const files=readdirSync(dir).filter(f=>/^\d+_\w+\.sql$/.test(f)).sort();
   sql("create schema if not exists review_local; revoke all on schema review_local from public; create table if not exists review_local.migrations (file text primary key, checksum text not null);","Riwayat lokal");
-  const history=new Map(sql("select file,checksum from review_local.migrations;","Cek riwayat").split("\n").map(row=>row.split("|")));
+  const history=freshVolume ? new Map() :
+    new Map(sql("select file,checksum from review_local.migrations;","Cek riwayat").split("\n").map(row=>row.split("|")));
   for (const file of files) {
     const body=readFileSync(join(dir,file),"utf8").replaceAll("\r","");
     if (history.has(file)) {
@@ -214,7 +218,7 @@ export function startStack({sandbox=false}={}) {
     ready(()=>docker(["exec",db,"pg_isready","-h","127.0.0.1","-U","postgres"],"Postgres").includes("accepting connections"),"Postgres");
     up("auth");
     ready(()=>sql("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
-    migrate();
+    migrate(sql);
     if (providers) {
       sql(readFileSync(join(root,"tool/admin-review/sandbox.sql"),"utf8"),"Asal checkout A5");
       up("--force-recreate","checkout");
@@ -241,5 +245,57 @@ export function startStack({sandbox=false}={}) {
   } catch(error) {
     stopStack();
     throw error;
+  }
+}
+
+// Use the same local Auth, PostgREST, Kong and Edge images as A5. A random
+// Compose project with a volatile database ensures fixture orders, stock
+// and credentials never reach a reviewer's persistent volume.
+export async function withRefundStack(test) {
+  const name="ongkirin-refund-"+randomBytes(8).toString("hex");
+  const container=name+"-db-1";
+  const base=join(root,".dart_tool","refund-e2e","supabase");
+  prepare(false,base);
+  const secret=fresh();
+  const config=composeConfig(fresh(),secret);
+  config.name=name;
+  delete config.services.checkout;
+  // Preserve the image's initialized data directory (including Auth roles).
+  // Compose scopes this fresh volume under the random project name.
+  config.volumes.data.name=name+"-data";
+  config.services.edge.volumes.find(m=>m.target==="/opt/functions").source=join(base,"functions");
+  config.services.kong.ports=["127.0.0.1::8000"];
+  const stack=(...args)=>docker(["compose","--env-file",windows?"NUL":"/dev/null",
+    "--project-name",name,"-f","-",...args],"Refund "+args[0],JSON.stringify(config));
+  const query=(...args)=>databaseQuery(container,...args);
+  const up=(...services)=>stack("up","--pull","never","-d",...services);
+  try {
+    up("db");
+    ready(()=>docker(["exec",container,"pg_isready","-h","127.0.0.1","-U","postgres"],"Postgres").includes("accepting connections"),"Postgres");
+    // The bare postgres image lacks the Supabase compose roles.sql hook.
+    // Initialize only the two fresh service logins, through the DB socket.
+    // Never target the persistent A5 database or put credentials in argv.
+    if (!/^ongkirin-refund-[0-9a-f]{16}-db-1$/.test(container)) throw new Error("Unexpected fixture target");
+    docker(["exec","-i",container,"psql","-XqAt","-U","supabase_admin","-d","postgres","-v","ON_ERROR_STOP=1"],
+      "Fixture service bootstrap",String.raw`\getenv initial POSTGRES_PASSWORD
+      begin;
+      alter role supabase_auth_admin password :'initial';
+      alter role authenticator password :'initial';
+      commit;`);
+    up("auth");
+    ready(()=>query("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
+    console.log("PASS local Auth schema");
+    // Only this fresh volume has an empty migration history. Keep SQL in
+    // order and send it in one psql session instead of 40 Docker round trips.
+    const statements=[];
+    migrate(text=>statements.push(text),{freshVolume:true});
+    query(statements.join("\n"),"Isolated A5 migration batch");
+    up("rest","edge","kong");
+    const binding=stack("port","kong","8000");
+    if(!/^127\.0\.0\.1:\d+$/.test(binding) || "http://"+binding===api) throw new Error("Unexpected refund gateway");
+    console.log("PASS isolated local Supabase stack and migrations");
+    return await test({url:"http://"+binding,key:jwt("anon",secret),query});
+  } finally {
+    stack("down","--volumes","--timeout","3");
   }
 }

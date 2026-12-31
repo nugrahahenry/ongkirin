@@ -208,9 +208,48 @@ Backend `19bb065` dan Flutter `e542386` diuji dengan runner A5 yang sama.
 | SQL lokal dengan rollback | Pengajuan tanpa foto dan deskripsi sembilan kata ditolak. Uji isolasi pemilik, usulan solusi, pembukaan ulang, persetujuan berulang, saldo kurang, sesi Snap aktif, debit ulang dan pengiriman pesanan saldo lulus |
 | Build Web lokal | Admin, toko dan bundle Web merespons HTTP 200. Tidak ada pengembalian dana eksternal |
 
-Pengujian widget menggunakan pemilih foto dan respons HTTP terkontrol. Uji Auth/Edge
-dan transaksi SQL dilakukan terpisah dari widget. Pemilihan file di Chrome sampai
-penggunaan saldo pada pesanan berikutnya belum diuji sebagai satu sesi browser.
+### Refund dan belanja ulang di Chrome
+
+Jalankan dua perintah berikut secara berurutan dari root repo. Gunakan Chrome,
+Flutter dengan cache Web yang sudah siap, Docker Linux dan image serta SDK
+Supabase lokal yang sama dengan A5. Kedua perintah menggunakan port sementara.
+
+```powershell
+node tool/refund-chrome.mjs
+node tool/refund-e2e.mjs
+```
+
+Runner pertama menjalankan 18 tes widget di platform Chrome. Pada Windows,
+server pengujian Flutter mengembalikan 404 untuk JS dan WASM CanvasKit.
+Runner menyalin empat file dari cache SDK ke `test/canvaskit` selama pengujian
+dan membersihkannya setelah proses Flutter berakhir. Folder yang sudah ada
+tidak ditimpa. Jangan jalankan kedua perintah bersamaan.
+
+Runner kedua menjalankan satu skenario Chrome pada 390 × 844 dengan Supabase
+lokal terpisah. Tiga akun sementara dibuat melalui GoTrue. Runner meneruskan
+operasi yang diizinkan ke Edge lokal dengan sesi sesuai peran. Browser memakai
+komponen Flutter dan repository aplikasi. Skenario membuka tiap layar secara
+langsung dan memberikan berkas PNG sintetis ke pemroses foto setelah klik
+**Pilih foto**. Dialog berkas Windows, navigasi antarlayar dan formulir login
+tidak tercakup. Tarif, produk dan saldo awal adalah fixture khusus tes.
+Kedua pesanan melewati `commit_checkout_v2`. Volume uji dibuang setelah selesai.
+
+| Langkah | Bukti dari Chrome dan Supabase lokal |
+| --- | --- |
+| Pesanan dikirim | Saldo awal Rp9.500 habis untuk pembelian pertama, lalu Admin menandai barang dikirim |
+| Unggah dan tinjau | JPEG keluaran Chrome sebelumnya memuat APP2 dan menghasilkan 422. Setelah metadata dibersihkan, `SHOP-ISSUE` merespons 200. Foto yang diterima Admin identik dengan byte unggahan |
+| Otorisasi | Pembeli lain mendapat 404 saat meminta foto, pembeli biasa mendapat 403 saat meminta antrean Admin |
+| Setujui dan cek riwayat | Satu kredit Rp9.500. Invoice yang sama muncul di riwayat Admin dan filter Refund pembeli |
+| Belanja ulang | Pembayaran dengan saldo Rp8.500 berhasil. Pesanan kedua lunas dan Diproses. Saldo akhir Rp1.000 |
+| Audit dan pengulangan | Dua pengulangan paralel setelah persetujuan dan setelah pembayaran tetap menghasilkan satu kredit dan dua debit total. Dua reservasi dikonsumsi, stok akhir masing-masing empat, tanpa stok tertahan atau event Midtrans |
+
+Skenario ini menguji saldo internal. Tidak ada permintaan ke RajaOngkir,
+Midtrans, atau Supabase hosted. Data tes tidak muncul di toko A5 persisten.
+
+Regresi setelah perbaikan unggah di `3db3e39` mencatat 340 tes lulus lewat
+`flutter test --no-pub --reporter expanded --concurrency=3` dan 98 tes lulus
+lewat `node --test`. Analyzer pada file Dart yang berubah tidak menemukan
+masalah. Analisis `lib test` masih menghasilkan 12 info pada adapter Web lama.
 
 ### Bukti uji pembatalan
 
