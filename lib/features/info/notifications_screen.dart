@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/repositories/fulfillment_repository.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -8,7 +11,8 @@ import '../../core/widgets/ongkirin_components.dart';
 /// Displays no fabricated orders, discounts, or unread counts until an
 /// owner-bound backend notification feed is enabled.
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.repository});
+  final FulfillmentRepository? repository;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -17,11 +21,189 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   int _tab = 0; // 0 = Semua, 1 = Belum dibaca
 
+  final _items = <OrderNotice>[];
+  bool _loading = false;
+  bool _more = false;
+  bool _failed = false;
+  int _generation = 0;
+  OrderNotice? _opening;
+  late final AppLifecycleListener _listener;
+
+  @override
+  void initState() {
+    super.initState();
+    _listener = AppLifecycleListener(
+      onResume: () {
+        if (!_loading && _opening == null) _load();
+      },
+    );
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({bool append = false}) async {
+    final repository = widget.repository;
+    if (repository == null || _opening != null) return;
+    final generation = ++_generation;
+    setState(() {
+      _loading = true;
+      _failed = false;
+      if (!append) {
+        _items.clear();
+        _more = false;
+      }
+    });
+    try {
+      final result = await repository.inbox(
+        unread: _tab == 1,
+        after: append ? _items.last : null,
+      );
+      if (!mounted || generation != _generation) return;
+      _items.addAll(result.items);
+      _more = result.hasMore;
+    } on FulfillmentFailure {
+      if (!mounted || generation != _generation) return;
+      _failed = true;
+      _items.clear();
+    } finally {
+      if (mounted && generation == _generation) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _open(OrderNotice item) async {
+    if (_opening != null || _loading) return;
+    setState(() => _opening = item);
+    try {
+      await widget.repository!.markRead(item);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context, item.orderId);
+      }
+    } on FulfillmentFailure {
+      if (mounted) {
+        setState(() {
+          _opening = null;
+          _items.clear();
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  Widget _notice(OrderNotice item) {
+    final (title, icon) = switch (item.kind) {
+      OrderEvent.processing => (
+        'Pembayaran terverifikasi · Diproses',
+        Icons.inventory_2_outlined,
+      ),
+      OrderEvent.shipped => ('Pesanan dikirim', Icons.local_shipping_outlined),
+      OrderEvent.waybill => (
+        'Nomor resi ditambahkan',
+        Icons.receipt_long_outlined,
+      ),
+      OrderEvent.completed => (
+        'Pesanan diterima · Selesai',
+        Icons.task_alt_rounded,
+      ),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: item.unread ? AppColors.mint : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: _opening == null && !_loading ? () => _open(item) : null,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, color: AppColors.teal700),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          color: AppColors.navy900,
+                          fontWeight: item.unread
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (_opening == item)
+                      const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.teal700,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  item.invoice,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.navy900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 10,
+                  children: [
+                    Text(
+                      DateFormat(
+                        'dd/MM/yyyy · HH:mm',
+                      ).format(item.at.toLocal()),
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    if (item.unread)
+                      const Text(
+                        'Belum dibaca',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.teal700,
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Notifikasi',
+        actions: [
+          if (widget.repository != null)
+            HeaderPillAction(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Perbarui notifikasi',
+              onPressed: () {
+                if (!_loading) _load();
+              },
+            ),
+        ],
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),
@@ -42,7 +224,25 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 const SizedBox(height: AppSpacing.md),
                 _buildSegmentedTabs(),
                 const SizedBox(height: AppSpacing.lg),
-                _buildHonestEmptyCard(),
+                if (_failed) ...[
+                  const Text(
+                    'Notifikasi belum dapat dimuat. Periksa sesi atau coba lagi.',
+                  ),
+                  OutlinedButton(
+                    onPressed: _load,
+                    child: const Text('Coba lagi'),
+                  ),
+                ] else ...[
+                  if (_items.isEmpty && !_loading) _buildHonestEmptyCard(),
+                  for (final item in _items) _notice(item),
+                  if (_loading)
+                    const LinearProgressIndicator()
+                  else if (_more)
+                    OutlinedButton(
+                      onPressed: () => _load(append: true),
+                      child: const Text('Lihat lebih banyak'),
+                    ),
+                ],
               ],
             ),
           ),
@@ -143,7 +343,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
-        onTap: () => setState(() => _tab = index),
+        onTap: () {
+          if (_opening != null || _tab == index) return;
+          setState(() => _tab = index);
+          _load();
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
           child: Text(
@@ -164,6 +368,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final subtitle = _tab == 1
         ? 'Tidak ada notifikasi yang belum dibaca saat ini.'
+        : widget.repository != null
+        ? 'Pembaruan status pesanan akan muncul di sini.'
         : 'Belum ada pembaruan baru untuk akunmu. Informasi pesanan dan aktivitas akun akan muncul di sini saat fitur aktif.';
     final card = Container(
       key: ValueKey('notif-empty-$_tab'),

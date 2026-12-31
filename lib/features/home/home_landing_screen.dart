@@ -23,6 +23,7 @@ class HomeLandingScreen extends StatefulWidget {
   final VoidCallback? onOpenCalculator;
   final VoidCallback? onOpenCart;
   final VoidCallback? onOpenOrders;
+  final Widget? orderBell;
 
   const HomeLandingScreen({
     super.key,
@@ -35,6 +36,7 @@ class HomeLandingScreen extends StatefulWidget {
     this.onOpenCalculator,
     this.onOpenCart,
     this.onOpenOrders,
+    this.orderBell,
   });
 
   @override
@@ -147,6 +149,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                 backgroundAsset:
                     'assets/brand/motifs/brand-bg-header-wave-mint.png',
                 actions: [
+                  ?widget.orderBell,
                   HeaderPillAction(
                     tooltip: 'Perbarui katalog',
                     icon: Icons.refresh_rounded,

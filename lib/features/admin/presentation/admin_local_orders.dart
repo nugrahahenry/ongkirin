@@ -7,6 +7,7 @@ import '../../../data/models/order_detail.dart';
 import '../../../data/repositories/admin_read_repository.dart';
 import '../../../data/repositories/fulfillment_repository.dart';
 import '../../orders/fulfillment_panel.dart';
+import '../../orders/order_notification_bell.dart';
 import 'admin_order_detail_drawer.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -102,10 +103,10 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
     });
   }
 
-  void _detail(AdminOrder order) {
+  void _detail(String orderId) {
     // Attach the listener in the same frame as the request, even for a
     // locally expired session which fails before the drawer transition.
-    late var result = widget.repository.fetchOrderDetail(order.id);
+    late var result = widget.repository.fetchOrderDetail(orderId);
     final fulfillment = widget.repository.fulfillment;
     showAdminDrawer(
       context: context,
@@ -179,6 +180,24 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.canReadDetail && widget.repository.fulfillment != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Aktivitas pengiriman',
+                      style: AdminTokens.cardTitleStyle,
+                    ),
+                  ),
+                  OrderNotificationBell(
+                    repository: widget.repository.fulfillment!,
+                    onOrder: _detail,
+                  ),
+                ],
+              ),
+            ),
           if (page.items.isEmpty)
             const AdminStatePanel(
               phase: AdminReadPhase.empty,
@@ -189,7 +208,7 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
             const Divider(color: AdminTokens.border, height: 1),
             _OrderRow(
               item,
-              onOpen: widget.canReadDetail ? () => _detail(item) : null,
+              onOpen: widget.canReadDetail ? () => _detail(item.id) : null,
             ),
           ],
           const Divider(height: 1),

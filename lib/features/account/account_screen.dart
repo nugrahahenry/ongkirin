@@ -29,6 +29,7 @@ class AccountScreen extends StatefulWidget {
   final CalculatorController calculatorController;
   final VoidCallback onOpenOrders;
   final VoidCallback? onBackHome;
+  final VoidCallback? onOpenInbox;
 
   const AccountScreen({
     super.key,
@@ -38,6 +39,7 @@ class AccountScreen extends StatefulWidget {
     required this.calculatorController,
     required this.onOpenOrders,
     this.onBackHome,
+    this.onOpenInbox,
   });
 
   @override
@@ -442,9 +444,13 @@ class _AccountScreenState extends State<AccountScreen> {
               'Notifikasi',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            subtitle: const Text('Notifikasi belum tersedia'),
+            subtitle: Text(
+              widget.onOpenInbox == null
+                  ? 'Notifikasi belum tersedia'
+                  : 'Pembaruan pesanan dan pengiriman',
+            ),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: _openNotifications,
+            onTap: widget.onOpenInbox ?? _openNotifications,
           ),
           const Divider(height: 1, indent: 68),
           ListTile(

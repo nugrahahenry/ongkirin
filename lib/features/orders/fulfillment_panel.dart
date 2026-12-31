@@ -52,6 +52,9 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
     final repository = widget.repository;
     final order = widget.orderId;
     final dispatch = repository.operator;
+    final adding = dispatch && _data?.shippedAt != null;
+    String? awb;
+    final form = GlobalKey<FormState>();
     try {
       if (write) {
         _confirming = true;
@@ -60,7 +63,9 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
           builder: (context) => AlertDialog(
             scrollable: true,
             title: Text(
-              dispatch
+              adding
+                  ? 'Tambahkan resi?'
+                  : dispatch
                   ? 'Paket sudah diserahkan ke kurir?'
                   : 'Pesanan sudah diterima?',
             ),
@@ -73,10 +78,46 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  dispatch
+                  adding
+                      ? 'Resi akan terlihat di detail pesanan pembeli.'
+                      : dispatch
                       ? 'Pastikan paket sudah dibawa kurir. Pembeli akan melihat status Dikirim.'
                       : 'Pastikan semua barang sudah kamu terima dan sesuai. Konfirmasi ini langsung menyelesaikan pesanan.',
                 ),
+                if (dispatch) ...[
+                  const SizedBox(height: 16),
+                  Form(
+                    key: form,
+                    child: TextFormField(
+                      textCapitalization: TextCapitalization.characters,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      maxLength: 40,
+                      decoration: InputDecoration(
+                        labelText: adding
+                            ? 'Nomor resi'
+                            : 'Nomor resi (opsional)',
+                        helperText:
+                            'Masukkan resi dari kurir. Periksa sebelum menyimpan karena resi tidak dapat diganti.',
+                        helperMaxLines: 8,
+                        errorMaxLines: 6,
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (value) {
+                        final number = value.trim().toUpperCase();
+                        awb = number.isEmpty ? null : number;
+                      },
+                      validator: (_) {
+                        if (awb == null && !adding) return null;
+                        if (awb == null ||
+                            !FulfillmentRepository.validAwb(awb!)) {
+                          return 'Gunakan 4–40 huruf atau angka. Tanda hubung hanya boleh di tengah.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
             actions: [
@@ -85,9 +126,17 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
                 child: const Text('Kembali'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () {
+                  if (!dispatch || form.currentState!.validate()) {
+                    Navigator.pop(context, true);
+                  }
+                },
                 child: Text(
-                  dispatch ? 'Ya, sudah dikirim' : 'Ya, selesaikan pesanan',
+                  adding
+                      ? 'Simpan resi'
+                      : dispatch
+                      ? 'Ya, sudah dikirim'
+                      : 'Ya, selesaikan pesanan',
                 ),
               ),
             ],
@@ -97,7 +146,9 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
       }
       setState(() => _busy = true);
       final result = write
-          ? await repository.confirm(order)
+          ? adding
+                ? await repository.addWaybill(order, awb!)
+                : await repository.confirm(order, awb: awb)
           : await repository.read(order);
       if (!mounted || order != widget.orderId) return;
       _error = null;
@@ -106,7 +157,9 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
             content: Text(
-              result.kind == OrderStatusKind.completed
+              adding
+                  ? 'Nomor resi tersimpan.'
+                  : result.kind == OrderStatusKind.completed
                   ? 'Pesanan selesai. Penerimaan sudah tercatat.'
                   : 'Pesanan ditandai Dikirim.',
             ),
@@ -124,6 +177,42 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
     }
   }
 
+  Widget _step(String label, DateTime time) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.check_circle_rounded,
+            size: 17,
+            color: AppColors.teal700,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.navy900,
+                ),
+              ),
+              Text(
+                _stamp(time),
+                style: const TextStyle(fontSize: 12, color: AppColors.navy900),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   String _stamp(DateTime time) =>
       DateFormat('dd/MM/yyyy · HH:mm').format(time.toLocal());
 
@@ -137,9 +226,13 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
     final dispatch = widget.repository.operator;
     final sent = row?.shippedAt;
     final received = row?.receivedAt;
+    final addWaybill =
+        dispatch && sent != null && received == null && row?.awb == null;
     final canAct =
         row != null &&
-        (dispatch ? sent == null : sent != null && received == null);
+        (dispatch
+            ? sent == null || addWaybill
+            : sent != null && received == null);
     final title = _error != null
         ? 'Periksa pengiriman'
         : received != null
@@ -150,7 +243,7 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
     final hint =
         _error?.message ??
         (received != null
-            ? 'Penerimaan dikonfirmasi pada ${_stamp(received)}.'
+            ? 'Penerimaan sudah dikonfirmasi oleh pembeli.'
             : sent != null
             ? dispatch
                   ? 'Menunggu konfirmasi penerimaan dari pembeli.'
@@ -193,11 +286,45 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
               ),
             ],
           ),
-          if (sent != null)
-            Text(
-              'Dikirim pada ${_stamp(sent)}.',
-              style: const TextStyle(color: AppColors.navy900),
-            ),
+          if (row != null) ...[
+            if (sent != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Nomor resi',
+                      style: TextStyle(fontSize: 12, color: AppColors.slate500),
+                    ),
+                    if (row.awb != null)
+                      SelectableText(
+                        row.awb!,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: .6,
+                        ),
+                      )
+                    else
+                      Text(
+                        received != null ? 'Tidak dicatat' : 'Belum tersedia',
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _step('Pesanan dibuat', row.createdAt),
+            _step('Pembayaran terverifikasi · Diproses', row.paidAt),
+            if (sent != null) _step('Dikirim', sent),
+            if (row.awbAddedAt != null)
+              _step('Resi ditambahkan', row.awbAddedAt!),
+            if (received != null) _step('Diterima · Selesai', received),
+          ],
           Text(
             hint,
             style: TextStyle(
@@ -218,7 +345,11 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
               ),
               onPressed: _busy ? null : () => _request(write: true),
               child: Text(
-                dispatch ? 'Tandai dikirim' : 'Konfirmasi penerimaan',
+                addWaybill
+                    ? 'Tambahkan resi'
+                    : dispatch
+                    ? 'Tandai dikirim'
+                    : 'Konfirmasi penerimaan',
                 textAlign: TextAlign.center,
               ),
             ),

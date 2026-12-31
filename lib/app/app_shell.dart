@@ -19,6 +19,8 @@ import '../features/calculator/home_screen.dart';
 import '../features/catalog/catalog_controller.dart';
 import '../features/catalog/product_detail_screen.dart';
 import '../features/commerce/commerce_controller.dart';
+import '../data/repositories/fulfillment_repository.dart';
+import '../features/orders/order_notification_bell.dart';
 import '../features/commerce/commerce_screen.dart';
 import '../features/home/home_landing_screen.dart';
 import '../features/orders/order_detail_screen.dart';
@@ -66,8 +68,46 @@ class _AppShellState extends State<AppShell> {
   OrderStatusGroup? _ordersFocusFilter;
   bool _sidebarCollapsed = false;
 
+  bool get _inboxEnabled =>
+      SupabaseConfig.localShop &&
+      SupabaseConfig.e7OrdersEnabled &&
+      FulfillmentRepository.featureEnabled;
+
+  FulfillmentRepository _ordersFeed() => FulfillmentRepository(
+    client: widget.service.client,
+    readSession: () => mounted ? widget.service.session : null,
+    origin: SupabaseConfig.projectUrl,
+    operator: false,
+  );
+
+  void _openNotifiedOrder(String id) {
+    if (!mounted || !widget.service.isSignedIn) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderDetailScreen(
+          orderId: id,
+          controller: widget.ordersController,
+          paymentController: widget.paymentController,
+          commerceController: widget.commerceController,
+        ),
+      ),
+    );
+  }
+
   List<Widget> get _roots => [
     HomeLandingScreen(
+      orderBell: _inboxEnabled && _selectedIndex == 0
+          ? StreamBuilder(
+              stream: widget.service.sessionChanges,
+              builder: (_, _) => widget.service.isSignedIn
+                  ? OrderNotificationBell(
+                      key: ValueKey(widget.service.session?.userId),
+                      repository: _ordersFeed(),
+                      onOrder: _openNotifiedOrder,
+                    )
+                  : const SizedBox.shrink(),
+            )
+          : null,
       catalogController: widget.catalogController,
       commerceController: widget.commerceController,
       onOpenCommerce: _openCommerce,
@@ -95,6 +135,13 @@ class _AppShellState extends State<AppShell> {
       initialFilter: _ordersFocusFilter,
     ),
     AccountScreen(
+      onOpenInbox: _inboxEnabled
+          ? () {
+              if (widget.service.isSignedIn) {
+                openOrderInbox(context, _ordersFeed(), _openNotifiedOrder);
+              }
+            }
+          : null,
       service: widget.service,
       controller: widget.accountController,
       addressController: widget.addressController,

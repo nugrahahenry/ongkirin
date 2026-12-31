@@ -29,6 +29,8 @@ http.Response response(
     'as_of': '2026-12-31T08:00:00Z',
     'data': {
       'order_id': order,
+      'created_at': '2026-12-31T05:00:00Z',
+      'paid_at': '2026-12-31T06:00:00Z',
       'status': status,
       'shipped_at': status == 'processing' ? null : '2026-12-31T07:00:00Z',
       'received_at': status == 'completed' ? '2026-12-31T08:00:00Z' : null,
@@ -162,6 +164,7 @@ void main() {
           dispatch ? 'Tandai dikirim' : 'Konfirmasi penerimaan',
         );
         expect(calls, [dispatch ? 'ADM-FULFILLMENT' : 'SHOP-FULFILLMENT']);
+        await tester.ensureVisible(cta);
         await tester.tap(cta);
         await tester.pumpAndSettle();
         expect(find.text('ONG-TEST-123'), findsOneWidget);
