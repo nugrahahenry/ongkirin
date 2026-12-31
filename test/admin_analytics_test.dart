@@ -67,6 +67,88 @@ AdminReadRepository _repository({
 );
 
 void main() {
+  const scenario = {
+    'funnel': [60, 41, 25, 12],
+    'collections': [38, 17, 25, 12],
+  };
+
+  test('malformed exercise cannot bypass aggregation thresholds', () async {
+    for (final delta in [
+      {
+        'funnel': [60, 41, 25, 7],
+      },
+      {
+        'funnel': [60, 41, 25, 21],
+      },
+      {'collections': null},
+      {
+        'collections': [38, 17, 25, 9],
+      },
+    ]) {
+      await expectLater(
+        _repository(
+          overrides: {
+            'scenario': {...scenario, ...delta},
+          },
+        ).fetchMarketingAnalytics(7),
+        throwsA(AdminReadFailure.invalidResponse),
+      );
+    }
+  });
+
+  for (final width in [320.0, 390.0, 1440.0]) {
+    testWidgets(
+      'scenario is labelled and never added to store totals at $width',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 844);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final sales = (await _repository(
+          overrides: {
+            'funnel': null,
+            'collections': null,
+            'scenario': scenario,
+          },
+        ).fetchMarketingAnalytics(7)).data;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: MediaQuery(
+                data: MediaQueryData(
+                  textScaler: TextScaler.linear(width == 320 ? 2 : 1),
+                ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: AdminAnalyticsView(
+                    phase: AdminReadPhase.ready,
+                    marketing: sales,
+                    canReadMarketing: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('60 kunjungan sintetis'), findsOneWidget);
+        expect(find.text('12 · 20%'), findsOneWidget);
+        expect(find.text('2 dari 5 pesanan lunas'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Bundling Pilihan')).dy,
+          lessThan(tester.getTopLeft(find.text('Koleksi Hadiah')).dy),
+        );
+        await tester.ensureVisible(find.text('Data toko'));
+        await tester.tap(find.text('Data toko'));
+        await tester.pumpAndSettle();
+        expect(find.text('12 · 20%'), findsNothing);
+        expect(find.text('Seller Essentials'), findsNothing);
+        expect(find.text('2 dari 5 pesanan lunas'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('reports crossing UTC midnight require a fresh pair', (
     tester,
   ) async {
@@ -177,6 +259,8 @@ void main() {
       expect(find.text('57 ms'), findsOneWidget);
       expect(find.text('3171 → 3273 · JNE'), findsOneWidget);
       expect(find.text('Seller Essentials'), findsOneWidget);
+      expect(find.text('Performa koleksi'), findsOneWidget);
+      expect(find.text('Skenario'), findsNothing);
       expect(
         find.text('Belum ada sampel Cek Ongkir untuk periode ini.'),
         findsOneWidget,

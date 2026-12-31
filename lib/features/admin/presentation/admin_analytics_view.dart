@@ -60,6 +60,7 @@ class AdminAnalyticsView extends StatelessWidget {
             : differentDays
             ? 'Periode laporan berubah. Muat ulang untuk menyamakan tanggal.'
             : '',
+        actionLabel: denied ? null : 'Muat ulang',
         onAction: denied ? null : onRetryPreview,
       );
     }
@@ -153,6 +154,10 @@ class AdminAnalyticsView extends StatelessWidget {
             ],
           ],
         ),
+        if (sales != null) ...[
+          const SizedBox(height: 16),
+          _ShoppingReport(sales: sales),
+        ],
         if (health != null) ...[
           const SizedBox(height: 16),
           _Grid(
@@ -222,64 +227,6 @@ class AdminAnalyticsView extends StatelessWidget {
             maxColumns: 2,
             children: [
               _Panel(
-                'Perjalanan belanja',
-                Icons.filter_alt_outlined,
-                'Pesanan dibuat dalam periode ini dan dibayar sebelum akhir periode.',
-                [
-                  _Bar(
-                    'Checkout',
-                    sales.checkouts,
-                    sales.checkouts,
-                    AdminTokens.infoDot,
-                  ),
-                  _Bar(
-                    'Lunas',
-                    sales.converted,
-                    sales.checkouts,
-                    AdminTokens.teal,
-                  ),
-                  if (sales.funnel case final funnel?) ...[
-                    const Divider(),
-                    const Text(
-                      'Kunjungan berurutan',
-                      style: AdminTokens.cardTitleStyle,
-                    ),
-                    for (final (i, label) in const [
-                      'Katalog',
-                      'Detail produk',
-                      'Keranjang',
-                      'Pembelian',
-                    ].indexed)
-                      _Bar(label, funnel[i], funnel.first, AdminTokens.teal),
-                  ] else
-                    const _Empty('Riwayat kunjungan katalog belum tersedia.'),
-                ],
-              ),
-              _Panel(
-                'Koleksi pilihan',
-                Icons.collections_bookmark_outlined,
-                'Jumlah kunjungan unik yang membuka tiap koleksi.',
-                [
-                  if (sales.collections case final clicks?)
-                    for (final (i, label) in const [
-                      'Seller Essentials',
-                      'Koleksi Hadiah',
-                      'Bundling Pilihan',
-                      'Saatnya Restock',
-                    ].indexed)
-                      _Bar(
-                        label,
-                        clicks[i],
-                        clicks.reduce((a, b) => a > b ? a : b),
-                        AdminTokens.teal,
-                      )
-                  else
-                    const _Empty(
-                      'Belum ada ringkasan klik yang dapat ditampilkan.',
-                    ),
-                ],
-              ),
-              _Panel(
                 'Rute dan kurir',
                 Icons.local_shipping_outlined,
                 'Hingga lima rute teratas berdasarkan kode kota dan pesanan lunas.',
@@ -314,6 +261,165 @@ class AdminAnalyticsView extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ShoppingReport extends StatefulWidget {
+  const _ShoppingReport({required this.sales});
+  final AdminMarketingMetrics sales;
+  @override
+  State<_ShoppingReport> createState() => _ShoppingReportState();
+}
+
+class _ShoppingReportState extends State<_ShoppingReport> {
+  bool? _useScenario;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.sales;
+    final example = data.scenario;
+    final scenario =
+        example != null &&
+        (_useScenario ?? (data.funnel == null && data.collections == null));
+    final steps = scenario ? example.funnel : data.funnel;
+    final clicks = scenario ? example.collections : data.collections;
+    const labels = [
+      'Seller Essentials',
+      'Koleksi Hadiah',
+      'Bundling Pilihan',
+      'Saatnya Restock',
+    ];
+    const stages = ['Katalog', 'Detail produk', 'Keranjang', 'Pembelian lunas'];
+    final ranking = [0, 1, 2, 3];
+    if (clicks != null) {
+      ranking.sort((i, j) {
+        final order = clicks[j].compareTo(clicks[i]);
+        return order != 0 ? order : i.compareTo(j);
+      });
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (example != null) ...[
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              const Text(
+                'Aktivitas pengunjung',
+                style: AdminTokens.sectionTitleStyle,
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final option in [false, true])
+                    ChoiceChip(
+                      label: Text(option ? 'Skenario' : 'Data toko'),
+                      selected: scenario == option,
+                      onSelected: (_) => setState(() => _useScenario = option),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            scenario
+                ? 'Skenario terpisah dengan ${example.funnel.first} kunjungan sintetis. Angka ini tidak masuk penjualan dan tidak mengikuti filter tanggal.'
+                : 'Setiap kunjungan dihitung sekali per sesi per hari. Kelompok kecil disembunyikan untuk menjaga privasi.',
+            style: AdminTokens.sectionSubtitleStyle,
+          ),
+          const SizedBox(height: 12),
+        ],
+        _Grid(
+          maxColumns: 2,
+          children: [
+            _Panel(
+              'Perjalanan belanja',
+              Icons.filter_alt_outlined,
+              'Dari kunjungan katalog hingga pembayaran terverifikasi.',
+              [
+                if (steps != null) ...[
+                  for (final (i, label) in stages.indexed)
+                    _Bar(
+                      label,
+                      steps[i],
+                      steps.first,
+                      AdminTokens.teal,
+                      value: '${steps[i]} · ${_percent(steps[i], steps.first)}',
+                    ),
+                  _Insight(
+                    Icons.check_circle_outline_rounded,
+                    '${steps.last} dari ${steps.first} kunjungan berakhir dengan pembayaran.',
+                  ),
+                ] else
+                  const _Empty(
+                    'Belum cukup kunjungan untuk menampilkan semua tahap.',
+                  ),
+              ],
+            ),
+            _Panel(
+              'Performa koleksi',
+              Icons.collections_bookmark_outlined,
+              'Diurutkan menurut jumlah kunjungan unik yang membuka koleksi.',
+              [
+                if (clicks != null) ...[
+                  for (final i in ranking)
+                    _Bar(
+                      labels[i],
+                      clicks[i],
+                      clicks[ranking.first],
+                      AdminTokens.infoDot,
+                    ),
+                  _Insight(
+                    Icons.insights_rounded,
+                    clicks[ranking.first] == clicks[ranking[1]]
+                        ? 'Beberapa koleksi berbagi peringkat teratas.'
+                        : '${labels[ranking.first]} paling sering dibuka.',
+                  ),
+                ] else
+                  const _Empty(
+                    'Belum cukup kunjungan untuk membandingkan koleksi.',
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Insight extends StatelessWidget {
+  const _Insight(this.icon, this.text);
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: AdminTokens.mintSoft,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AdminTokens.tealDark),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: AdminTokens.sectionSubtitleStyle.copyWith(
+              color: AdminTokens.tealDark,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _Grid extends StatelessWidget {
@@ -413,7 +519,8 @@ class _Fact extends StatelessWidget {
 }
 
 class _Bar extends StatelessWidget {
-  const _Bar(this.label, this.count, this.total, this.color);
+  const _Bar(this.label, this.count, this.total, this.color, {this.value});
+  final String? value;
   final String label;
   final int count, total;
   final Color color;
@@ -421,7 +528,7 @@ class _Bar extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _Fact(label, '$count'),
+      _Fact(label, value ?? '$count'),
       const SizedBox(height: 6),
       ExcludeSemantics(
         child: LinearProgressIndicator(

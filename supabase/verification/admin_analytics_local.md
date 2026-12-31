@@ -89,9 +89,10 @@ yang diminta dan objek `data` berikut.
   Kegagalan telemetri tidak menahan jawaban tarif. Sampel dapat hilang saat
   buffer penuh atau proses berhenti paksa. Saat startup A5 membuang sampel
   yang lebih lama dari 90 hari.
-- Ringkasan perilaku bersifat opsional. Publisher tepercaya perlu menghitung
-  kunjungan unik dan memastikan cakupan window lengkap. Belum ada publisher
-  aktif. Funnel berurutan katalog, detail, keranjang, lunas. Koleksi berurutan
+- Di A5, [collector kunjungan](marketing_events_local.md) menghitung dua
+  agregat sesuai permintaan saat operator membaca laporan. Objek tambahan
+  `scenario` berisi dua array terpisah, tanpa mengganti nilai toko.
+  Funnel berurutan katalog, detail, keranjang, lunas. Koleksi berurutan
   seller-essentials, koleksi-hadiah, bundling-pilihan, saatnya-restock.
   Retensi memuat penjual yang memenuhi syarat dan yang kembali dalam 30 hari.
   Rute memuat kode kota asal, tujuan, kode kurir dan jumlah order (maksimal lima

@@ -415,8 +415,8 @@ class AdminReadRepository {
   Future<AdminSnapshot<AdminMarketingMetrics>> fetchMarketingAnalytics(
     int days,
   ) => _analytics(_Operation.marketingAnalytics, days, (data, through) {
-    List<int>? group(String name, int length) {
-      final value = _field(data, name);
+    List<int>? group(String name, int length, [Map<String, dynamic>? source]) {
+      final value = _field(source ?? data, name);
       if (value == null) return null;
       if (value is! List || value.length != length) {
         throw AdminReadFailure.invalidResponse;
@@ -433,6 +433,15 @@ class AdminReadRepository {
       return counts;
     }
 
+    final example = data['scenario'] == null ? null : _map(data['scenario']);
+    final sampleFunnel = example == null ? null : group('funnel', 4, example);
+    final sampleCollections = example == null
+        ? null
+        : group('collections', 4, example);
+    if (example != null &&
+        (sampleFunnel == null || sampleCollections == null)) {
+      throw AdminReadFailure.invalidResponse;
+    }
     final checkouts = _count(data['checkouts']);
     final converted = _count(data['converted']);
     final rows = _field(data, 'corridors');
@@ -478,6 +487,9 @@ class AdminReadRepository {
       paidOrders: _count(data['paid_orders']),
       funnel: group('funnel', 4),
       collections: group('collections', 4),
+      scenario: sampleFunnel == null || sampleCollections == null
+          ? null
+          : (funnel: sampleFunnel, collections: sampleCollections),
       retention: group('retention', 2),
       corridors: rows == null ? null : List<AdminCorridor>.unmodifiable(routes),
     );

@@ -32,6 +32,7 @@ typedef AdminMarketingMetrics = ({
   int paidOrders,
   List<int>? funnel,
   List<int>? collections,
+  ({List<int> funnel, List<int> collections})? scenario,
   List<int>? retention,
   List<AdminCorridor>? corridors,
 });
