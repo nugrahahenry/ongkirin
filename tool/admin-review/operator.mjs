@@ -4,6 +4,7 @@ import {setTimeout as sleep} from "node:timers/promises";
 import {api,site,sql,run} from "../admin-local-stack.mjs";
 import {smokeSeller} from "./seller-smoke.mjs";
 import {smokeShop} from "./shop-smoke.mjs";
+import {buildEditorialSeed} from "./editorial-catalog.mjs";
 
 const capabilities = [
   "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
@@ -90,7 +91,8 @@ async function smoke(key,token) {
   const catalog=await read("catalog-read-v2","ADM-CATALOG-L");
   if(profile.role!=="admin" || !stores.items.length || !catalog.items.length ||
     products.low_stock.status!=="ready") throw new Error("A1/A2 belum lengkap");
-  const id=catalog.items[0].id;
+  const id=catalog.items.find(item=>item.is_bundle===false)?.id;
+  if(!id) throw new Error("Produk satuan untuk pemeriksaan A3 tidak tersedia");
   await read("stock-v1","ADM-STOCK-GET",{id});
   await read("catalog-write-v1","ADM-CREATE-GET");
   await read("catalog-write-v1","ADM-EDIT-GET",{id});
@@ -169,6 +171,7 @@ export async function prepareOperator(key) {
       where s.code='A5-LOCAL' and s.is_demo and s.is_active and s.address_line=a.approved_address_line
       on conflict do nothing;
     commit;`,"Label katalog A5");
+  sql(buildEditorialSeed(),"Katalog editorial A5");
   // The runner owns the entire dedicated Compose project. Revoke the previous
   // process's operator as well if the machine shut down without a clean exit.
   sql(`begin;

@@ -24,7 +24,7 @@ export async function smokeShop(key,buyer,other) {
   await call("products",buyer,{},405);
   await call("cart_items",buyer,null,422,"DELETE");
   await call("rpc/increment_cart_item",null,null,204,"OPTIONS");
-  const products=await call("products?select=id,stock,reserved_stock&is_active=eq.true");
+  const products=await call("products?select=id,stock,reserved_stock&is_active=eq.true&is_bundle=eq.false");
   const product=products.find(row=>row.stock-row.reserved_stock>0);
   need(product,"tidak ada barang tersedia");
   const profile=await call("profiles?select=id,role",buyer);
