@@ -23,7 +23,16 @@ di tab terpisah. Di **Akun**, daftar dengan email uji dan kata sandi khusus.
 Sesi pembeli dan operator berbeda. Katalog bersumber dari database lokal yang
 sama. Gunakan **Perbarui katalog** setelah stok diubah dari Admin.
 Data disimpan di volume Docker. Jangan masukkan identitas atau kata sandi asli.
-Checkout dan pembayaran tidak diaktifkan oleh runner ini.
+Secara bawaan checkout dan pembayaran nonaktif. Untuk menguji alur lengkap,
+hentikan runner aktif dengan `node tool/admin-local.mjs --stop`, lalu jalankan
+
+```sh
+node tool/admin-local.mjs --with-sandbox
+```
+
+Mode ini memerlukan Node 24, konfigurasi Sandbox di `proxy/.env` dan kuota
+RajaOngkir. Gunakan hanya data sintetis dan simulator resmi Midtrans.
+Ikuti [langkah checkout dan verifikasi stok](supabase/verification/shop_admin_ux.md#checkout-sandbox).
 Lihat [panduan penggunaan dan audit UI](supabase/verification/shop_admin_ux.md).
 
 Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
@@ -125,7 +134,7 @@ Script tersebut meneruskan `SUPABASE_URL`, publishable key, redirect
 `http://localhost:51987/`, serta gate E3 dan E7 yang dibutuhkan demo. Secret
 Supabase, RajaOngkir, dan Midtrans tidak pernah diteruskan ke Flutter.
 
-Fitur akun dapat dibuka dari ikon profil di AppBar. Layer data katalog, alamat, keranjang, dan riwayat order sudah memakai session yang sama. UI katalog dan checkout menunggu keputusan referensi desain.
+Menu Akun, alamat, keranjang dan riwayat pesanan memakai sesi pembeli yang sama. Ketersediaan checkout mengikuti konfigurasi build.
 
 Login Google dan pemetaan role dijelaskan di [`supabase/SETUP.md`](supabase/SETUP.md). Login Google tetap dikunci sampai redirect URL yang disetujui diberikan melalui `SUPABASE_AUTH_REDIRECT_URL`. Role berasal dari profil server, sedangkan email baru otomatis mendapat `user`. Secret Google OAuth dan secret Supabase hanya disimpan di dashboard atau backend, bukan di Flutter.
 

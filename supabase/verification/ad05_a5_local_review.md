@@ -71,7 +71,9 @@ Prasyarat pada komputer pengembangan Windows
   `ONGKIRIN_ADMIN_SDK_UMD` bisa menunjuk file UMD tersebut. Runner memeriksa
   SHA-256 sebelum menjalankan salinan lokal. Cache di `.dart_tool` tidak ikut Git.
 - Port 5194 untuk browser dan 56821 untuk gateway harus bebas di loopback.
-  Database, Auth, PostgREST dan Edge Runtime hanya memakai jaringan Docker internal.
+  Database, Auth, PostgREST dan Edge Admin hanya memakai jaringan Docker internal.
+  Mode [checkout Sandbox](shop_admin_ux.md#checkout-sandbox) menambah satu layanan Edge
+  terpisah tanpa port publik untuk permintaan tarif dan pembayaran uji.
 
 ## Batas dan data
 
@@ -86,7 +88,7 @@ operator dan sesi. Startup berikutnya juga mencabut operator yang tertinggal.
 Semua harga, jumlah, lokasi, ongkir dan peristiwa pembayaran pada fixture
 adalah simulasi terisolasi. Data pertama dibuat sekali lewat lima checkout SQL
 dan peristiwa uji lokal. Status selesai dan flag review diatur pada fixture
-untuk menguji klasifikasi. Tidak ada panggilan Midtrans atau RajaOngkir.
+untuk menguji klasifikasi. Inisialisasi fixture tidak memanggil Midtrans atau RajaOngkir.
 Cakupan order ditentukan oleh cohort eksplisit. Tidak ada PII pembeli, ekspor,
 akses pesanan produksi atau kontrol pelunasan manual.
 

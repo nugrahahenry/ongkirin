@@ -12,6 +12,44 @@ Gunakan komputer pribadi dengan Docker Desktop Linux dan dependensi proyek yang 
 6. Di **Analitik** gunakan **Data toko**. Angka yang belum tersedia atau terlalu sedikit untuk ditampilkan tetap kosong. **Skenario** memperlihatkan kelompok sintetis secara terpisah jika tersedia.
 7. Hentikan sesi dengan `node tool/admin-local.mjs --stop`. Data tetap ada di volume Docker. Autentikasi pembeli di browser dan sesi operator memakai jalur yang berbeda.
 
+## Checkout Sandbox
+
+Jalankan `node tool/admin-local.mjs --with-sandbox` dari root repo dengan Node 24.
+Hentikan runner sebelumnya dengan `node tool/admin-local.mjs --stop` saat berganti mode.
+Mode ini juga memulai proxy. Gunakan `proxy/.env` lokal yang diabaikan Git dengan
+`RAJAONGKIR_API_KEY`, `MIDTRANS_ENVIRONMENT=sandbox` dan `MIDTRANS_SERVER_KEY` Sandbox.
+Biarkan server lokal memakai kunci Auth dan database milik stack A5.
+
+1. Buka [toko](http://127.0.0.1:5194/?shop=1). Buat akun uji melalui Akun dan
+   pilih **Alamat Saya → Tambah alamat**. Gunakan kontak sintetis. Cari wilayah
+   dengan kode pos, misalnya 40135, lalu pilih hasil lengkap dan simpan.
+2. Tambah produk tersedia ke keranjang. Pilih **Lanjut checkout**. Asal Gambir
+   memakai hasil RajaOngkir 17601. Titik acuan Monas hanya untuk uji rute.
+   Pilih tarif yang muncul dan cocokkan subtotal, ongkir dan total. Permintaan
+   lokasi, layanan dan quote memakan kuota RajaOngkir. Hentikan bila tarif gagal.
+3. Konfirmasi sekali. Periksa nomor pesanan dan total sebelum membuka Midtrans.
+   Pastikan domain `app.sandbox.midtrans.com` dan tanda TEST. Hanya gunakan
+   [metode uji resmi](https://docs.midtrans.com/docs/testing-payment-on-sandbox).
+   Jangan pindai QR atau transfer lewat akun bank sungguhan.
+4. Setelah kembali, pilih **Lihat detail pesanan**. Jika tab awal masih terbuka,
+   gunakan **Cek status** untuk pesanan yang sama. Jangan buat pesanan ulang.
+   Callback hanya memicu verifikasi. Edge meminta status langsung dari Sandbox
+   lalu menjalankan rekonsiliasi v2. Runner ini tidak membuka webhook publik
+   atau mengubah pengaturan notifikasi merchant Sandbox.
+5. Pastikan kartu di **Pesanan** menunjukkan **Diproses**. Di [Admin](http://127.0.0.1:5194/)
+   buka ulang **Pesanan** dan periksa **Diproses**, **Lunas**, total dan kurir.
+   Stok lokal berkurang ketika pembayaran terverifikasi. Restart mempertahankan data.
+
+Untuk mencocokkan lima transaksi Sandbox lokal terbaru dari PowerShell, jalankan
+
+```powershell
+Get-Content -Raw tool/admin-review/audit-checkout.sql | docker exec -i ongkirin-review-a5-db-1 psql -X -U postgres -d postgres -v ON_ERROR_STOP=1
+```
+
+Pada pesanan sukses, `applied_success` bernilai satu, `terminal_paid`, `claim_closed`
+dan `in_admin` benar. Jumlah pesanan, reservasi terpakai dan klaim terpakai harus sama.
+Hasil kosong berarti belum ada transaksi dari asal khusus ini.
+
 ## Audit terhadap referensi
 
 Tinjauan menggunakan arsip aktif di `Ongkirin-Project-Archives/00-Active-Handoffs`. Acuan pengguna berasal dari Master UI/UX v1.0, suplemen v1.2 dan hasil revalidasi C.7. Acuan panel berasal dari AD-05, termasuk referensi AD-03. Tidak ada skrip ZIP yang dijalankan atau artwork yang diambil dari tangkapan layar.
@@ -29,7 +67,7 @@ Tinjauan menggunakan arsip aktif di `Ongkirin-Project-Archives/00-Active-Handoff
 
 - A5 menyambungkan Auth, PostgreSQL, PostgREST dan Edge lokal dengan data latihan. Gerbang dan hak akses produksi tidak berubah. Kode operator lokal tidak ditujukan untuk publik.
 - Katalog menggunakan aset yang sudah ada. Ikon amplop, gelembung dan printer membedakan produk tanpa foto. Kandidat aset dan logo kurir yang belum disetujui tetap di luar integrasi.
-- Kalkulator memerlukan proxy dan kuota RajaOngkir yang tersedia. Menjalankan proxy saja tidak membuktikan tarif terbaru. Tidak ada panggilan pembayaran dari runner. Checkout, pembayaran dan pembuatan nota baru belum bisa dilakukan lewat toko A5.
+- Kalkulator memerlukan proxy dan kuota RajaOngkir. Runner standar dan mode `--with-proxy` tetap menutup pembayaran. Mode `--with-sandbox` mengaktifkan checkout lokal secara eksplisit.
 - Sebelum melayani pelanggan, verifikasi lingkungan yang disetujui, siapkan autentikasi operator tanpa login otomatis, uji ulang ongkir dan transaksi Sandbox dari awal hingga akhir, lalu minta keputusan pemilik untuk tiap aktivasi. Jangan publikasikan hasil build runner A5.
 
 ## Verifikasi berulang
@@ -38,7 +76,37 @@ Tinjauan menggunakan arsip aktif di `Ongkirin-Project-Archives/00-Active-Handoff
 - `node --test test/shop_local.test.mjs` memeriksa batas rute toko lokal. Setiap startup runner juga memeriksa akses pengguna, isolasi dua keranjang, antrean seller, metrik dan sesi yang dicabut.
 - `dart analyze lib test` memisahkan masalah Dart dari perilaku di browser. Periksa juga layar 320 dan 390 piksel, tablet, desktop dan skala teks 200% menggunakan pengujian Flutter.
 
-## Hasil pemeriksaan lokal
+## Hasil checkout lokal
+
+Pada stack A5 dengan `01709c8`, pembeli sintetis mendaftar di Flutter Web,
+memilih wilayah Dago, Coblong 40135 dari RajaOngkir, lalu menyimpan alamat
+utama. Pencarian layanan dari Gambir mengembalikan 32 pilihan. Midtrans
+Sandbox menampilkan sukses untuk Bubble wrap. Callback mengarah ke toko.
+Saat itu kartu riwayat masih tertinggal dan tombol detail kembali ke Home.
+
+Setelah perubahan `b981c0d` dan restart pada volume yang sama, membuka kembali
+callback pertama menampilkan invoice yang benar. Tombol detail membuka
+pesanan Diproses. Pembeli yang sama membuat pesanan kedua, memeriksa status
+sebelum membayar, lalu membayar di halaman TEST. Verifikasi ulang melalui
+**Cek status** pada tab awal juga membuka halaman sukses untuk invoice kedua.
+Kedua kartu riwayat menampilkan **Diproses** tanpa hard refresh. Admin
+menampilkan **Diproses** dan **Lunas** pada kedua baris.
+
+| Produk | Berat termasuk kemasan | Kurir | Subtotal | Ongkir dari quote | Total | Stok tersedia sebelum → sesudah |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Bubble wrap × 1 | 110 g | JNE REG | Rp4.500 | Rp12.000 | Rp16.500 | 4 → 3 |
+| Lakban bening × 1 | 90 g | SiCepat REG | Rp6.000 | Rp11.000 | Rp17.000 | 8 → 7 |
+
+Angka di atas hanya berlaku pada waktu pengujian. Audit PostgreSQL untuk
+masing-masing pesanan menunjukkan satu event sukses diterapkan, sesi terminal
+sesuai transaksi yang dibayar, satu unit reservasi dan klaim terpakai, klaim
+ditutup, tanpa tanda tinjauan pengiriman. Kedua pesanan terdaftar di Admin.
+Flutter 310/310 dan Node 87/87 lulus. Build Web release dan preflight A5
+lulus. Analyzer mencatat 12 info dari enam adapter Web lama.
+Uji ini memakai browser dalam aplikasi dan status API Midtrans Sandbox.
+Pengantaran webhook publik, pembayaran nyata dan pengiriman fisik di luar cakupan.
+
+## Hasil pemeriksaan lokal sebelum mode Sandbox
 
 Pada kode aplikasi `2f35887`, 304 tes Flutter lulus. Sebanyak 84 tes Node lulus untuk backend dan alat lokal. Analyzer melaporkan 12 informasi tentang enam adapter Web lama, tanpa error atau warning. Build Flutter Web release A5 berjalan dengan aset lokal.
 
