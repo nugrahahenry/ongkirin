@@ -37,10 +37,8 @@ class PaymentSuccessScreen extends StatelessWidget {
                 tween: Tween(begin: .94, end: 1),
                 duration: const Duration(milliseconds: 420),
                 curve: Curves.easeOutBack,
-                builder: (context, scale, child) => Transform.scale(
-                  scale: scale,
-                  child: child,
-                ),
+                builder: (context, scale, child) =>
+                    Transform.scale(scale: scale, child: child),
                 child: Card(
                   color: AppColors.successSurface,
                   child: Padding(
@@ -77,7 +75,7 @@ class PaymentSuccessScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         const Text(
-                          'Midtrans Sandbox sudah mengonfirmasi settlement. Pesananmu aman dan siap diproses.',
+                          'Pembayaranmu sudah dikonfirmasi melalui Midtrans Sandbox. Lihat perkembangan pesanan di halaman detail.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: AppColors.slate500,

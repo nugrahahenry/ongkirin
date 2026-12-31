@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../core/config/supabase_config.dart';
@@ -9,12 +7,14 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
+import '../../data/models/checkout_commit_result.dart';
 import '../../data/models/checkout_store.dart';
 import '../../data/models/checkout_v2.dart';
 import '../../data/models/user_address.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
+import '../payment/payment_screen.dart';
 import '../tools/tools_availability_panel.dart';
 import 'active_cart_checkout_panel.dart';
 import 'checkout_v2_controller.dart';
@@ -26,6 +26,8 @@ class CheckoutV2Screen extends StatefulWidget {
   final PaymentController paymentController;
   final VoidCallback onOpenAccount;
   final VoidCallback? onOpenOrders;
+  final ValueChanged<String>? onOpenDetail;
+  final VoidCallback? onOpenHome;
 
   const CheckoutV2Screen({
     super.key,
@@ -35,14 +37,15 @@ class CheckoutV2Screen extends StatefulWidget {
     required this.paymentController,
     required this.onOpenAccount,
     this.onOpenOrders,
+    this.onOpenDetail,
+    this.onOpenHome,
   });
 
   @override
   State<CheckoutV2Screen> createState() => _CheckoutV2ScreenState();
 }
 
-class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
-    with WidgetsBindingObserver {
+class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
   List<UserAddress> _addresses = const [];
   List<CheckoutStore> _stores = const [];
   UserAddress? _address;
@@ -52,39 +55,16 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
   bool _committing = false;
   String? _loadError;
   String? _idempotencyKey;
-  String? _orderId;
+  CheckoutCommitResult? _order;
   bool _activeCartCheckoutBlocked = false;
 
   SupabaseRestService get service => widget.service;
   CommerceController get commerce => widget.commerceController;
   CheckoutV2Controller get checkout => widget.controller;
-  PaymentController get payment => widget.paymentController;
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    checkout.addListener(_onChanged);
-    payment.addListener(_onChanged);
     _loadContext();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    checkout.removeListener(_onChanged);
-    payment.removeListener(_onChanged);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || _orderId == null) return;
-    if (payment.orderId != _orderId ||
-        !SupabaseConfig.e7PaymentSandboxEnabled) {
-      return;
-    }
-    unawaited(payment.refreshStatus(manual: false));
   }
 
   Future<void> _loadContext() async {
@@ -119,10 +99,6 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  void _onChanged() {
-    if (mounted) setState(() {});
   }
 
   List<CheckoutV2Line> get _validLines => commerce.cartItems
@@ -164,7 +140,14 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
 
   Future<void> _commit() async {
     final quote = checkout.quote;
-    if (quote == null || checkout.canReview == false || _committing) return;
+    final buyer = service.session?.userId;
+    if (buyer == null ||
+        quote == null ||
+        !checkout.canReview ||
+        _committing ||
+        _order != null) {
+      return;
+    }
     setState(() => _committing = true);
     try {
       final key = _idempotencyKey ??= newIdempotencyKey();
@@ -172,11 +155,9 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         quoteId: quote.quoteId,
         idempotencyKey: key,
       );
-      _orderId = result.orderId;
+      if (!mounted || service.session?.userId != buyer) return;
+      setState(() => _order = result);
       await commerce.loadAccountData();
-      if (SupabaseConfig.e7PaymentSandboxEnabled) {
-        await payment.createPayment(result.orderId);
-      }
     } on SupabaseRestException catch (error) {
       if (_isActiveCartCheckout(error.message)) {
         if (mounted) {
@@ -200,6 +181,21 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
 
   @override
   Widget build(BuildContext context) {
+    final order = _order;
+    if (order != null &&
+        service.isSignedIn &&
+        SupabaseConfig.e7PaymentSandboxEnabled) {
+      return PaymentScreen(
+        orderId: order.orderId,
+        invoiceNumber: order.invoiceNumber,
+        total: order.total,
+        controller: widget.paymentController,
+        onBackToOrder: widget.onOpenDetail == null
+            ? null
+            : () => widget.onOpenDetail!(order.orderId),
+        onBackToHome: widget.onOpenHome,
+      );
+    }
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Checkout',
@@ -209,7 +205,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       ),
       body: SafeArea(
         child: AnimatedBuilder(
-          animation: Listenable.merge([checkout, payment]),
+          animation: checkout,
           builder: (context, _) => _buildBody(),
         ),
       ),
@@ -239,6 +235,14 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
       return _gatedPanel(
         'Checkout belum aktif',
         'Keranjangmu tetap tersimpan aman. Fitur checkout sedang disiapkan sebelum dibuka untuk digunakan.',
+      );
+    }
+    if (_order != null) {
+      return _gatedPanel(
+        'Pesanan sudah tercatat',
+        'Pembayaran belum aktif. Pantau statusnya di Pesanan.',
+        actionLabel: 'Buka Pesanan',
+        onAction: widget.onOpenOrders,
       );
     }
     if (_loading) return const OngkirinOrderDetailSkeleton();
@@ -292,9 +296,6 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
         ];
         final summaryChildren = <Widget>[
           if (checkout.canReview) _buildReview(),
-          if (checkout.canReview && _orderId != null)
-            const SizedBox(height: AppSpacing.lg),
-          if (_orderId != null) _buildPaymentSection(),
         ];
         if (!isSplit) {
           return Center(
@@ -308,13 +309,19 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
                   AppSpacing.xxl,
                 ),
                 children: [
-                  _buildCheckoutProgress(_orderId == null ? 1 : 2),
+                  _buildCheckoutProgress(checkout.canReview ? 2 : 1),
                   if (_activeCartCheckoutBlocked) ...[
                     const SizedBox(height: AppSpacing.md),
                     _buildActiveCartCheckoutPanel(),
                   ],
                   const SizedBox(height: AppSpacing.lg),
-                  ...formChildren,
+                  AbsorbPointer(
+                    absorbing: _committing,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: formChildren,
+                    ),
+                  ),
                   if (summaryChildren.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.lg),
                     ...summaryChildren,
@@ -335,7 +342,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
                 AppSpacing.xxl,
               ),
               children: [
-                _buildCheckoutProgress(_orderId == null ? 1 : 2),
+                _buildCheckoutProgress(checkout.canReview ? 2 : 1),
                 if (_activeCartCheckoutBlocked) ...[
                   const SizedBox(height: AppSpacing.md),
                   _buildActiveCartCheckoutPanel(),
@@ -346,9 +353,12 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
                   children: [
                     Expanded(
                       flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: formChildren,
+                      child: AbsorbPointer(
+                        absorbing: _committing,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: formChildren,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.lg),
@@ -854,7 +864,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
           ),
           const SizedBox(height: AppSpacing.sm + 2),
           Text(
-            'Tarif berlaku sampai ${quote.expiresAt.toLocal()}',
+            'Tarif berlaku sampai pukul ${TimeOfDay.fromDateTime(quote.expiresAt.toLocal()).format(context)}',
             style: const TextStyle(color: AppColors.slate500, fontSize: 12),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -879,68 +889,6 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen>
                       textAlign: TextAlign.center,
                     ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaymentSection() {
-    if (!SupabaseConfig.e7PaymentSandboxEnabled) {
-      return _gatedPanel(
-        'Pembayaran belum aktif',
-        'Pesananmu sudah tercatat dengan aman. Metode pembayaran akan tersedia setelah layanan diaktifkan.',
-      );
-    }
-    final session = payment.session;
-    return _sectionCard(
-      title: 'Pembayaran Midtrans Sandbox',
-      icon: Icons.lock_outline_rounded,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            payment.errorMessage ?? 'Cek status pembayaran di detail pesanan.',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          if (payment.canLaunch)
-            SizedBox(
-              width: double.infinity,
-              height: AppSizes.primaryActionMinHeight,
-              child: FilledButton.icon(
-                onPressed: payment.launchSandboxRedirect,
-                icon: const Icon(Icons.open_in_new_rounded),
-                label: const Text('Buka Midtrans Sandbox'),
-              ),
-            )
-          else if (session != null && session.retryable)
-            OutlinedButton.icon(
-              onPressed: () => payment.createPayment(_orderId!),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Coba sesi pembayaran lagi'),
-            ),
-          if (payment.lastRefresh != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Reconciliation: ${payment.lastRefresh!.result}',
-              style: const TextStyle(color: AppColors.slate500, fontSize: 12),
-            ),
-          ],
-          if (payment.lastRefresh?.retryable == true) ...[
-            const SizedBox(height: AppSpacing.sm),
-            OutlinedButton.icon(
-              onPressed: payment.state == PaymentControllerState.creating
-                  ? null
-                  : () => payment.createPayment(_orderId!),
-              icon: const Icon(Icons.replay_rounded),
-              label: const Text('Buat ulang sesi pembayaran'),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          OutlinedButton.icon(
-            onPressed: () => payment.refreshStatus(),
-            icon: const Icon(Icons.sync_rounded),
-            label: const Text('Periksa status pembayaran'),
           ),
         ],
       ),

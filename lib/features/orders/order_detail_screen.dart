@@ -30,6 +30,27 @@ class OrderDetailScreen extends StatefulWidget {
     required this.commerceController,
   });
 
+  // Keep the shell under the receipt, never a stale checkout or a paid Snap session.
+  static void openAfterPayment(
+    NavigatorState navigator, {
+    required String orderId,
+    required OrdersController orders,
+    required PaymentController payment,
+    required CommerceController commerce,
+  }) {
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderDetailScreen(
+          orderId: orderId,
+          controller: orders,
+          paymentController: payment,
+          commerceController: commerce,
+        ),
+      ),
+      (route) => route.isFirst,
+    );
+  }
+
   @override
   State<OrderDetailScreen> createState() => _OrderDetailScreenState();
 }
@@ -538,15 +559,21 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     return PrimaryAction(
       label: 'Lanjutkan pembayaran Sandbox',
       icon: Icons.payment_rounded,
-      onPressed: () => Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => PaymentScreen(
-            orderId: detail.id,
-            controller: widget.paymentController,
-            total: detail.total,
+      onPressed: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PaymentScreen(
+              orderId: detail.id,
+              invoiceNumber: detail.invoiceNumber,
+              controller: widget.paymentController,
+              total: detail.total,
+            ),
           ),
-        ),
-      ),
+        );
+        if (mounted && widget.paymentController.orderId == detail.id) {
+          await widget.controller.loadDetail(detail.id);
+        }
+      },
       disabledReason:
           'Pembayaran hanya memakai endpoint Sandbox terverifikasi.',
     );

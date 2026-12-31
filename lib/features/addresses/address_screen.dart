@@ -503,6 +503,9 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     );
     if (!mounted || result == null) return;
     setState(() {
+      if (_regionId != result.id || _postal.text.trim().isEmpty) {
+        _postal.text = result.postalCode ?? '';
+      }
       _regionId = result.id;
       _district.text = result.districtName ?? result.subdistrictName ?? '';
       _city.text = result.cityName ?? result.name;

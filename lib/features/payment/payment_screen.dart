@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/formatting/formatters.dart';
-import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
@@ -12,12 +11,18 @@ class PaymentScreen extends StatefulWidget {
   final String orderId;
   final PaymentController controller;
   final int total;
+  final String? invoiceNumber;
+  final VoidCallback? onBackToOrder;
+  final VoidCallback? onBackToHome;
 
   const PaymentScreen({
     super.key,
     required this.orderId,
     required this.controller,
     required this.total,
+    this.invoiceNumber,
+    this.onBackToOrder,
+    this.onBackToHome,
   });
 
   @override
@@ -27,19 +32,16 @@ class PaymentScreen extends StatefulWidget {
 class _PaymentScreenState extends State<PaymentScreen>
     with WidgetsBindingObserver {
   bool _openedSandbox = false;
-  String? _lastNotifiedResult;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.controller.addListener(_onPaymentChanged);
     widget.controller.createPayment(widget.orderId);
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onPaymentChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -49,24 +51,9 @@ class _PaymentScreenState extends State<PaymentScreen>
     if (state != AppLifecycleState.resumed || !_openedSandbox || !mounted) {
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.controller.refreshStatus(manual: false);
-    });
-  }
-
-  void _onPaymentChanged() {
-    final result = widget.controller.lastRefresh?.result.trim().toLowerCase();
-    if (!widget.controller.isConfirmed || result == _lastNotifiedResult) {
-      return;
+    if (widget.controller.orderId == widget.orderId) {
+      widget.controller.refreshStatus(manual: false);
     }
-    _lastNotifiedResult = result;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      OngkirinFeedback.showSuccess(
-        context,
-        'Pembayaran berhasil dikonfirmasi oleh Midtrans Sandbox.',
-      );
-    });
   }
 
   @override
@@ -74,12 +61,16 @@ class _PaymentScreenState extends State<PaymentScreen>
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
-        if (widget.controller.isConfirmed) {
+        if (widget.controller.orderId == widget.orderId &&
+            widget.controller.isConfirmed) {
           return PaymentSuccessScreen(
             total: widget.total,
-            onBackToOrder: () => Navigator.of(context).pop(),
-            onBackToHome: () =>
-                Navigator.of(context).popUntil((route) => route.isFirst),
+            invoiceNumber: widget.invoiceNumber,
+            onBackToOrder:
+                widget.onBackToOrder ?? () => Navigator.of(context).pop(),
+            onBackToHome:
+                widget.onBackToHome ??
+                () => Navigator.of(context).popUntil((route) => route.isFirst),
           );
         }
         return Scaffold(
@@ -207,7 +198,7 @@ class _PaymentScreenState extends State<PaymentScreen>
                 ),
                 SizedBox(height: AppSpacing.xs),
                 Text(
-                  'Metode pembayaran dipilih di halaman penyedia setelah sesi order terverifikasi.',
+                  'Pilih metode pembayaran di Midtrans. Setelah membayar, kembali ke Ongkirin untuk melihat status pesanan.',
                   style: TextStyle(
                     color: AppColors.slate500,
                     fontWeight: FontWeight.w500,
@@ -235,6 +226,10 @@ class _PaymentScreenState extends State<PaymentScreen>
               fontWeight: FontWeight.w800,
             ),
           ),
+          if (widget.invoiceNumber case final String invoice) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(invoice, style: const TextStyle(color: AppColors.slate500)),
+          ],
           const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.symmetric(
@@ -333,10 +328,13 @@ class _PaymentScreenState extends State<PaymentScreen>
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              const Text(
-                'Halaman pembayaran Midtrans Sandbox hanya dibuka setelah tautan terverifikasi aman.',
+              Text(
+                controller.errorMessage ??
+                    (controller.lastRefresh != null
+                        ? 'Pembayaran belum terkonfirmasi. Lanjutkan sesi yang sama atau cek status lagi.'
+                        : 'Buka Midtrans Sandbox untuk membayar pesanan ini.'),
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.slate500, height: 1.4),
+                style: const TextStyle(color: AppColors.slate500, height: 1.4),
               ),
               const SizedBox(height: AppSpacing.lg),
               PrimaryAction(

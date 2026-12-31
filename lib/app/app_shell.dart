@@ -21,7 +21,9 @@ import '../features/catalog/product_detail_screen.dart';
 import '../features/commerce/commerce_controller.dart';
 import '../features/commerce/commerce_screen.dart';
 import '../features/home/home_landing_screen.dart';
+import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
+import '../core/config/supabase_config.dart';
 import '../features/orders/orders_controller.dart';
 import '../features/payment/payment_controller.dart';
 import '../features/checkout/checkout_v2_controller.dart';
@@ -105,6 +107,11 @@ class _AppShellState extends State<AppShell> {
   void _selectRoot(int index) {
     if (!mounted) return;
     if (index == 1) widget.commerceController.visits?.openCatalog();
+    if (index == 2 &&
+        widget.service.isSignedIn &&
+        SupabaseConfig.e7OrdersEnabled) {
+      widget.ordersController.load(refresh: true);
+    }
     if (index == 3 && !widget.service.isSignedIn) {
       _openAuthPage(returnToAccount: true);
       return;
@@ -230,6 +237,17 @@ class _AppShellState extends State<AppShell> {
           paymentController: widget.paymentController,
           onOpenAccount: _openAccountFromOverlay,
           onOpenOrders: _openOrdersFromOverlay,
+          onOpenDetail: (id) => OrderDetailScreen.openAfterPayment(
+            Navigator.of(context),
+            orderId: id,
+            orders: widget.ordersController,
+            payment: widget.paymentController,
+            commerce: widget.commerceController,
+          ),
+          onOpenHome: () {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            _selectRoot(0);
+          },
         ),
       ),
     );

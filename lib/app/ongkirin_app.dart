@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/config/supabase_config.dart';
 import '../core/theme/app_theme.dart';
+import '../features/orders/order_detail_screen.dart';
 import '../data/services/supabase_rest_service.dart';
 import '../features/api_setup/api_setup_screen.dart';
 import '../features/payment/payment_success_screen.dart';
@@ -43,12 +45,31 @@ class _OngkirinAppState extends State<OngkirinApp> {
       _dependencies.checkoutV2.clearForAccountChange();
       if (session != null) unawaited(_dependencies.commerce.refreshCart());
     });
-    unawaited(_dependencies.supabase.restoreSession());
+    _dependencies.payment.addListener(_paymentChanged);
     _dependencies.calculator.loadSavedApiKey();
-    unawaited(_reconcilePaymentCallback(Uri.base));
+    unawaited(_restoreAndReconcile(Uri.base));
   }
 
-  Future<void> _reconcilePaymentCallback(Uri uri) async {
+  void _paymentChanged() {
+    if (_dependencies.payment.isConfirmed) _refreshAfterPayment();
+  }
+
+  void _refreshAfterPayment() {
+    if (SupabaseConfig.e7OrdersEnabled) {
+      unawaited(_dependencies.orders.load(refresh: true));
+    }
+    unawaited(_dependencies.commerce.refreshCart());
+    unawaited(_dependencies.catalog.load(refresh: true));
+  }
+
+  Future<void> _restoreAndReconcile(Uri uri) async {
+    await _dependencies.supabase.restoreSession();
+    if (!mounted ||
+        !SupabaseConfig.e7PaymentSandboxEnabled ||
+        !_dependencies.supabase.isSignedIn) {
+      return;
+    }
+    final buyer = _dependencies.supabase.session?.userId;
     final merchantOrderId = uri.queryParameters['order_id']?.trim() ?? '';
     final transactionStatus =
         uri.queryParameters['transaction_status']?.trim().toLowerCase() ?? '';
@@ -65,10 +86,11 @@ class _OngkirinAppState extends State<OngkirinApp> {
     }
     await WidgetsBinding.instance.endOfFrame;
     _scaffoldMessengerKey.currentState?.showSnackBar(
-      const SnackBar(content: Text('Memeriksa settlement Midtrans Sandbox...')),
+      const SnackBar(
+        content: Text('Memeriksa pembayaran di Midtrans Sandbox…'),
+      ),
     );
     try {
-      await _dependencies.supabase.restoreSession();
       final orders = await _dependencies.supabase.fetchOrders();
       final order = orders.firstWhere(
         (candidate) => candidate.invoiceNumber == merchantOrderId,
@@ -77,8 +99,11 @@ class _OngkirinAppState extends State<OngkirinApp> {
       final result = await _dependencies.supabase.refreshPaymentStatusV2(
         order.id,
       );
-      if (!mounted) return;
+      if (!mounted || _dependencies.supabase.session?.userId != buyer) return;
+      if (result.orderId != order.id) throw StateError('order_mismatch');
       if (result.isConfirmed) {
+        _refreshAfterPayment();
+        _scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
         final navigator = _navigatorKey.currentState;
         if (navigator != null) {
           await navigator.push(
@@ -86,7 +111,13 @@ class _OngkirinAppState extends State<OngkirinApp> {
               builder: (_) => PaymentSuccessScreen(
                 total: order.total,
                 invoiceNumber: order.invoiceNumber,
-                onBackToOrder: () => navigator.pop(),
+                onBackToOrder: () => OrderDetailScreen.openAfterPayment(
+                  navigator,
+                  orderId: order.id,
+                  orders: _dependencies.orders,
+                  payment: _dependencies.payment,
+                  commerce: _dependencies.commerce,
+                ),
                 onBackToHome: () => navigator.pop(),
               ),
             ),
@@ -99,7 +130,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
           content: Text(
             result.isConfirmed
                 ? 'Pembayaran berhasil dikonfirmasi oleh Midtrans Sandbox.'
-                : 'Callback pembayaran diterima. Status masih ${result.providerStatus ?? transactionStatus}.',
+                : 'Pembayaran belum terkonfirmasi. Cek lagi di Pesanan.',
           ),
         ),
       );
@@ -125,6 +156,7 @@ class _OngkirinAppState extends State<OngkirinApp> {
   @override
   void dispose() {
     unawaited(_sessionSubscription.cancel());
+    _dependencies.payment.removeListener(_paymentChanged);
     _dependencies.dispose();
     super.dispose();
   }

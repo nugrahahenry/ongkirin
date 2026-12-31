@@ -15,6 +15,34 @@ import 'package:ongkirin/features/orders/orders_controller.dart';
 import 'package:ongkirin/features/payment/payment_controller.dart';
 
 void main() {
+  test(
+    'payment replies for another order never authorize success or launch',
+    () async {
+      final repo = _FakePaymentRepository()..refreshResult = 'already_paid';
+      final controller = PaymentController(repository: repo, enabled: true);
+      addTearDown(controller.dispose);
+      await controller.createPayment('order-2');
+      expect(controller.state, PaymentControllerState.error);
+      expect(controller.session, isNull);
+      await controller.refreshStatus();
+      expect(controller.isConfirmed, isFalse);
+      expect(controller.lastRefresh, isNull);
+      expect(controller.canLaunch, isFalse);
+    },
+  );
+
+  test('opening detail cannot cancel an in-flight history refresh', () async {
+    final repository = _FakeOrdersRepository();
+    final orders = OrdersController(repository: repository);
+    addTearDown(orders.dispose);
+    final history = orders.load(refresh: true);
+    await orders.loadDetail('order-1');
+    repository.ordersCompleter.complete([_order()]);
+    await history;
+    expect(orders.orders, hasLength(1));
+    expect(orders.isLoading, isFalse);
+    expect(orders.isLoadingDetail, isFalse);
+  });
   test('E7 status classifier keeps review and payable states distinct', () {
     expect(
       classifyOrderStatus(orderStatus: 'pending', paymentStatus: 'pending'),
@@ -143,24 +171,30 @@ void main() {
     expect(unsafe.state, PaymentSessionState.unavailable);
   });
 
-  test('payment confirmation only follows backend reconciliation results', () async {
-    final repository = _FakePaymentRepository();
-    final controller = PaymentController(repository: repository, enabled: true);
-    addTearDown(controller.dispose);
+  test(
+    'payment confirmation only follows backend reconciliation results',
+    () async {
+      final repository = _FakePaymentRepository();
+      final controller = PaymentController(
+        repository: repository,
+        enabled: true,
+      );
+      addTearDown(controller.dispose);
 
-    controller.orderId = 'order-1';
-    repository.refreshResult = 'applied';
-    repository.refreshProviderStatus = 'expire';
-    await controller.refreshStatus();
-    expect(controller.isConfirmed, isFalse);
+      controller.orderId = 'order-1';
+      repository.refreshResult = 'applied';
+      repository.refreshProviderStatus = 'expire';
+      await controller.refreshStatus();
+      expect(controller.isConfirmed, isFalse);
 
-    repository.refreshProviderStatus = 'settlement';
-    await controller.refreshStatus(manual: false);
-    expect(controller.isConfirmed, isTrue);
+      repository.refreshProviderStatus = 'settlement';
+      await controller.refreshStatus(manual: false);
+      expect(controller.isConfirmed, isTrue);
 
-    await controller.createPayment('order-2');
-    expect(controller.isConfirmed, isFalse);
-  });
+      await controller.createPayment('order-2');
+      expect(controller.isConfirmed, isFalse);
+    },
+  );
 }
 
 OrderSummary _order() {

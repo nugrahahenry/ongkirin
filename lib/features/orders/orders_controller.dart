@@ -18,6 +18,7 @@ class OrdersController extends ChangeNotifier {
   String? detailErrorMessage;
   int _accountEpoch = 0;
   int _requestEpoch = 0;
+  int _detailEpoch = 0;
   bool _disposed = false;
 
   Future<void> load({bool refresh = false}) async {
@@ -47,29 +48,32 @@ class OrdersController extends ChangeNotifier {
   }
 
   Future<void> loadDetail(String orderId) async {
+    final request = ++_detailEpoch;
+    final account = _accountEpoch;
+    bool current() =>
+        !_disposed && request == _detailEpoch && account == _accountEpoch;
     final id = orderId.trim();
     if (id.isEmpty) {
+      isLoadingDetail = false;
       detail = null;
       detailErrorMessage = 'Pesanan belum dipilih.';
       notifyListeners();
       return;
     }
-    final request = ++_requestEpoch;
-    final account = _accountEpoch;
     isLoadingDetail = true;
     detailErrorMessage = null;
     detail = null;
     notifyListeners();
     try {
       final result = await repository.fetchOrderDetail(id);
-      if (!_isCurrent(request, account)) return;
+      if (!current()) return;
       detail = result;
     } catch (_) {
-      if (!_isCurrent(request, account)) return;
+      if (!current()) return;
       detailErrorMessage =
           'Pesanan tidak dapat dimuat atau tidak tersedia untuk akun ini.';
     } finally {
-      if (_isCurrent(request, account)) {
+      if (current()) {
         isLoadingDetail = false;
         notifyListeners();
       }
@@ -79,6 +83,7 @@ class OrdersController extends ChangeNotifier {
   void clearForAccountChange() {
     _accountEpoch++;
     _requestEpoch++;
+    _detailEpoch++;
     orders = const [];
     detail = null;
     isLoading = false;
@@ -97,6 +102,7 @@ class OrdersController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _requestEpoch++;
+    _detailEpoch++;
     super.dispose();
   }
 }

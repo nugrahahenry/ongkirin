@@ -12,6 +12,46 @@ import 'package:ongkirin/features/orders/orders_controller.dart';
 import 'package:ongkirin/features/payment/payment_controller.dart';
 
 void main() {
+  testWidgets(
+    'paid order detail replaces checkout and keeps only the shell under it',
+    (tester) async {
+      final service = SupabaseRestService(
+        client: MockClient((_) async => throw StateError('network')),
+      );
+      final orders = OrdersController(repository: _FixtureOrdersRepository());
+      final commerce = CommerceController(service: service);
+      final payment = PaymentController(
+        repository: SupabasePaymentRepository(service: service),
+        enabled: false,
+      );
+      addTearDown(service.close);
+      addTearDown(orders.dispose);
+      addTearDown(commerce.dispose);
+      addTearDown(payment.dispose);
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(navigatorKey: navigator, home: const Text('Home')),
+      );
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('Checkout')),
+      );
+      await tester.pumpAndSettle();
+      OrderDetailScreen.openAfterPayment(
+        navigator.currentState!,
+        orderId: 'confirmed',
+        orders: orders,
+        payment: payment,
+        commerce: commerce,
+      );
+      await tester.pumpAndSettle();
+      expect(orders.detail?.id, 'confirmed');
+      expect(find.text('Diproses'), findsOneWidget);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Checkout'), findsNothing);
+    },
+  );
   for (final scenario in [
     (width: 390.0, scale: 1.0),
     (width: 320.0, scale: 2.0),
@@ -84,8 +124,8 @@ class _FixtureOrdersRepository implements OrdersRepository {
       OrderDetail.fromJson({
         'id': orderId,
         'invoice_number': 'ONG-FIXTURE-123456',
-        'status': 'pending',
-        'payment_status': 'pending',
+        'status': orderId == 'confirmed' ? 'processing' : 'pending',
+        'payment_status': orderId == 'confirmed' ? 'paid' : 'pending',
         'subtotal': 3500,
         'shipping_cost': 5000,
         'total': 8500,

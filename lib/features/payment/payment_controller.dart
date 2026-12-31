@@ -30,10 +30,14 @@ class PaymentController extends ChangeNotifier {
   int _requestEpoch = 0;
   bool _disposed = false;
 
-  bool get canLaunch => enabled && session?.canLaunch == true;
+  bool get canLaunch =>
+      enabled &&
+      !isConfirmed &&
+      session?.orderId == orderId &&
+      session?.canLaunch == true;
 
   bool get isConfirmed {
-    return lastRefresh?.isConfirmed == true;
+    return lastRefresh?.orderId == orderId && lastRefresh?.isConfirmed == true;
   }
 
   Future<void> createPayment(String value) async {
@@ -60,6 +64,10 @@ class PaymentController extends ChangeNotifier {
     try {
       final result = await repository.createPayment(id);
       if (!_isCurrent(request, account)) return;
+      if (result.orderId != id) {
+        _setError('Sesi pembayaran tidak sesuai dengan pesanan.');
+        return;
+      }
       session = result;
       state = result.state == PaymentSessionState.ready
           ? PaymentControllerState.ready
@@ -84,6 +92,7 @@ class PaymentController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (isConfirmed || state == PaymentControllerState.creating) return;
     final now = DateTime.now().toUtc();
     if (manual &&
         lastManualRefreshAt != null &&
@@ -101,17 +110,27 @@ class PaymentController extends ChangeNotifier {
     try {
       final result = await repository.refreshPaymentStatus(id);
       if (!_isCurrent(request, account)) return;
+      if (result.orderId != id) {
+        _setError('Status pembayaran tidak sesuai dengan pesanan.');
+        return;
+      }
       lastRefresh = result;
-      state = PaymentControllerState.verifying;
+      state = canLaunch && result.retryable
+          ? PaymentControllerState.ready
+          : PaymentControllerState.verifying;
     } on SupabaseRestException catch (error) {
       if (!_isCurrent(request, account)) return;
-      state = PaymentControllerState.verifying;
+      state = canLaunch
+          ? PaymentControllerState.ready
+          : PaymentControllerState.verifying;
       errorMessage = error.statusCode == 502
           ? 'Status Midtrans masih menunggu provider. Sesi Sandbox tetap dapat dibuka dan bisa dicek lagi.'
           : error.message;
     } catch (_) {
       if (!_isCurrent(request, account)) return;
-      state = PaymentControllerState.verifying;
+      state = canLaunch
+          ? PaymentControllerState.ready
+          : PaymentControllerState.verifying;
       errorMessage = 'Belum dapat memeriksa status pembayaran.';
     }
     notifyListeners();

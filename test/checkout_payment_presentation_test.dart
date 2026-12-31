@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ongkirin/data/models/checkout_v2.dart';
+import 'package:ongkirin/data/models/location_reference.dart';
 import 'package:ongkirin/data/models/payment_session.dart';
 import 'package:ongkirin/data/repositories/checkout_v2_repository.dart';
 import 'package:ongkirin/data/repositories/payment_repository.dart';
@@ -15,6 +16,7 @@ import 'package:ongkirin/features/payment/payment_screen.dart';
 
 class _FakePaymentRepository implements PaymentRepository {
   final PaymentSessionResult session;
+  PaymentRefreshResult? refresh;
 
   _FakePaymentRepository(this.session);
 
@@ -23,6 +25,7 @@ class _FakePaymentRepository implements PaymentRepository {
 
   @override
   Future<PaymentRefreshResult> refreshPaymentStatus(String orderId) async =>
+      refresh ??
       const PaymentRefreshResult(
         orderId: 'order-demo',
         result: 'unchanged',
@@ -63,6 +66,71 @@ PaymentSessionResult _session(
 }
 
 void main() {
+  test('shipping picker uses only valid provider postal codes', () {
+    for (final code in ['40135', 40135, ' 40135 ']) {
+      expect(
+        LocationReference.fromJson({'zip_code': code}).postalCode,
+        '40135',
+      );
+    }
+    for (final code in [null, '-', '1234', '123456', 'foo']) {
+      expect(LocationReference.fromJson({'zip_code': code}).postalCode, isNull);
+    }
+  });
+
+  for (final confirmation in ['applied', 'already_paid']) {
+    testWidgets(
+      'payment $confirmation shows the matching invoice and hides the payment link',
+      (tester) async {
+        final repo = _FakePaymentRepository(
+          _session(
+            PaymentSessionState.ready,
+            token: 'fixture',
+            redirectUri: Uri.parse(
+              'https://app.sandbox.midtrans.com/snap/v4/redirection/test',
+            ),
+          ),
+        );
+        final controller = PaymentController(repository: repo, enabled: true);
+        addTearDown(controller.dispose);
+        var detail = false;
+        var home = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: PaymentScreen(
+              orderId: 'order-demo',
+              total: 16500,
+              invoiceNumber: 'ONG-CHECKOUT-1',
+              controller: controller,
+              onBackToOrder: () => detail = true,
+              onBackToHome: () => home = true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.canLaunch, isTrue);
+        repo.refresh = PaymentRefreshResult(
+          orderId: 'order-demo',
+          result: confirmation,
+          providerStatus: confirmation == 'applied' ? 'capture' : null,
+          cartPreserved: false,
+          retryable: false,
+        );
+        await controller.refreshStatus();
+        await tester.pumpAndSettle();
+        expect(controller.canLaunch, isFalse);
+        expect(find.text('Buka Midtrans Sandbox'), findsNothing);
+        expect(find.text('ONG-CHECKOUT-1'), findsOneWidget);
+        expect(find.textContaining('settlement'), findsNothing);
+        final link = find.text('Lihat detail pesanan');
+        await tester.ensureVisible(link);
+        await tester.pumpAndSettle();
+        await tester.tap(link);
+        expect(detail, isTrue);
+        expect(home, isFalse);
+      },
+    );
+  }
   testWidgets(
     'ActiveCartCheckoutPanel handles 320dp/390dp/1440dp at 200% text scale',
     (tester) async {

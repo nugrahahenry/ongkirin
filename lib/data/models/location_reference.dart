@@ -6,6 +6,7 @@ class LocationReference {
   final String? districtName;
   final String? cityName;
   final String? provinceName;
+  final String? postalCode;
 
   const LocationReference({
     required this.id,
@@ -15,6 +16,7 @@ class LocationReference {
     this.districtName,
     this.cityName,
     this.provinceName,
+    this.postalCode,
   });
 
   factory LocationReference.fromJson(Map<String, dynamic> json) {
@@ -29,6 +31,7 @@ class LocationReference {
     final districtName = _nullableText(json['district_name']);
     final cityName = _nullableText(json['city_name']);
     final provinceName = _nullableText(json['province_name']);
+    final postal = _nullableText(json['zip_code'] ?? json['postal_code']);
     final name = _firstMeaningful([
       json['label'],
       json['name'],
@@ -38,12 +41,7 @@ class LocationReference {
       'Lokasi',
     ]);
     final parts = <String>[];
-    for (final raw in [
-      subdistrictName,
-      districtName,
-      cityName,
-      provinceName,
-    ]) {
+    for (final raw in [subdistrictName, districtName, cityName, provinceName]) {
       if (raw != null && (parts.isEmpty || parts.last != raw)) parts.add(raw);
     }
     return LocationReference(
@@ -54,6 +52,9 @@ class LocationReference {
       districtName: districtName,
       cityName: cityName,
       provinceName: provinceName,
+      postalCode: postal != null && RegExp(r'^[0-9]{5}$').hasMatch(postal)
+          ? postal
+          : null,
     );
   }
 
