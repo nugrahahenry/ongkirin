@@ -16,7 +16,7 @@ export const site = "http://127.0.0.1:5194";
 const db = project + "-db-1";
 const windows = process.platform === "win32";
 const engine = windows ? "npipe:////./pipe/dockerDesktopLinuxEngine" : "unix:///var/run/docker.sock";
-const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1", "admin-analytics-v1", "marketing-events-v1", "seller-applications-v1"];
+const edges = ["admin-read-v1", "admin-catalog-read-v2", "admin-stock-v1", "admin-catalog-write-v1", "admin-orders-read-v1", "admin-analytics-v1", "marketing-events-v1", "seller-applications-v1", "order-fulfillment-v1"];
 
 export function digest(input) {
   return createHash("sha256").update(input).digest("hex");
@@ -144,6 +144,7 @@ export function composeConfig(password,secret,sandbox=false) {
         ONGKIRIN_ADMIN_A3_ENABLED:"true", ONGKIRIN_ADMIN_A4_ENABLED:"true",
         ONGKIRIN_ADMIN_ANALYTICS_ENABLED:"true", ONGKIRIN_MARKETING_LOCAL:"true",
         ONGKIRIN_SELLER_LOCAL:"true",
+        ONGKIRIN_FULFILLMENT_LOCAL:"true",
         ONGKIRIN_LOCAL_CHECKOUT:String(sandbox),
         ONGKIRIN_ADMIN_A1_JWT_ISSUER:api+"/auth/v1", ONGKIRIN_APP_ORIGIN:site,
         ONGKIRIN_ADMIN_A2_CURSOR_SECRET:fresh(),ONGKIRIN_ADMIN_A4_CURSOR_SECRET:fresh()}},
@@ -189,6 +190,7 @@ function migrate() {
   sql(readFileSync(join(root,"tool/admin-review/sellers.sql"),"utf8"),"Pengajuan seller A5");
   sql(readFileSync(join(root,"tool/admin-review/commerce.sql"),"utf8"),"Agregat rute dan retensi A5");
   sql(readFileSync(join(root,"tool/admin-review/marketing.sql"),"utf8"),"Event pemasaran A5");
+  sql(readFileSync(join(root,"tool/admin-review/fulfillment.sql"),"utf8"),"Pemenuhan pesanan A5");
   sql("notify pgrst,'reload schema';","Refresh skema");
 }
 

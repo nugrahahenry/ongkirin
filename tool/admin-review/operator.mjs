@@ -200,6 +200,19 @@ export async function prepareOperator(key) {
       commit;`,"Operator A5",actor);
     await checkVisit(403);
     const buyer=await register(key);
+    const checkFulfillment=async(token,operation,expected)=>{
+      const response=await submit("/functions/v1/order-fulfillment-v1",key,{operation,order_id:randomUUID()},token);
+      if(response.status!==expected) throw new Error(operation+" HTTP "+response.status+" (ekspektasi "+expected+")");
+      await response.body?.cancel();
+    };
+    await checkFulfillment(null,"ADM-SHIP",401);
+    await checkFulfillment(buyer.token,"ADM-SHIP",403);
+    await checkFulfillment(admin.token,"ADM-SHIP",403);
+    sql("insert into review_local.shipping_operators values(:'actor');","Operator pengiriman A5",actor);
+    await checkFulfillment(admin.token,"ADM-SHIP",404);
+    await checkFulfillment(buyer.token,"SHOP-RECEIVE",404);
+    sql(readFileSync(new URL("./fulfillment-scenario.sql",import.meta.url),"utf8"),
+      "Pengiriman dan konfirmasi penerimaan A5");
     await smokeShop(key,buyer,applicant);
     const checkRevokedReviewer=await smokeSeller({key,admin,buyer,submit});
     sql(readFileSync(new URL("./marketing-scenario.sql",import.meta.url),"utf8"),
@@ -221,6 +234,8 @@ export async function prepareOperator(key) {
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-MARKETING",{window_days:7},401);
     await checkVisit(401);
     await checkRevokedReviewer();
+    await checkFulfillment(admin.token,"ADM-SHIP",401);
+    console.log("PASS pengiriman, pemilik, sesi dicabut, penerimaan, replay dan stok (rollback).");
     console.log("PASS event pengunjung 200, operator 403, sesi dicabut 401, deduplikasi dan atribusi v2.");
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");
     return {

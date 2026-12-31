@@ -6,6 +6,7 @@ const admins = new Set([
   "admin-stock-v1", "admin-orders-read-v1", "admin-analytics-v1",
   "marketing-events-v1",
   "seller-applications-v1",
+  "order-fulfillment-v1",
 ]);
 const envVars = Object.entries(Deno.env.toObject()).filter(([key]) =>
   key.startsWith("ONGKIRIN_") || ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].includes(key)

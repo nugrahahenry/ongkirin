@@ -1,0 +1,126 @@
+-- Socket-only A5 extension. No carrier call, payment write or stock adjustment.
+begin;
+do $$ begin
+  if inet_client_addr() is not null or to_regclass('review_local.migrations') is null then
+    raise exception 'A5 socket required';
+  end if;
+end $$;
+
+create table if not exists review_local.shipping_operators (
+  operator_id uuid primary key references review_local.operator(id) on delete cascade
+);
+create table if not exists review_local.fulfillment_events (
+  order_id uuid not null references public.orders(id),
+  action text not null check (action in ('ship','receive')),
+  actor uuid not null,
+  occurred_at timestamptz not null default clock_timestamp(),
+  primary key (order_id,action)
+);
+alter table review_local.shipping_operators enable row level security;
+alter table review_local.fulfillment_events enable row level security;
+revoke all on review_local.shipping_operators, review_local.fulfillment_events
+  from public, anon, authenticated, service_role;
+
+create or replace function review_local.fulfillment_request(
+  p_user_id uuid, p_session_id uuid, p_operation text, p_order_id uuid
+) returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  staff boolean := p_operation in ('ADM-FULFILLMENT','ADM-SHIP');
+  item public.orders;
+  sent timestamptz;
+  received timestamptz;
+  conflict constant jsonb := '{"outcome":"fulfillment_conflict"}';
+begin
+  if p_order_id is null or p_operation is null or
+    (not staff and p_operation not in ('SHOP-FULFILLMENT','SHOP-RECEIVE'))
+    then return '{"outcome":"invalid_request"}'; end if;
+
+  perform 1 from auth.sessions s join auth.users u on u.id=s.user_id
+    where s.id=p_session_id and s.user_id=p_user_id and u.email_confirmed_at is not null
+      and (s.not_after is null or s.not_after>now()) and (u.banned_until is null or u.banned_until<=now())
+    for share of s,u;
+  if not found then return '{"outcome":"auth_required"}'; end if;
+  if staff then
+    perform 1 from public.profiles p
+      join review_local.shipping_operators a on a.operator_id=p.id
+      join ongkirin_admin.operator_capabilities c on c.operator_id=p.id and c.operation='ADM-ORDER-D'
+      where p.id=p_user_id and p.role='admin' for share of p,a,c;
+  else
+    perform 1 from public.profiles where id=p_user_id and role='user' for share;
+  end if;
+  if not found then return '{"outcome":"forbidden"}'; end if;
+
+  -- Only enrolled E3 checkouts from the local store batch. A store flag alone
+  -- cannot authorize an order. Serialize with reconciliation and other clicks.
+  select o.* into item from public.orders o
+    join ongkirin_admin.demo_order_cohort c on c.order_id=o.id
+    join review_local.store_scope sc on sc.store_id=o.store_id and sc.batch=c.fixture_run
+    join public.stores st on st.id=o.store_id and st.is_demo
+    join review_local.order_evidence a on a.order_id=o.id
+    join public.e3_checkout_requests q on q.order_id=o.id and q.user_id=o.user_id
+    where o.id=p_order_id and o.checkout_version=2
+      and ((staff and o.user_id<>p_user_id) or (not staff and o.user_id=p_user_id))
+    for update of o for share of c,sc,st,a,q;
+  if not found then return '{"outcome":"not_found"}'; end if;
+  if item.fulfillment_review is not false or item.payment_status is distinct from 'paid'
+    or item.status not in ('processing','shipped','completed')
+    or (item.total>0 and item.total=item.subtotal+item.shipping_cost) is not true
+    or not exists (
+      select from public.e3_payment_sessions s
+      join public.payments p on p.order_id=s.order_id and p.provider='midtrans' and p.status='paid'
+        and p.transaction_id=s.provider_transaction_id
+      join public.e3_payment_events e on e.order_id=s.order_id and e.result='applied'
+        and e.provider_transaction_id=s.provider_transaction_id and e.observed_status=s.provider_status
+        and e.gross_amount=item.total and e.processed_at is not null
+      where s.order_id=item.id and s.merchant_order_id=item.invoice_number
+        and s.state='terminal' and s.provider_status in ('capture','settlement')
+    ) or not exists(select from public.e3_checkout_requests where order_id=item.id
+        and checkout_source='cart' and active_cart_claim=false)
+    or not exists(select from public.order_items where order_id=item.id)
+    or exists (
+      select from (
+        select product_id,quantity units,0 reserved,0 claimed,true ok
+          from public.order_items where order_id=item.id
+        union all
+        select product_id,0,quantity,0,status='consumed'
+          from public.e3_inventory_reservations where order_id=item.id
+        union all
+        select product_id,0,0,quantity,resolution='consumed'
+          from public.e3_cart_claims where order_id=item.id
+      ) quantities group by product_id
+      having product_id is null or not bool_and(ok) or sum(units)<=0
+        or sum(units)<>sum(reserved) or sum(units)<>sum(claimed)
+    ) then return conflict; end if;
+
+  select max(occurred_at) filter(where action='ship'),
+         max(occurred_at) filter(where action='receive' and actor=item.user_id)
+    into sent,received from review_local.fulfillment_events where order_id=item.id;
+  if (sent is null)<>(item.status='processing') or (received is not null)<>(item.status='completed')
+    or received<sent then return conflict; end if;
+
+  -- Each irreversible action has one natural idempotency key per order.
+  -- Replays return the current state even if the buyer has already confirmed.
+  if p_operation='ADM-SHIP' and sent is null then
+    insert into review_local.fulfillment_events(order_id,action,actor)
+      values(item.id,'ship',p_user_id) returning occurred_at into sent;
+    update public.orders set status='shipped',updated_at=sent where id=item.id returning status into item.status;
+  elsif p_operation='SHOP-RECEIVE' and received is null then
+    if item.status<>'shipped' then return conflict; end if;
+    insert into review_local.fulfillment_events(order_id,action,actor)
+      values(item.id,'receive',p_user_id) returning occurred_at into received;
+    update public.orders set status='completed',updated_at=received where id=item.id returning status into item.status;
+  end if;
+  return jsonb_build_object('outcome','ready','as_of',clock_timestamp(),'data',
+    jsonb_build_object('order_id',item.id,'status',item.status,'shipped_at',sent,'received_at',received));
+end $$;
+
+create or replace function public.review_fulfillment_v1(
+  p_user_id uuid,p_session_id uuid,p_operation text,p_order_id uuid
+) returns jsonb language sql security invoker set search_path='' as $$
+  select review_local.fulfillment_request(p_user_id,p_session_id,p_operation,p_order_id)
+$$;
+revoke all on function review_local.fulfillment_request(uuid,uuid,text,uuid),
+  public.review_fulfillment_v1(uuid,uuid,text,uuid) from public,anon,authenticated;
+grant execute on function review_local.fulfillment_request(uuid,uuid,text,uuid),
+  public.review_fulfillment_v1(uuid,uuid,text,uuid) to service_role;
+commit;
