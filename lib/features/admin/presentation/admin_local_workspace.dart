@@ -43,6 +43,7 @@ class AdminLocalWorkspace extends StatefulWidget {
 class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
   AdminPreviewPage _page = AdminPreviewPage.dashboard;
   int _days = 7;
+  bool _refreshingCover = false;
   late Future<Widget> _content;
 
   @override
@@ -51,8 +52,9 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
     _content = _load(_page);
   }
 
-  void _navigate(AdminPreviewPage page) {
+  void _navigate(AdminPreviewPage page, {bool refreshCover = false}) {
     setState(() {
+      _refreshingCover = refreshCover;
       _page = page;
       _content = _load(page);
     });
@@ -72,7 +74,9 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
             AdminPhotoGallery(product: product, repository: widget.repository),
       ),
     );
-    if (mounted && changed == true) _reload();
+    if (mounted && changed == true && _page == AdminPreviewPage.products) {
+      _navigate(_page, refreshCover: true);
+    }
   }
 
   Future<void> _mutate(
@@ -156,6 +160,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
           localReview: true,
           onShop:
               SupabaseConfig.localShop &&
+                  Uri.base.scheme == 'http' &&
                   Uri.base.origin == 'http://127.0.0.1:5194'
               ? _openShop
               : null,
@@ -341,7 +346,18 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
       body: FutureBuilder<Widget>(
         future: _content,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          final waiting = snapshot.connectionState == ConnectionState.waiting;
+          // Keep the product list mounted while refreshing the thumbnail.
+          // The operator retains their SKU search, filters and page.
+          if (_page == AdminPreviewPage.products &&
+              snapshot.data is AdminProductList &&
+              (!waiting || _refreshingCover)) {
+            return IgnorePointer(
+              ignoring: waiting,
+              child: snapshot.requireData,
+            );
+          }
+          if (waiting) {
             return const AdminStatePanel(
               phase: AdminReadPhase.loading,
               title: 'Memuat data',

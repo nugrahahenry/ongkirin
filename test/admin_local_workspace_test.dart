@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:ongkirin/core/config/supabase_config.dart';
 import 'package:ongkirin/data/models/supabase_session.dart';
 import 'package:ongkirin/data/repositories/admin_read_repository.dart';
 import 'package:ongkirin/features/admin/presentation/admin_local_workspace.dart';
@@ -40,6 +41,88 @@ Map<String, Object?> _product(String name, String suffix) => {
 };
 
 void main() {
+  if (SupabaseConfig.localPhotos) {
+    testWidgets('refreshing a cover preserves the filtered catalog', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1440, 1000);
+      addTearDown(tester.view.reset);
+      var loads = 0;
+      final bundle = _product('Paket', '81')
+        ..addAll({'is_bundle': true, 'sku': 'PKG-030'});
+      final client = MockClient((req) async {
+        final op = jsonDecode(req.body)['operation'];
+        if (op == 'ADM-CATALOG-L' && ++loads > 1) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        final data = switch (op) {
+          'ADM-CATALOG-L' => {
+            'items': [bundle, _product('Mailer', '82')],
+            'next_cursor': null,
+          },
+          'ADM-PHOTO-COVERS' => {'items': []},
+          'ADM-PHOTO-L' => {
+            'items': [],
+            'product_id': bundle['id'],
+            'revision': '1',
+            'result': 'ready',
+          },
+          _ => fail('Unexpected request'),
+        };
+        return http.Response(
+          jsonEncode({
+            'schema_version': op == 'ADM-CATALOG-L' ? 2 : 1,
+            'operation': op,
+            'scope_label': 'demo',
+            'as_of': '2026-12-28T15:00:00Z',
+            'data_status': 'ready',
+            'data': data,
+          }),
+          200,
+        );
+      });
+      addTearDown(client.close);
+      final repo = AdminReadRepository(
+        client: client,
+        enabled: true,
+        origin: Uri.parse('http://127.0.0.1:56821'),
+        publishableKey: 'sb_publishable_fixture',
+        readSession: () =>
+            const SupabaseSession(accessToken: 'fixture', userId: _operator),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: AdminLocalWorkspace(
+            repository: repo,
+            capabilities: const {'ADM-CATALOG-L', 'ADM-EDIT'},
+            onSignOut: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Produk').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'PKG-030');
+      await tester.pumpAndSettle();
+      expect(find.text('Mailer'), findsNothing);
+      await tester.tap(find.text('Kelola foto'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('Tambah foto'))).pop(true);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(find.text('PKG-030'), findsOneWidget);
+      expect(find.text('Mailer'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'local Admin shows server metrics and catalog pages with no editing actions',
     (tester) async {
