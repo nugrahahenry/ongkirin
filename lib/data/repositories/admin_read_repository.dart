@@ -6,6 +6,7 @@ import '../models/admin_read.dart';
 import '../models/checkout_store.dart';
 import '../models/order_detail.dart';
 import '../models/supabase_session.dart';
+import 'fulfillment_repository.dart';
 
 enum AdminReadFailure implements Exception {
   unavailable,
@@ -82,6 +83,18 @@ class AdminReadRepository {
   final Uri _origin;
   final String _publishableKey;
   final bool _enabled;
+
+  FulfillmentRepository? get fulfillment =>
+      _enabled &&
+          FulfillmentRepository.featureEnabled &&
+          _origin.toString() == FulfillmentRepository.localOrigin
+      ? FulfillmentRepository(
+          client: _client,
+          readSession: _readSession,
+          origin: _origin.origin,
+          operator: true,
+        )
+      : null;
 
   static bool supportsLocalConfig(Uri origin, String publishableKey) =>
       origin.scheme == 'http' &&

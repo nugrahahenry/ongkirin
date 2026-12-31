@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/order_detail.dart';
 import '../../../data/repositories/admin_read_repository.dart';
+import '../../../data/repositories/fulfillment_repository.dart';
 import 'admin_local_orders.dart';
 import 'admin_order_detail_drawer.dart';
 import 'admin_preview_state.dart';
@@ -49,7 +50,11 @@ class _AdminOrderListState extends State<AdminOrderList> {
   static const _tabs = <(OrderStatusGroup?, String, IconData)>[
     (null, 'Semua', Icons.apps_rounded),
     (OrderStatusGroup.pending, 'Menunggu Pembayaran', Icons.schedule_rounded),
-    (OrderStatusGroup.processing, 'Diproses', Icons.local_shipping_outlined),
+    (
+      OrderStatusGroup.processing,
+      FulfillmentRepository.featureEnabled ? 'Diproses & dikirim' : 'Diproses',
+      Icons.local_shipping_outlined,
+    ),
     (OrderStatusGroup.completed, 'Selesai', Icons.check_circle_outline_rounded),
     (
       OrderStatusGroup.cancelled,

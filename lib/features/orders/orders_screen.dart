@@ -10,6 +10,7 @@ import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/order_detail.dart';
 import '../../data/models/order_summary.dart';
+import '../../data/repositories/fulfillment_repository.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
@@ -41,11 +42,24 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   StreamSubscription? _sessionSubscription;
   OrderStatusGroup? _filter;
+  AppLifecycleListener? _listener;
 
   @override
   void initState() {
     super.initState();
     _filter = widget.initialFilter;
+    if (SupabaseConfig.localShop &&
+        SupabaseConfig.e7OrdersEnabled &&
+        FulfillmentRepository.featureEnabled) {
+      _listener = AppLifecycleListener(
+        onResume: () {
+          if (widget.service.isSignedIn &&
+              ModalRoute.of(context)?.isCurrent == true) {
+            widget.controller.load(refresh: true);
+          }
+        },
+      );
+    }
     _sessionSubscription = widget.service.sessionChanges.listen((_) {
       if (!mounted) return;
       widget.controller.clearForAccountChange();
@@ -61,6 +75,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   void dispose() {
+    _listener?.dispose();
     final subscription = _sessionSubscription;
     if (subscription != null) unawaited(subscription.cancel());
     super.dispose();
@@ -282,7 +297,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final filters = <(String, OrderStatusGroup?)>[
       ('Semua', null),
       ('Menunggu pembayaran', OrderStatusGroup.pending),
-      ('Diproses', OrderStatusGroup.processing),
+      (
+        FulfillmentRepository.featureEnabled
+            ? 'Diproses & dikirim'
+            : 'Diproses',
+        OrderStatusGroup.processing,
+      ),
       ('Selesai', OrderStatusGroup.completed),
       ('Dibatalkan', OrderStatusGroup.cancelled),
     ];

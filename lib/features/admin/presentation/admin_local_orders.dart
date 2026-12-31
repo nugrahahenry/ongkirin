@@ -5,6 +5,8 @@ import '../../../core/formatting/formatters.dart';
 import '../../../data/models/admin_read.dart';
 import '../../../data/models/order_detail.dart';
 import '../../../data/repositories/admin_read_repository.dart';
+import '../../../data/repositories/fulfillment_repository.dart';
+import '../../orders/fulfillment_panel.dart';
 import 'admin_order_detail_drawer.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -63,11 +65,31 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
   @override
   void initState() {
     super.initState();
+    _listener = AppLifecycleListener(
+      onResume: () {
+        if (FulfillmentRepository.featureEnabled &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _refresh();
+        }
+      },
+    );
     _result = _fetch();
   }
 
   Future<AdminSnapshot<AdminOrderPage>> _fetch() => widget.repository
       .fetchOrders(group: widget.group, cursor: _pages.last, limit: 10);
+
+  late final AppLifecycleListener _listener;
+
+  void _refresh() {
+    if (mounted) setState(() => _result = _fetch());
+  }
+
+  @override
+  void dispose() {
+    _listener.dispose();
+    super.dispose();
+  }
 
   void _navigate(String? next) {
     setState(() {
@@ -83,13 +105,14 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
   void _detail(AdminOrder order) {
     // Attach the listener in the same frame as the request, even for a
     // locally expired session which fails before the drawer transition.
-    late final result = widget.repository.fetchOrderDetail(order.id);
+    late var result = widget.repository.fetchOrderDetail(order.id);
+    final fulfillment = widget.repository.fulfillment;
     showAdminDrawer(
       context: context,
-      eyebrow: 'Pesanan · Baca saja',
+      eyebrow: fulfillment == null ? 'Pesanan · Baca saja' : 'Pesanan',
       title: 'Detail pesanan',
-      body: Builder(
-        builder: (_) => FutureBuilder<AdminSnapshot<AdminOrder>>(
+      body: StatefulBuilder(
+        builder: (_, updateDrawer) => FutureBuilder<AdminSnapshot<AdminOrder>>(
           future: result,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
@@ -98,8 +121,33 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
                 widget.onSignOut?.call();
               }, detail: true);
             }
-            if (!snapshot.hasData) return const LinearProgressIndicator();
-            return _OrderDetails(snapshot.requireData);
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            final row = snapshot.requireData.data;
+            return _OrderDetails(
+              snapshot.requireData,
+              fulfillment:
+                  fulfillment != null &&
+                      FulfillmentRepository.eligible(row.kind)
+                  ? FulfillmentPanel(
+                      key: ValueKey(row.id),
+                      repository: fulfillment,
+                      orderId: row.id,
+                      invoice: row.invoice,
+                      kind: row.kind,
+                      onChanged: () {
+                        if (!mounted || !context.mounted) return;
+                        updateDrawer(
+                          () => result = widget.repository.fetchOrderDetail(
+                            row.id,
+                          ),
+                        );
+                        _refresh();
+                      },
+                    )
+                  : null,
+            );
           },
         ),
       ),
@@ -275,7 +323,8 @@ class _OrderRow extends StatelessWidget {
 }
 
 class _OrderDetails extends StatelessWidget {
-  const _OrderDetails(this.snapshot);
+  const _OrderDetails(this.snapshot, {this.fulfillment});
+  final Widget? fulfillment;
   final AdminSnapshot<AdminOrder> snapshot;
 
   Widget _fact(String label, String value) => Padding(
@@ -301,6 +350,7 @@ class _OrderDetails extends StatelessWidget {
         Text(row.invoice, style: AdminTokens.sectionTitleStyle),
         const SizedBox(height: 10),
         Align(alignment: Alignment.centerLeft, child: _pill(row)),
+        ?fulfillment,
         const SizedBox(height: 16),
         if (row.kind == OrderStatusKind.review)
           AdminNoticeBanner(

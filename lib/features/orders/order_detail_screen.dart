@@ -10,6 +10,8 @@ import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/order_detail.dart';
+import '../../data/repositories/fulfillment_repository.dart';
+import 'fulfillment_panel.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
 import '../payment/payment_screen.dart';
@@ -56,9 +58,20 @@ class OrderDetailScreen extends StatefulWidget {
 }
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
+  FulfillmentRepository? _fulfillment;
+
   @override
   void initState() {
     super.initState();
+    final service = widget.commerceController.service;
+    if (SupabaseConfig.localShop && FulfillmentRepository.featureEnabled) {
+      _fulfillment = FulfillmentRepository(
+        client: service.client,
+        origin: SupabaseConfig.projectUrl,
+        readSession: () => mounted ? service.session : null,
+        operator: false,
+      );
+    }
     widget.controller.loadDetail(widget.orderId);
   }
 
@@ -122,6 +135,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 children: twoColumn
                     ? [
                         _buildHeader(detail),
+                        if (_fulfillment != null &&
+                            FulfillmentRepository.eligible(detail.statusKind))
+                          _buildFulfillment(detail),
                         const SizedBox(height: AppSpacing.lg),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -156,6 +172,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ]
                     : [
                         _buildHeader(detail),
+                        if (_fulfillment != null &&
+                            FulfillmentRepository.eligible(detail.statusKind))
+                          _buildFulfillment(detail),
                         const SizedBox(height: AppSpacing.lg),
                         _buildLines(detail),
                         const SizedBox(height: AppSpacing.lg),
@@ -193,6 +212,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       child: child,
     );
   }
+
+  Widget _buildFulfillment(OrderDetail detail) => FulfillmentPanel(
+    key: ValueKey(detail.id),
+    repository: _fulfillment!,
+    orderId: detail.id,
+    invoice: detail.invoiceNumber,
+    kind: detail.statusKind,
+    onChanged: () {
+      if (!mounted) return;
+      widget.controller.loadDetail(detail.id);
+      widget.controller.load(refresh: true);
+    },
+  );
 
   Widget _buildHeader(OrderDetail detail) {
     final kind = detail.statusKind;
