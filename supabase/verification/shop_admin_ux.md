@@ -50,6 +50,37 @@ Pada pesanan sukses, `applied_success` bernilai satu, `terminal_paid`, `claim_cl
 dan `in_admin` benar. Jumlah pesanan, reservasi terpakai dan klaim terpakai harus sama.
 Hasil kosong berarti belum ada transaksi dari asal khusus ini.
 
+## Pengiriman dan konfirmasi penerimaan
+
+Gunakan satu volume A5 dan dua tab di browser yang sama. Untuk pesanan baru
+ikuti langkah Checkout Sandbox di atas. Pesanan yang sudah dibayar di volume
+ini tetap dapat diselesaikan tanpa membuat transaksi lagi.
+
+1. Di [Admin](http://127.0.0.1:5194/), buka **Pesanan → Lihat detail**.
+   Cocokkan nomor nota dan total. Pada pesanan **Diproses** yang memenuhi
+   syarat, klik **Tandai dikirim** lalu **Ya, sudah dikirim**.
+2. Di [Toko](http://127.0.0.1:5194/?shop=1), masuk sebagai pembeli asli.
+   Buka **Pesanan → Diproses & dikirim**. Buka nota yang sama, periksa isi
+   pesanan lalu pilih **Konfirmasi penerimaan → Ya, selesaikan pesanan**.
+3. Pesanan langsung menjadi **Selesai**. Cek filter **Selesai** di kedua
+   tab. Jika tab lama belum menampilkan perubahan, gunakan **Muat ulang**
+   di Admin atau **Perbarui pengiriman** di detail.
+
+Hanya runner A5 yang membuka `ONGKIRIN_FULFILLMENT_LOCAL`. Endpoint
+`order-fulfillment-v1` menerima `operation` dan `order_id`. Admin memerlukan
+izin detail dan izin pengiriman terpisah. Pembeli hanya bisa membaca dan
+mengonfirmasi miliknya. Tidak ada aksi Admin yang melewati konfirmasi pembeli.
+Pesanan contoh awal di luar kelompok checkout terdaftar tetap hanya-baca.
+
+Server memeriksa sesi, pemilik, bukti pembayaran terminal, nominal, reservasi,
+klaim keranjang dan tanda tinjauan sebelum mengubah status. Aksi dicatat satu
+kali per pesanan dan jenis aksi. Waktu berasal dari server. Tidak ada pembuatan
+resi, pelacakan, pemesanan kurir, pencairan dana atau pemotongan stok tambahan.
+Audit checkout di atas menyertakan `shipped_by_operator` dan `received_by_owner`.
+Pasangan hasil yang diharapkan adalah 0/0 saat Diproses, 1/0 saat Dikirim
+dan 1/1 saat Selesai. Skenario negatif di `tool/admin-review/fulfillment-scenario.sql`
+berjalan saat startup dan diakhiri dengan rollback.
+
 ## Audit terhadap referensi
 
 Tinjauan menggunakan arsip aktif di `Ongkirin-Project-Archives/00-Active-Handoffs`. Acuan pengguna berasal dari Master UI/UX v1.0, suplemen v1.2 dan hasil revalidasi C.7. Acuan panel berasal dari AD-05, termasuk referensi AD-03. Tidak ada skrip ZIP yang dijalankan atau artwork yang diambil dari tangkapan layar.
@@ -105,6 +136,29 @@ Flutter 310/310 dan Node 87/87 lulus. Build Web release dan preflight A5
 lulus. Analyzer mencatat 12 info dari enam adapter Web lama.
 Uji ini memakai browser dalam aplikasi dan status API Midtrans Sandbox.
 Pengantaran webhook publik, pembayaran nyata dan pengiriman fisik di luar cakupan.
+
+## Bukti pengiriman pada A5
+
+Pengujian di browser dengan build lokal `990c9b3` memakai dua pesanan dari
+sesi Sandbox sebelumnya. Tidak ada transaksi pembayaran atau pengiriman
+fisik baru. Katalog dan kedua nota terbaca setelah memuat ulang aplikasi.
+
+| Pesanan | Awal | Setelah Admin | Setelah pembeli | Stok awal → akhir | Kirim / terima |
+| --- | --- | --- | --- | ---: | ---: |
+| Lakban bening Rp17.000 | Diproses | Dikirim | Selesai | 7 → 7 | 1 / 1 |
+| Bubble wrap Rp16.500 | Diproses | Diproses | Diproses | 3 → 3 | 0 / 0 |
+
+Untuk Lakban, detail pembeli belum menawarkan konfirmasi sebelum Admin
+bertindak. Sesudah memperbarui detail di tab lain, tombol tersedia dan
+konfirmasi pembeli langsung menutup pesanan. Filter Selesai pada kedua
+tampilan memuat nota yang sama. Kedua pesanan tetap lunas dengan masing-masing
+satu event pembayaran diterapkan, satu unit reservasi dan klaim terpakai,
+serta nol stok tertahan. Dua pemanggilan ulang paralel pada pesanan selesai
+melalui RPC lokal mengembalikan `completed` di kedua transaksi yang di-rollback.
+
+Riwayat diperbarui saat kembali ke tab atau melalui kontrol muat ulang.
+Tidak ada langganan Realtime. Pengujian dua tab menggunakan tombol perbarui
+di detail untuk mengambil perubahan dari tab lainnya.
 
 ## Hasil pemeriksaan lokal sebelum mode Sandbox
 

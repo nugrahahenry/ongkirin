@@ -28,6 +28,10 @@ select o.status, o.payment_status, o.fulfillment_review, o.subtotal, o.shipping_
     where order_id=o.id and checkout_source='cart' and not active_cart_claim) as claim_closed,
   exists(select from ongkirin_admin.demo_order_cohort c
     join review_local.store_scope sc on sc.batch=c.fixture_run
-    where c.order_id=o.id and sc.store_id=o.store_id) as in_admin
+    where c.order_id=o.id and sc.store_id=o.store_id) as in_admin,
+  (select count(*) from review_local.fulfillment_events f
+    where f.order_id=o.id and f.action='ship' and f.actor<>o.user_id) as shipped_by_operator,
+  (select count(*) from review_local.fulfillment_events f
+    where f.order_id=o.id and f.action='receive' and f.actor=o.user_id) as received_by_owner
 from recent o order by o.created_at desc,o.id desc;
 commit;

@@ -33,6 +33,7 @@ node tool/admin-local.mjs --with-sandbox
 Mode ini memerlukan Node 24, konfigurasi Sandbox di `proxy/.env` dan kuota
 RajaOngkir. Gunakan hanya data sintetis dan simulator resmi Midtrans.
 Ikuti [langkah checkout dan verifikasi stok](supabase/verification/shop_admin_ux.md#checkout-sandbox).
+Untuk pesanan yang sudah lunas, ikuti [pengiriman dan konfirmasi penerimaan](supabase/verification/shop_admin_ux.md#pengiriman-dan-konfirmasi-penerimaan).
 Lihat [panduan penggunaan dan audit UI](supabase/verification/shop_admin_ux.md).
 
 Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
