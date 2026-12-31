@@ -73,6 +73,25 @@ begin
     raise exception using errcode='Z4001';
   exception when sqlstate 'Z4001' then null;
   end;
+  -- A collision on another order must undo the entire dispatch, including the notification.
+  begin
+    insert into review_local.waybills(order_id,courier,awb,actor,at_dispatch)
+      select prior.id,lower(btrim(current_order.courier_code)),'TEST-4405',operator_id,true
+      from public.orders current_order
+      join public.orders prior on prior.store_id=current_order.store_id and prior.status='completed'
+      where current_order.id=target order by prior.id limit 1;
+    if not found then raise exception 'Missing completed A5 fixture'; end if;
+    if public.review_dispatch_v1(operator_id,operator_sid,'ADM-SHIP',target,'TEST-4405')->>'outcome'
+        is distinct from 'fulfillment_conflict'
+      then raise exception 'Duplicate courier waybill accepted'; end if;
+    if not exists(select from public.orders where id=target and status='processing')
+      or exists(select from review_local.fulfillment_events where order_id=target)
+      or exists(select from review_local.waybills where order_id=target)
+      or exists(select from review_local.order_updates where order_id=target and kind='shipped')
+      then raise exception 'Partial dispatch persisted after waybill conflict'; end if;
+    raise exception using errcode='Z4002';
+  exception when sqlstate 'Z4002' then null;
+  end;
   snap:=public.review_fulfillment_v1(operator_id,operator_sid,'ADM-SHIP',target)->'data';
   if snap->>'status' is distinct from 'shipped' or snap->>'shipped_at' is null or snap->>'received_at' is not null
     or public.review_fulfillment_v1(operator_id,operator_sid,'ADM-SHIP',target)->'data' is distinct from snap

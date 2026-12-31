@@ -58,7 +58,8 @@ ini tetap dapat diselesaikan tanpa membuat transaksi lagi.
 
 1. Di [Admin](http://127.0.0.1:5194/), buka **Pesanan → Lihat detail**.
    Cocokkan nomor nota dan total. Pada pesanan **Diproses** yang memenuhi
-   syarat, klik **Tandai dikirim** lalu **Ya, sudah dikirim**.
+   syarat, klik **Tandai dikirim**. Masukkan nomor resi dari kurir bila
+   tersedia, periksa kembali lalu pilih **Ya, sudah dikirim**.
 2. Di [Toko](http://127.0.0.1:5194/?shop=1), masuk sebagai pembeli asli.
    Buka **Pesanan → Diproses & dikirim**. Buka nota yang sama, periksa isi
    pesanan lalu pilih **Konfirmasi penerimaan → Ya, selesaikan pesanan**.
@@ -67,7 +68,7 @@ ini tetap dapat diselesaikan tanpa membuat transaksi lagi.
    di Admin atau **Perbarui pengiriman** di detail.
 
 Hanya runner A5 yang membuka `ONGKIRIN_FULFILLMENT_LOCAL`. Endpoint
-`order-fulfillment-v1` menerima `operation` dan `order_id`. Admin memerlukan
+`order-fulfillment-v1` menerima operasi sesuai tujuan dan sesi. Admin memerlukan
 izin detail dan izin pengiriman terpisah. Pembeli hanya bisa membaca dan
 mengonfirmasi miliknya. Tidak ada aksi Admin yang melewati konfirmasi pembeli.
 Pesanan contoh awal di luar kelompok checkout terdaftar tetap hanya-baca.
@@ -80,6 +81,48 @@ Audit checkout di atas menyertakan `shipped_by_operator` dan `received_by_owner`
 Pasangan hasil yang diharapkan adalah 0/0 saat Diproses, 1/0 saat Dikirim
 dan 1/1 saat Selesai. Skenario negatif di `tool/admin-review/fulfillment-scenario.sql`
 berjalan saat startup dan diakhiri dengan rollback.
+
+### Resi dan riwayat pengiriman
+
+Resi bersifat opsional saat pengiriman. Jika belum ada, Admin bisa membuka
+kembali pesanan **Dikirim** lalu memilih **Tambahkan resi** sebelum pembeli
+mengonfirmasi. Tidak ada nomor otomatis. Gunakan 4–40 huruf atau angka
+dengan tanda hubung hanya di tengah. Huruf menjadi kapital dan nol di depan
+dipertahankan. Server menolak penggantian resi, pemakaian nomor sama pada
+pesanan lain di kurir yang sama, dan penambahan setelah pesanan selesai.
+
+Riwayat detail menampilkan pembuatan nota, pembayaran terverifikasi,
+pengiriman, penambahan resi susulan dan penerimaan sesuai waktu di server.
+Pembeli dapat menyeleksi resi untuk menyalinnya. Nomor dan pengiriman
+berasal dari input operator. Verifikasi nomor atau posisi paket oleh kurir
+belum tersedia.
+
+### Notifikasi dalam aplikasi
+
+- Pembeli masuk melalui lonceng Home atau **Akun → Notifikasi**. Operator
+  membuka lonceng di **Pesanan → Aktivitas pengiriman**.
+- Pilih **Semua** atau **Belum dibaca**. Membuka satu item menandai hanya
+  kejadian tersebut untuk akun itu dan membuka detail nota terkait.
+- Lonceng memeriksa jumlah baru tiap 30 detik saat halaman aktif dan saat
+  kembali ke tab. Gunakan tombol perbarui untuk mengambil daftar terbaru.
+  Tidak ada push browser, email, notifikasi sistem atau pelacakan eksternal.
+- Hak akses diverifikasi per sesi. Operator sementara runner diganti saat
+  restart, sehingga status baca operator sebelumnya tidak diambil alih.
+
+| Operasi | Masukan selain operation | Hasil |
+| --- | --- | --- |
+| ADM-FULFILLMENT, SHOP-FULFILLMENT | order_id | Status dan waktu pada detail, resi bila ada |
+| ADM-SHIP | order_id, awb opsional | Pengiriman dan resi dalam satu transaksi |
+| ADM-RESI | order_id, awb wajib | Resi susulan untuk pesanan Dikirim |
+| SHOP-RECEIVE | order_id | Penerimaan sekaligus penyelesaian |
+| ADM-INBOX, SHOP-INBOX | unread boolean, opsional pasangan order_id dan kind | Maksimal 20 item, has_more dan unread_count |
+| ADM-READ, SHOP-READ | order_id dan kind | Penanda baca idempoten untuk pembaca saat ini |
+
+Daftar hanya memuat kejadian checkout A5 terdaftar dan terverifikasi.
+Kursor menggunakan kejadian terakhir dari halaman sebelumnya. Nomor resi,
+identitas pembeli dan identitas transaksi pembayaran tidak masuk dalam feed.
+Kejadian `processing`, `shipped`, `waybill` atau `completed` disusun dari
+catatan transaksi. Resi saat kirim tidak menghasilkan notifikasi ganda.
 
 ## Audit terhadap referensi
 
@@ -159,6 +202,19 @@ melalui RPC lokal mengembalikan `completed` di kedua transaksi yang di-rollback.
 Riwayat diperbarui saat kembali ke tab atau melalui kontrol muat ulang.
 Tidak ada langganan Realtime. Pengujian dua tab menggunakan tombol perbarui
 di detail untuk mengambil perubahan dari tab lainnya.
+
+Pada build lokal dengan perubahan Flutter `41affe3`, kedua akun melihat
+empat notifikasi. Pembeli membuka **Selesai** dan menyisakan tiga notifikasi
+belum dibaca. Admin masih melihat empat sampai membuka **Dikirim**, lalu
+tersisa tiga. Keduanya membuka nota Lakban yang sama. Pada pesanan Bubble
+wrap, Admin membuka dialog pengiriman lalu membatalkannya. Status tetap
+Diproses tanpa nomor resi tersimpan.
+
+Pengujian widget mencakup layar 320 × 760 dengan skala teks 200%.
+Skenario SQL lokal menguji resi saat pengiriman dan susulan, pengulangan
+permintaan, serta konflik nomor di kurir yang sama. Konflik mempertahankan
+status Diproses tanpa menulis resi, kejadian atau notifikasi pengiriman.
+Seluruh data skenario SQL dibatalkan dengan `ROLLBACK`.
 
 ## Hasil pemeriksaan lokal sebelum mode Sandbox
 
