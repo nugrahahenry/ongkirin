@@ -78,7 +78,8 @@ begin
       if public.apply_verified_payment_v2(target,encode(sha256(convert_to(target::text,'UTF8')),'hex'),
           gen_random_uuid()::text,'capture',amount,'accept','IDR','sandbox',false)->>'result' is distinct from 'applied'
         then raise exception 'Scenario reconciliation failed'; end if;
-      insert into ongkirin_admin.demo_order_cohort values(target,'00000000-0000-0000-0000-0000000000a5');
+      if not exists(select from ongkirin_admin.demo_order_cohort where order_id=target)
+        then raise exception 'A5 checkout was not enrolled'; end if;
     end loop;
     report := review_local.rollup(today,today+1);
     if report is distinct from '{"funnel":[60,41,25,12],"collections":[38,17,25,12]}'::jsonb then
