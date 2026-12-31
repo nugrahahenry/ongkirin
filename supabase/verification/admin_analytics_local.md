@@ -60,7 +60,13 @@ yang diminta dan objek `data` berikut.
 {
   "window_days": 7, "through_day": "2026-12-31",
   "checkouts": 5, "converted": 2, "sales_idr": 8000, "paid_orders": 2,
-  "funnel": null, "collections": null, "retention": null, "corridors": null
+  "funnel": null, "collections": null, "retention": null, "corridors": null,
+  "scenario": {
+    "funnel": [60,41,25,12], "collections": [38,17,25,12],
+    "retention": [40,16],
+    "corridors": [["3171","3273","jne",22],["3171","3273","jnt",16],
+                  ["3171","3275","sicepat",13],["3171","3578","jne",10]]
+  }
 }
 ```
 
@@ -89,9 +95,9 @@ yang diminta dan objek `data` berikut.
   Kegagalan telemetri tidak menahan jawaban tarif. Sampel dapat hilang saat
   buffer penuh atau proses berhenti paksa. Saat startup A5 membuang sampel
   yang lebih lama dari 90 hari.
-- Di A5, [collector kunjungan](marketing_events_local.md) menghitung dua
-  agregat sesuai permintaan saat operator membaca laporan. Objek tambahan
-  `scenario` berisi dua array terpisah, tanpa mengganti nilai toko.
+- Di A5, [kunjungan dan pesanan](marketing_events_local.md) menyediakan empat
+  agregat saat operator membaca laporan. Objek opsional `scenario` berisi
+  data sintetis terpisah. Dua contoh independen memakai penyebut berbeda.
   Funnel berurutan katalog, detail, keranjang, lunas. Koleksi berurutan
   seller-essentials, koleksi-hadiah, bundling-pilihan, saatnya-restock.
   Retensi memuat penjual yang memenuhi syarat dan yang kembali dalam 30 hari.

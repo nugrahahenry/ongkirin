@@ -22,13 +22,63 @@ rekonsiliasi SQL dengan event pembayaran sintetis. Frekuensi empat koleksi
 dalam urutan kontrak adalah 38, 17, 25 dan 12. Uji menggunakan hari virtual
 tertutup untuk memeriksa hasil hari ini. Semua perubahan transaksi di
 [latihan SQL](../../tool/admin-review/marketing-scenario.sql) di-rollback.
-Hanya dua array agregat disimpan di `review_local.scenario_report`. Tidak ada
+Hanya agregat disimpan di `review_local.scenario_report`. Tidak ada
 panggilan Midtrans atau pesanan tambahan pada laporan A5.
 
-Jika satu atau kedua kelompok data toko cukup besar, panel mengutamakan
-Data toko. Jika keduanya tidak tersedia dan ada contoh, panel mengutamakan
+Jika minimal satu grafik toko tersedia, panel mengutamakan
+Data toko. Jika keempatnya tidak tersedia dan ada contoh, panel mengutamakan
 Skenario. Kartu penjualan dan pembayaran selalu memakai laporan toko.
 Kolom contoh tetap terpisah dalam DTO dan tidak mengisi agregat aktif.
+
+## Kurir per kota dan pembelian ulang seller
+
+Di **Analitik → Aktivitas belanja**, pemilih sumber berlaku untuk empat grafik.
+[Agregasi pesanan](../../tool/admin-review/commerce.sql) berjalan saat
+`review_local.read_report` sudah memverifikasi sesi operator, izin
+`ADM-ANALYTICS-MARKETING` dan periode. Hanya cohort eksplisit A5 yang
+masuk. SQL memakai waktu event applied pertama untuk transaksi terakhir yang
+cocok dengan invoice, nominal, sesi terminal dan status lunas. Order dalam
+review dan duplikasi event tidak berkontribusi. Tidak ada input dari Flutter
+untuk menetapkan kota, kategori stok atau status seller.
+
+- **Kurir per kota** menghitung satu pesanan per kombinasi kota asal, tujuan
+  dan kurir. ID lokasi dan kode kurir pada pesanan harus cocok dengan quote.
+  Kode kota diambil dari bukti terpisah per pesanan. Satu kota tanpa bukti,
+  kurir di luar daftar, atau rute dengan kurang dari 10 pembeli berbeda
+  menyembunyikan seluruh distribusi sebelum pemilihan lima teratas.
+  Jika jumlah seri, urutkan menurut asal, tujuan lalu kode kurir. Skala
+  grafik memakai jumlah tertinggi karena lima teratas bisa hanya sebagian
+  dari total pesanan. Label untuk 3171, 3273 dan 3275 mengikuti
+  [referensi kabupaten/kota BPS](https://sirusa.web.bps.go.id/metadata/variabel/d4636499-9582-eb8e-8cdd-1b6a09cfb1c9)
+  dan 3578 mengikuti [daftar wilayah BPS](https://sirusa.bps.go.id/sirusa/variabel/93d4004d-5275-b1f8-9dc3-626154b64a21).
+  Kode lainnya tampil sebagai kode. Kode BPS berbeda dari ID lokasi RajaOngkir.
+- **Pembelian ulang seller** menghitung penjual unik sejak pembelian
+  kategori stok pertama yang memenuhi syarat di seluruh riwayat cohort.
+  Jendela pembelian pertama digeser 30 hari penuh ke belakang dari rentang
+  laporan. Pembelian kedua harus lunas di kategori yang sama, pada order
+  berbeda setelah pembelian pertama hingga tepat 720 jam kemudian. Penjual
+  dihitung sekali walaupun kembali berkali-kali. Setidaknya 10 orang harus
+  kembali dan 10 tidak kembali. Klasifikasi yang belum lengkap menghasilkan
+  `null`, termasuk bila riwayat sebelum periode tidak bisa diklasifikasi.
+- **Batas sumber**. Tabel privat `review_local.order_evidence` menyimpan
+  kode kota dan klasifikasi saat pembelian per order. RLS aktif tanpa
+  policy dan tanpa akses tabel dari role API. Kategori kosong berarti
+  sudah ditinjau tetapi tidak ada kategori yang memenuhi syarat.
+  Tidak ada klasifikasi berdasarkan nama, alamat, role admin, atau kategori
+  produk terkini. Lima fixture toko awal tidak membawa bukti ini. Sebelum
+  terhubung ke data operasional, owner perlu menyetujui definisi seller,
+  kategori restock, pemetaan kota dan cakupan riwayat. Belum ada pengisian
+  otomatis untuk pesanan di luar skenario.
+
+[Skenario pesanan](../../tool/admin-review/commerce-scenario.sql) terpisah
+dari contoh 60 kunjungan. Runner memanggil checkout dan rekonsiliasi E3
+dengan fixture di subtransaksi PostgreSQL. Contoh 7 hari menghasilkan 61
+pesanan dari 60 pembeli, empat kombinasi rute dan kurir, serta 16 pembeli
+ulang dari 40 penjual yang telah menyelesaikan 30 hari pengamatan.
+Pengujian meliputi pengulangan transaksi, kategori berbeda, batas waktu
+tepat dan terlambat satu detik, penjual yang belum cukup lama, konflik
+quote, kelompok kecil dan bukti hilang. Semua baris contoh dibatalkan
+sebelum penyimpanan hasil agregat. Tidak ada panggilan ke provider.
 
 ## Sumber aktivitas
 
@@ -96,4 +146,4 @@ tanpa bukti kenaikan kuantitas.
   sebelum hari ini dan rekaman kunjungan di luar 90 hari.
 - Penerapan hosted membutuhkan keputusan cakupan, persetujuan pengumpulan,
   jadwal retensi terotomasi, monitoring cakupan dan verifikasi tambahan.
-  Retensi seller dan koridor kurir tetap menunggu sumber terverifikasi.
+  Sumber kota dan kelayakan seller harus disetujui sebelum penggunaan hosted.

@@ -27,10 +27,11 @@ dan kinerja layanan. Untuk menyertakan telemetri Cek Ongkir, mulai runner
 dengan `node tool/admin-local.mjs --with-proxy` saat port 8787 bebas.
 [Cakupan data dan rumus](supabase/verification/admin_analytics_local.md).
 
-Grafik **Perjalanan belanja** dan **Performa koleksi** memisahkan Data toko
-dari Skenario. Saat jumlah kunjungan belum cukup, grafik skenario memakai
-hasil latihan terisolasi. Angka tersebut tidak menambah penjualan, stok
-atau pesanan. Lihat [sumber dan batas pengumpulan](supabase/verification/marketing_events_local.md).
+Di **Analitik → Aktivitas belanja**, pilih **Data toko** atau **Skenario**
+untuk melihat perjalanan belanja, performa koleksi, kurir per kota dan
+pembelian ulang seller. Skenario memakai kelompok sintetis terpisah dan
+tidak menambah penjualan, stok atau pesanan. Lihat
+[sumber dan batas pengumpulan](supabase/verification/marketing_events_local.md).
 
 ## ✨ Pengalaman utama
 

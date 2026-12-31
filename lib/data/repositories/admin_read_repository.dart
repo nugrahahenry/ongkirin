@@ -444,54 +444,79 @@ class AdminReadRepository {
     }
     final checkouts = _count(data['checkouts']);
     final converted = _count(data['converted']);
-    final rows = _field(data, 'corridors');
-    if (converted > checkouts ||
-        (rows != null && (rows is! List || rows.isEmpty || rows.length > 5))) {
-      throw AdminReadFailure.invalidResponse;
-    }
-    final routes = <AdminCorridor>[];
-    for (final row in (rows as List? ?? const [])) {
-      if (row is! List ||
-          row.length != 4 ||
-          _count(row[3]) < 10 ||
-          !RegExp(r'^\d{4}$').hasMatch(_text(row[0])) ||
-          !RegExp(r'^\d{4}$').hasMatch(_text(row[1])) ||
-          !const {
-            'jne',
-            'jnt',
-            'sicepat',
-            'pos',
-            'tiki',
-            'anteraja',
-            'wahana',
-            'ninja',
-            'lion',
-            'sap',
-            'ide',
-            'rex',
-          }.contains(row[2])) {
+    final paidOrders = _count(data['paid_orders']);
+    if (converted > checkouts) throw AdminReadFailure.invalidResponse;
+
+    List<AdminCorridor>? readRoutes(Map<String, dynamic> source) {
+      final rows = _field(source, 'corridors');
+      if (rows == null) return null;
+      if (rows is! List || rows.isEmpty || rows.length > 5) {
         throw AdminReadFailure.invalidResponse;
       }
-      routes.add((
-        origin: _text(row[0]),
-        destination: _text(row[1]),
-        courier: _text(row[2]),
-        count: _count(row[3]),
-      ));
+      final seen = <(String, String, String)>{};
+      final routes = <AdminCorridor>[];
+      for (final row in rows) {
+        if (row is! List ||
+            row.length != 4 ||
+            _count(row[3]) < 10 ||
+            !RegExp(r'^\d{4}$').hasMatch(_text(row[0])) ||
+            !RegExp(r'^\d{4}$').hasMatch(_text(row[1])) ||
+            !const {
+              'jne',
+              'jnt',
+              'sicepat',
+              'pos',
+              'tiki',
+              'anteraja',
+              'wahana',
+              'ninja',
+              'lion',
+              'sap',
+              'ide',
+              'rex',
+            }.contains(row[2])) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        if (!seen.add((_text(row[0]), _text(row[1]), _text(row[2]))) ||
+            (routes.isNotEmpty && _count(row[3]) > routes.last.count)) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        routes.add((
+          origin: _text(row[0]),
+          destination: _text(row[1]),
+          courier: _text(row[2]),
+          count: _count(row[3]),
+        ));
+      }
+      return List<AdminCorridor>.unmodifiable(routes);
     }
+
+    final routes = readRoutes(data);
+    if (routes != null &&
+        routes.fold<int>(0, (sum, route) => sum + route.count) > paidOrders) {
+      throw AdminReadFailure.invalidResponse;
+    }
+    final hasCommerce =
+        example != null &&
+        (example.containsKey('corridors') || example.containsKey('retention'));
     return (
       through: through,
       checkouts: checkouts,
       converted: converted,
       sales: _count(data['sales_idr']),
-      paidOrders: _count(data['paid_orders']),
+      paidOrders: paidOrders,
       funnel: group('funnel', 4),
       collections: group('collections', 4),
       scenario: sampleFunnel == null || sampleCollections == null
           ? null
-          : (funnel: sampleFunnel, collections: sampleCollections),
+          : (
+              funnel: sampleFunnel,
+              collections: sampleCollections,
+              retention: hasCommerce ? group('retention', 2, example) : null,
+              corridors: hasCommerce ? readRoutes(example) : null,
+            ),
       retention: group('retention', 2),
-      corridors: rows == null ? null : List<AdminCorridor>.unmodifiable(routes),
+      corridors: routes,
     );
   });
 

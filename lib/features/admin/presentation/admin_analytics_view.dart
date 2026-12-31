@@ -156,7 +156,7 @@ class AdminAnalyticsView extends StatelessWidget {
         ),
         if (sales != null) ...[
           const SizedBox(height: 16),
-          _ShoppingReport(sales: sales),
+          _ShoppingReport(sales: sales, days: days),
         ],
         if (health != null) ...[
           const SizedBox(height: 16),
@@ -221,50 +221,14 @@ class AdminAnalyticsView extends StatelessWidget {
             ],
           ),
         ],
-        if (sales != null) ...[
-          const SizedBox(height: 16),
-          _Grid(
-            maxColumns: 2,
-            children: [
-              _Panel(
-                'Rute dan kurir',
-                Icons.local_shipping_outlined,
-                'Hingga lima rute teratas berdasarkan kode kota dan pesanan lunas.',
-                [
-                  if (sales.corridors case final routes?)
-                    for (final route in routes)
-                      _Fact(
-                        '${route.origin} → ${route.destination} · ${route.courier.toUpperCase()}',
-                        '${route.count}',
-                      )
-                  else
-                    const _Empty('Belum ada rute dengan cakupan yang cukup.'),
-                ],
-              ),
-              _Panel(
-                'Pembelian ulang',
-                Icons.autorenew_rounded,
-                'Penjual yang kembali membeli kategori yang sama dalam 30 hari.',
-                [
-                  if (sales.retention case final counts?)
-                    _Fact(
-                      '${counts.last} dari ${counts.first} penjual',
-                      _percent(counts.last, counts.first),
-                    )
-                  else
-                    const _Empty('Riwayat pembelian ulang belum mencukupi.'),
-                ],
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
 }
 
 class _ShoppingReport extends StatefulWidget {
-  const _ShoppingReport({required this.sales});
+  const _ShoppingReport({required this.sales, required this.days});
+  final int days;
   final AdminMarketingMetrics sales;
   @override
   State<_ShoppingReport> createState() => _ShoppingReportState();
@@ -279,9 +243,15 @@ class _ShoppingReportState extends State<_ShoppingReport> {
     final example = data.scenario;
     final scenario =
         example != null &&
-        (_useScenario ?? (data.funnel == null && data.collections == null));
+        (_useScenario ??
+            (data.funnel == null &&
+                data.collections == null &&
+                data.retention == null &&
+                data.corridors == null));
     final steps = scenario ? example.funnel : data.funnel;
     final clicks = scenario ? example.collections : data.collections;
+    final routes = scenario ? example.corridors : data.corridors;
+    final repeat = scenario ? example.retention : data.retention;
     const labels = [
       'Seller Essentials',
       'Koleksi Hadiah',
@@ -307,7 +277,7 @@ class _ShoppingReportState extends State<_ShoppingReport> {
             runSpacing: 8,
             children: [
               const Text(
-                'Aktivitas pengunjung',
+                'Aktivitas belanja',
                 style: AdminTokens.sectionTitleStyle,
               ),
               Wrap(
@@ -327,7 +297,7 @@ class _ShoppingReportState extends State<_ShoppingReport> {
           const SizedBox(height: 6),
           Text(
             scenario
-                ? 'Skenario terpisah dengan ${example.funnel.first} kunjungan sintetis. Angka ini tidak masuk penjualan dan tidak mengikuti filter tanggal.'
+                ? 'Contoh dengan ${example.funnel.first} kunjungan sintetis. Angka contoh terpisah dari penjualan dan filter tanggal.'
                 : 'Setiap kunjungan dihitung sekali per sesi per hari. Kelompok kecil disembunyikan untuk menjaga privasi.',
             style: AdminTokens.sectionSubtitleStyle,
           ),
@@ -387,6 +357,170 @@ class _ShoppingReportState extends State<_ShoppingReport> {
             ),
           ],
         ),
+        const SizedBox(height: 16),
+        Text(
+          scenario
+              ? 'Skenario pengiriman dan retensi'
+              : 'Pengiriman dan retensi',
+          style: AdminTokens.sectionTitleStyle,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          scenario
+              ? 'Contoh 7 hari dari kelompok pesanan sintetis yang terpisah dari perjalanan belanja.'
+              : 'Hanya pesanan lunas dengan data terverifikasi. Kelompok kecil disembunyikan.',
+          style: AdminTokens.sectionSubtitleStyle,
+        ),
+        const SizedBox(height: 12),
+        _Grid(
+          maxColumns: 2,
+          children: [
+            _CityRoutes(routes),
+            _RepeatPurchases(
+              repeat,
+              cohortRange: scenario
+                  ? null
+                  : _range(
+                      data.through.subtract(const Duration(days: 30)),
+                      widget.days,
+                    ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+// Only verified BPS city codes get names. Never guess from a postcode or an address.
+String _city(String code) => switch (code) {
+  '3171' => 'Jakarta Selatan',
+  '3273' => 'Bandung',
+  '3275' => 'Bekasi',
+  '3578' => 'Surabaya',
+  _ => 'Kota $code',
+};
+
+String _carrier(String code) => switch (code) {
+  'jnt' => 'J&T',
+  'sicepat' => 'SiCepat',
+  'anteraja' => 'Anteraja',
+  'wahana' => 'Wahana',
+  'ninja' => 'Ninja',
+  'lion' => 'Lion',
+  'ide' => 'IDexpress',
+  _ => code.toUpperCase(),
+};
+
+class _CityRoutes extends StatelessWidget {
+  const _CityRoutes(this.routes);
+  final List<AdminCorridor>? routes;
+
+  @override
+  Widget build(BuildContext context) {
+    final grouped = <(String, String), List<AdminCorridor>>{};
+    for (final row in routes ?? const <AdminCorridor>[]) {
+      (grouped[(row.origin, row.destination)] ??= []).add(row);
+    }
+    return _Panel(
+      'Kurir per kota',
+      Icons.local_shipping_outlined,
+      'Hingga lima kombinasi rute dan kurir teratas. Panjang batang dibandingkan dengan jumlah tertinggi.',
+      [
+        if (grouped.isEmpty)
+          const _Empty(
+            'Belum cukup pesanan dengan kota dan kurir terverifikasi.',
+          ),
+        for (final group in grouped.entries)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${_city(group.key.$1)} → ${_city(group.key.$2)}',
+                style: AdminTokens.cardTitleStyle,
+              ),
+              for (final row in group.value) ...[
+                const SizedBox(height: 8),
+                _Bar(
+                  _carrier(row.courier),
+                  row.count,
+                  routes!.first.count,
+                  AdminTokens.teal,
+                  value: '${row.count} pesanan',
+                ),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class _RepeatPurchases extends StatelessWidget {
+  const _RepeatPurchases(this.counts, {required this.cohortRange});
+  final List<int>? counts;
+  final String? cohortRange;
+
+  @override
+  Widget build(BuildContext context) {
+    final cohort = counts;
+    return _Panel(
+      'Pembelian ulang seller',
+      Icons.autorenew_rounded,
+      'Penjual yang membeli lagi di kategori stok yang sama dalam 30 hari sejak pembelian pertama.',
+      [
+        if (cohort == null)
+          const _Empty(
+            'Belum cukup penjual terverifikasi dengan riwayat 30 hari penuh.',
+          )
+        else ...[
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 18,
+            runSpacing: 12,
+            children: [
+              ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: 94,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: CircularProgressIndicator(
+                      value: cohort.last / cohort.first,
+                      strokeWidth: 11,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor: AdminTokens.neutralBg,
+                      color: AdminTokens.teal,
+                    ),
+                  ),
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _percent(cohort.last, cohort.first),
+                    style: AdminTokens.pageTitleStyle.copyWith(
+                      color: AdminTokens.tealDark,
+                    ),
+                  ),
+                  Text(
+                    '${cohort.last} dari ${cohort.first} penjual',
+                    style: AdminTokens.cardTitleStyle,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _Fact('Membeli ulang', '${cohort.last}'),
+          _Fact('Tidak membeli ulang', '${cohort.first - cohort.last}'),
+          _Insight(
+            Icons.date_range_rounded,
+            cohortRange == null
+                ? 'Semua penjual sudah melewati 30 hari pengamatan. Setiap penjual dihitung satu kali.'
+                : 'Pembelian pertama pada $cohortRange. Masa pengamatan 30 hari sudah lengkap.',
+          ),
+        ],
       ],
     );
   }

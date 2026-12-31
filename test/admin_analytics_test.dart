@@ -49,7 +49,7 @@ AdminReadRepository _repository({
           } else ...{
             'checkouts': 5,
             'converted': 2,
-            'paid_orders': 2,
+            'paid_orders': 12,
             'sales_idr': 8000,
             'funnel': [60, 40, 20, 10],
             'collections': [10, 11, 12, 13],
@@ -70,6 +70,13 @@ void main() {
   const scenario = {
     'funnel': [60, 41, 25, 12],
     'collections': [38, 17, 25, 12],
+    'corridors': [
+      ['3171', '3273', 'jne', 22],
+      ['3171', '3273', 'jnt', 16],
+      ['3171', '3275', 'sicepat', 13],
+      ['3171', '3578', 'jne', 10],
+    ],
+    'retention': [40, 16],
   };
 
   test('malformed exercise cannot bypass aggregation thresholds', () async {
@@ -81,6 +88,34 @@ void main() {
         'funnel': [60, 41, 25, 21],
       },
       {'collections': null},
+      {
+        'retention': [20, 11],
+      },
+      {
+        'retention': [30, 9],
+      },
+      {
+        'corridors': [
+          ['3171', '3273', 'jne', 12],
+          ['3171', '3273', 'jne', 12],
+        ],
+      },
+      {
+        'corridors': [
+          ['3171', '3273', 'jne', 12],
+          ['3171', '3273', 'jnt', 14],
+        ],
+      },
+      {
+        'corridors': [
+          ['3171', '3273', 'unknown', 12],
+        ],
+      },
+      {
+        'corridors': [
+          ['3171', '3273', 'jne', 9],
+        ],
+      },
       {
         'collections': [38, 17, 25, 9],
       },
@@ -108,6 +143,9 @@ void main() {
           overrides: {
             'funnel': null,
             'collections': null,
+            'paid_orders': 2,
+            'retention': null,
+            'corridors': null,
             'scenario': scenario,
           },
         ).fetchMarketingAnalytics(7)).data;
@@ -133,6 +171,22 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.textContaining('60 kunjungan sintetis'), findsOneWidget);
         expect(find.text('12 · 20%'), findsOneWidget);
+        expect(find.text('Skenario pengiriman dan retensi'), findsOneWidget);
+        expect(find.text('Jakarta Selatan → Bandung'), findsOneWidget);
+        expect(find.text('Jakarta Selatan → Bekasi'), findsOneWidget);
+        expect(find.text('Jakarta Selatan → Surabaya'), findsOneWidget);
+        expect(find.text('J&T'), findsOneWidget);
+        expect(find.text('SiCepat'), findsOneWidget);
+        expect(find.text('22 pesanan'), findsOneWidget);
+        expect(find.text('16 dari 40 penjual'), findsOneWidget);
+        expect(
+          tester
+              .widget<CircularProgressIndicator>(
+                find.byType(CircularProgressIndicator),
+              )
+              .value,
+          0.4,
+        );
         expect(find.text('2 dari 5 pesanan lunas'), findsOneWidget);
         expect(
           tester.getTopLeft(find.text('Bundling Pilihan')).dy,
@@ -143,11 +197,62 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('12 · 20%'), findsNothing);
         expect(find.text('Seller Essentials'), findsNothing);
+        expect(find.text('22 pesanan'), findsNothing);
+        expect(find.text('16 dari 40 penjual'), findsNothing);
+        expect(find.textContaining('Belum cukup pesanan'), findsOneWidget);
+        expect(find.textContaining('Belum cukup penjual'), findsOneWidget);
         expect(find.text('2 dari 5 pesanan lunas'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets('store commerce alone takes precedence over example visits', (
+    tester,
+  ) async {
+    final sales = (await _repository(
+      overrides: {'funnel': null, 'collections': null, 'scenario': scenario},
+    ).fetchMarketingAnalytics(7)).data;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AdminAnalyticsView(
+              phase: AdminReadPhase.ready,
+              marketing: sales,
+              canReadMarketing: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('20 dari 60 penjual'), findsOneWidget);
+    expect(find.text('12 pesanan'), findsOneWidget);
+    expect(find.text('Seller Essentials'), findsNothing);
+    await tester.ensureVisible(find.text('Skenario'));
+    await tester.tap(find.text('Skenario'));
+    await tester.pumpAndSettle();
+    expect(find.text('16 dari 40 penjual'), findsOneWidget);
+    expect(find.text('20 dari 60 penjual'), findsNothing);
+    expect(find.text('22 pesanan'), findsOneWidget);
+    expect(find.text('12 pesanan'), findsNothing);
+    expect(find.text('Seller Essentials'), findsOneWidget);
+  });
+
+  test('older examples cannot inherit a store cohort or route', () async {
+    final sales = (await _repository(
+      overrides: {
+        'scenario': {
+          'funnel': scenario['funnel'],
+          'collections': scenario['collections'],
+        },
+      },
+    ).fetchMarketingAnalytics(7)).data;
+    expect(sales.scenario!.corridors, isNull);
+    expect(sales.scenario!.retention, isNull);
+    expect(sales.corridors!.single.count, 12);
+    expect(sales.retention, [60, 20]);
+  });
 
   testWidgets('reports crossing UTC midnight require a fresh pair', (
     tester,
@@ -182,6 +287,15 @@ void main() {
         throwsA(AdminReadFailure.invalidRequest),
       );
       for (final invalid in [
+        {'paid_orders': 11},
+        {
+          'retention': [24, 15],
+        },
+        {
+          'corridors': [
+            ['Jl. Contoh', '3273', 'jne', 10],
+          ],
+        },
         {'through_day': '2026-02-31'},
         {'window_days': 30},
         {'converted': 6},
@@ -257,7 +371,15 @@ void main() {
       expect(find.text('40%'), findsOneWidget);
       expect(find.text('66,7%'), findsOneWidget);
       expect(find.text('57 ms'), findsOneWidget);
-      expect(find.text('3171 → 3273 · JNE'), findsOneWidget);
+      expect(find.text('Jakarta Selatan → Bandung'), findsOneWidget);
+      expect(find.text('JNE'), findsOneWidget);
+      expect(find.text('12 pesanan'), findsOneWidget);
+      expect(find.text('20 dari 60 penjual'), findsOneWidget);
+      expect(find.text('33,3%'), findsOneWidget);
+      expect(
+        find.textContaining('24/11/2026 – 30/11/2026 UTC'),
+        findsOneWidget,
+      );
       expect(find.text('Seller Essentials'), findsOneWidget);
       expect(find.text('Performa koleksi'), findsOneWidget);
       expect(find.text('Skenario'), findsNothing);
