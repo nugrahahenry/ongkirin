@@ -1,0 +1,19 @@
+{
+  "supabase/migrations/20261226070739_ad05_admin_read_v1.sql": "e2419f497eefe4feb4ff4857cf4d50e64a6e0289af5de5436575274968e7177d",
+  "supabase/migrations/20261228152634_ad05_admin_catalog_read_v2.sql": "5fc00ceec19bb12562473b318f7fe684da5c48edc29c10ee930a18990c9b2533",
+  "supabase/migrations/20261230114505_ad05_admin_stock_v1.sql": "c74d0642edca3caa88f3b5a72e13daa2e21f91a5432a1dcda209f9490465f287",
+  "supabase/migrations/20261230120803_ad05_catalog_mutations.sql": "8c24a9dae8cd00a5d9c5b176dd1554f7647768176b566bcd491eda17d379c708",
+  "supabase/migrations/20261230163909_ad05_admin_orders_local.sql": "9a9328b27decf834937c511fa9ca245b6ebbe7974f118cead856d0f12ccb98ef",
+  "supabase/migrations/20261231103000_ad05_admin_analytics.sql": "91178ec064eb57ca36004a135fc72946ef64c4a5ae5d1642c35e008de162fa57",
+  "tool/admin-review/order-sources.sql": "88e5ccc96c839e0a4112bda395ddd7e857555b4652f3caa48753fc1b72590e7c",
+  "tool/admin-review/sellers.sql": "6ac14a6f595db3a65d1fc6d3af104ea8cc4526d526052f07a0be598cb6d15a92",
+  "tool/admin-review/commerce.sql": "00bb696dbad8d1f51fe10c63e4858b5994f09f9d703096545ab504f1f8699551",
+  "tool/admin-review/marketing.sql": "ba6e37516cabef4241b94a9a0a47ec851b3cac62dc63ab6701fc368a3aa9b7e9",
+  "tool/admin-review/cancellation.sql": "f68fcc2f4216976ae7ae603ea8b60069ee74eb22238aa2755c7c6aa17b3e2fc7",
+  "tool/admin-review/wallet.sql": "d7ae639fa65b6f8916d8cb692ef213ba42f49bc4ff92b8c6f4d36d2e2ffd717b",
+  "tool/admin-review/order-reads.sql": "21ac4872c457964db1155d24c536f0da8312dcf3b4b25982d2d340036ed5a61e",
+  "tool/admin-review/fulfillment.sql": "5da44c50dfe9625907cbe350e0f816c7e4e99b607a2d0d03ad3e81c08d21cbc7",
+  "tool/admin-review/support.sql": "199377ba7a34f434cfbeaa6f6c758249d39e3c0ef62d0dc50d7a3132878fb301",
+  "tool/admin-review/order-inbox.sql": "b03e7474ba8791639bb3598a7044e71aa84ef8a164a84e9138103ec403c99851",
+  "tool/admin-review/store-actions.sql": "0cfb0cbc1342d111e2bd6029a80a8468f151efd3e9c63949fc28af2053675b50"
+}
