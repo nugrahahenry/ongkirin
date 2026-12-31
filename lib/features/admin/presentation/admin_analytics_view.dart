@@ -1,529 +1,431 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/formatting/formatters.dart';
+import '../../../data/models/admin_read.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
 import 'admin_tokens.dart';
 
-/// Read-only **Analitik Sistem & Pemasaran** planning workspace inside AD-05.
-///
-/// Strictly follows A0 data-integrity rules:
-/// - Zero fabricated live metrics, revenue, sparklines, or conversion numbers.
-/// - Every slot displays `—` with explicit contract readiness notes so product
-///   and engineering teams can align telemetry schemas before connecting APIs.
+String _percent(int n, int total) =>
+    total == 0 ? '—' : NumberFormat('0.#%', 'id_ID').format(n / total);
+
+String _range(DateTime end, int days) {
+  final first = end.subtract(Duration(days: days));
+  final last = end.subtract(const Duration(days: 1));
+  final date = DateFormat('dd/MM/yyyy');
+  return '${date.format(first)} – ${date.format(last)} UTC';
+}
+
 class AdminAnalyticsView extends StatelessWidget {
   const AdminAnalyticsView({
     super.key,
     required this.phase,
     this.onRetryPreview,
+    this.onDaysChanged,
+    this.system,
+    this.marketing,
+    this.days = 7,
+    this.canReadSystem = false,
+    this.canReadMarketing = false,
   });
-
   final AdminReadPhase phase;
   final VoidCallback? onRetryPreview;
-
-  static const _systemSlots = <_AnalyticsSlot>[
-    _AnalyticsSlot(
-      icon: Icons.speed_rounded,
-      tint: Color(0xFFE7F6F0),
-      accent: AdminTokens.tealDark,
-      label: 'Latensi Cek Ongkir (p95)',
-      source: 'RajaOngkir proxy · edge logs',
-      note: 'Pantau waktu respons pencarian tarif & tingkat timeout kurir.',
-    ),
-    _AnalyticsSlot(
-      icon: Icons.payments_outlined,
-      tint: Color(0xFFFFF4DE),
-      accent: Color(0xFFB45309),
-      label: 'Rasio Pembayaran Berhasil',
-      source: 'Midtrans webhook · server verified',
-      note: 'Persentase pesanan lunas vs kedaluwarsa/gagal verifikasi.',
-    ),
-    _AnalyticsSlot(
-      icon: Icons.inventory_outlined,
-      tint: Color(0xFFE8F4FC),
-      accent: Color(0xFF0369A1),
-      label: 'Stok Kritis & Reserved',
-      source: 'Inventory ledger · reserved_stock',
-      note: 'Deteksi SKU mendekati habis tanpa mencampur stok terpesan.',
-    ),
-    _AnalyticsSlot(
-      icon: Icons.shield_outlined,
-      tint: Color(0xFFFDECF4),
-      accent: Color(0xFFBE185D),
-      label: 'Anomali & Perlu Review',
-      source: 'admin-audit-v2 (belum terhubung)',
-      note: 'Jumlah pesanan berstatus tidak sinkron atau menunggu tinjauan.',
-    ),
-  ];
-
-  static const _marketingSlots = <_AnalyticsSlot>[
-    _AnalyticsSlot(
-      icon: Icons.filter_alt_outlined,
-      tint: Color(0xFFE7F6F0),
-      accent: AdminTokens.tealDark,
-      label: 'Funnel Katalog → Checkout',
-      source: 'Event agregat (tanpa PII)',
-      note: 'Pencarian → detail produk → keranjang → checkout selesai.',
-    ),
-    _AnalyticsSlot(
-      icon: Icons.collections_bookmark_outlined,
-      tint: Color(0xFFFFF4DE),
-      accent: Color(0xFFB45309),
-      label: 'Performa Koleksi Editorial',
-      source: 'Seller Essentials · Hadiah · Bundling',
-      note: 'Bandingkan rasio klik dan kontribusi tiap koleksi di Toko.',
-    ),
-    _AnalyticsSlot(
-      icon: Icons.local_shipping_outlined,
-      tint: Color(0xFFE8F4FC),
-      accent: Color(0xFF0369A1),
-      label: 'Distribusi Pilihan Kurir',
-      source: 'Snapshot quote checkout',
-      note: 'Kurir & layanan paling sering dipilih per koridor kota.',
-    ),
-    _AnalyticsSlot(
-      icon: Icons.autorenew_rounded,
-      tint: Color(0xFFE9F8EE),
-      accent: Color(0xFF15803D),
-      label: 'Retensi Restock Seller',
-      source: 'Order history cohort',
-      note: 'Frekuensi pembelian ulang kemasan & perlengkapan seller.',
-    ),
-  ];
-
-  static const _funnelStages = <(String, String, IconData, Color)>[
-    (
-      '1. Pencarian & Jelajah',
-      'Kueri populer & filter kategori',
-      Icons.search_rounded,
-      AdminTokens.teal,
-    ),
-    (
-      '2. Detail Produk',
-      'Lihat spesifikasi ukuran & harga',
-      Icons.visibility_outlined,
-      Color(0xFF0284C7),
-    ),
-    (
-      '3. Tambah ke Keranjang',
-      'Konversi SKU & bundle hemat',
-      Icons.shopping_bag_outlined,
-      Color(0xFFD97706),
-    ),
-    (
-      '4. Checkout & Lunas',
-      'Terverifikasi server / Midtrans',
-      Icons.task_alt_rounded,
-      Color(0xFF15803D),
-    ),
-  ];
-
-  static const _campaignItems = <(String, String, Color)>[
-    (
-      'Seller Essentials',
-      'Perlengkapan cetak resi & timbangan seller aktif',
-      Color(0xFF0F766E),
-    ),
-    (
-      'Koleksi Hadiah',
-      'Pita, box premium, dan kartu ucapan musiman',
-      Color(0xFFB45309),
-    ),
-    (
-      'Bundling Pilihan',
-      'Paket hemat untuk seller pemula & repeat order',
-      Color(0xFF9F1239),
-    ),
-    (
-      'Saatnya Restock',
-      'Pengingat pengisian ulang kardus & bubble wrap',
-      Color(0xFF0D9488),
-    ),
-  ];
+  final ValueChanged<int>? onDaysChanged;
+  final int days;
+  final AdminSystemMetrics? system;
+  final AdminMarketingMetrics? marketing;
+  final bool canReadSystem;
+  final bool canReadMarketing;
 
   @override
   Widget build(BuildContext context) {
+    final health = system;
+    final sales = marketing;
+    final end = health?.through ?? sales?.through;
+    final denied = phase == AdminReadPhase.denied;
+    if (phase != AdminReadPhase.ready || end == null) {
+      return AdminStatePanel(
+        phase: phase == AdminReadPhase.ready ? AdminReadPhase.error : phase,
+        title: denied
+            ? 'Akses analitik terbatas'
+            : phase == AdminReadPhase.loading
+            ? 'Memuat analitik'
+            : 'Analitik belum tersedia',
+        message: denied ? 'Hubungi pengelola untuk meminta akses laporan.' : '',
+        onAction: denied ? null : onRetryPreview,
+      );
+    }
+    final settled = health == null ? 0 : health.paid + health.expired;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AdminPageHeading(
-          eyebrow: 'Analitik & Strategi',
-          title: 'Analitik & Pemasaran',
-          subtitle:
-              'Bahan evaluasi kesehatan sistem, funnel belanja, dan performa koleksi Ongkirin Supply.',
+        AdminPageHeading(
+          eyebrow: 'Kinerja toko',
+          title: 'Analitik',
+          subtitle: 'Transaksi · ${_range(end, days)}',
           icon: Icons.insights_rounded,
-          gradient: LinearGradient(
-            colors: [Color(0xFFD8F1EC), Color(0xFFF3FAF7), Color(0xFFFFF5E2)],
-            stops: [0.0, 0.56, 1.0],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+          trailing: IconButton.filledTonal(
+            tooltip: 'Muat ulang analitik',
+            onPressed: onRetryPreview,
+            icon: const Icon(Icons.refresh_rounded),
           ),
-          borderColor: Color(0xFFBCE1D8),
-          motifAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         ),
         const SizedBox(height: 16),
-        const AdminNoticeBanner(
-          title: 'Menunggu kontrak telemetri server',
-          message:
-              'Seluruh kartu menampilkan tanda “—” tanpa angka simulasi. Agregasi sistem dan pemasaran siap diisi setelah endpoint analitik disetujui tanpa membuka PII pelanggan.',
-          icon: Icons.analytics_outlined,
-          tone: AdminPillTone.warning,
-        ),
-        const SizedBox(height: 18),
-        if (phase == AdminReadPhase.loading)
-          const AdminStatePanel(
-            phase: AdminReadPhase.loading,
-            title: 'Memuat kerangka analitik',
-            message: '',
-          )
-        else if (phase == AdminReadPhase.denied)
-          const AdminStatePanel(
-            phase: AdminReadPhase.denied,
-            badgeLabel: '403 · preview',
-            title: 'Contoh akses ditolak',
-            message: 'Sesi tidak memiliki izin membaca laporan analitik.',
-          )
-        else if (phase == AdminReadPhase.error)
-          AdminStatePanel(
-            phase: AdminReadPhase.error,
-            badgeLabel: '503 · preview',
-            title: 'Data analitik belum dapat dimuat',
-            message: 'Layanan agregasi belum merespons. Coba muat ulang.',
-            actionLabel: 'Coba lagi',
-            onAction: onRetryPreview,
-          )
-        else ...[
-          AdminEntrance(
-            child: _buildSlotSection(
-              icon: Icons.monitor_heart_outlined,
-              title: 'Kesehatan Sistem & Operasional',
-              subtitle:
-                  'Indikator keandalan API ongkir, verifikasi pembayaran, dan kontrol stok.',
-              slots: _systemSlots,
-            ),
-          ),
-          const SizedBox(height: 20),
-          AdminEntrance(
-            delayMs: 60,
-            child: _buildSlotSection(
-              icon: Icons.campaign_outlined,
-              title: 'Kinerja Pemasaran & Konversi',
-              subtitle:
-                  'Metrik agregat funnel belanja, koleksi editorial, dan loyalitas restock seller.',
-              slots: _marketingSlots,
-              tint: const Color(0xFFFFF4DE),
-              iconColor: const Color(0xFFB45309),
-            ),
-          ),
-          const SizedBox(height: 20),
-          AdminEntrance(
-            delayMs: 110,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                if (constraints.maxWidth >= 820 && scale < 1.5) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: _buildFunnelBlueprintCard()),
-                      const SizedBox(width: 14),
-                      Expanded(child: _buildCampaignReadinessCard()),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildFunnelBlueprintCard(),
-                    const SizedBox(height: 14),
-                    _buildCampaignReadinessCard(),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSlotSection({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required List<_AnalyticsSlot> slots,
-    Color tint = AdminTokens.mintSoft,
-    Color iconColor = AdminTokens.teal,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AdminSectionHeader(
-          icon: icon,
-          title: title,
-          subtitle: subtitle,
-          tint: tint,
-          iconColor: iconColor,
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-            final cols = constraints.maxWidth >= 960 && scale < 1.4
-                ? 4
-                : constraints.maxWidth >= 560 && scale < 1.6
-                ? 2
-                : 1;
-            const gap = 12.0;
-            final width = (constraints.maxWidth - gap * (cols - 1)) / cols;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final slot in slots)
-                  SizedBox(
-                    width: width,
-                    child: _AnalyticsSlotCard(slot: slot),
-                  ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildFunnelBlueprintCard() {
-    return AdminCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const AdminSectionHeader(
-            icon: Icons.timeline_rounded,
-            title: 'Skema Funnel Konversi',
-            subtitle: 'Tahapan pengukuran agregat tanpa melacak data pribadi.',
-          ),
-          const SizedBox(height: 14),
-          for (var i = 0; i < _funnelStages.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AdminTokens.surfaceMuted,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AdminTokens.border),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final n in const [7, 30, 90])
+              ChoiceChip(
+                label: Text('$n hari'),
+                selected: days == n,
+                onSelected: (_) {
+                  if (days != n) onDaysChanged?.call(n);
+                },
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: _funnelStages[i].$4.withAlpha(24),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      _funnelStages[i].$3,
-                      size: 18,
-                      color: _funnelStages[i].$4,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _funnelStages[i].$1,
-                          style: AdminTokens.cardTitleStyle,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _funnelStages[i].$2,
-                          style: const TextStyle(
-                            color: AdminTokens.muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const AdminStatusPill(
-                          label: '—',
-                          tone: AdminPillTone.neutral,
-                          compact: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCampaignReadinessCard() {
-    return AdminCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const AdminSectionHeader(
-            icon: Icons.auto_awesome_outlined,
-            title: 'Evaluasi Koleksi Toko',
-            subtitle: 'Kesiapan atribut tracking per kampanye editorial RC3.',
-            tint: Color(0xFFFFF4DE),
-            iconColor: Color(0xFFB45309),
-          ),
-          const SizedBox(height: 14),
-          for (var i = 0; i < _campaignItems.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AdminTokens.surfaceMuted,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AdminTokens.border),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 4,
-                    height: 36,
-                    margin: const EdgeInsets.only(top: 2),
-                    decoration: BoxDecoration(
-                      color: _campaignItems[i].$3,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _campaignItems[i].$1,
-                          style: AdminTokens.cardTitleStyle,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _campaignItems[i].$2,
-                          style: const TextStyle(
-                            color: AdminTokens.muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const AdminStatusPill(
-                          label: 'Menunggu API',
-                          tone: AdminPillTone.warning,
-                          compact: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _AnalyticsSlot {
-  const _AnalyticsSlot({
-    required this.icon,
-    required this.tint,
-    required this.accent,
-    required this.label,
-    required this.source,
-    required this.note,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final Color accent;
-  final String label;
-  final String source;
-  final String note;
-}
-
-class _AnalyticsSlotCard extends StatelessWidget {
-  const _AnalyticsSlotCard({required this.slot});
-
-  final _AnalyticsSlot slot;
-
-  @override
-  Widget build(BuildContext context) {
-    return AdminHoverCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: slot.tint,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  alignment: Alignment.center,
-                  child: Icon(slot.icon, size: 20, color: slot.accent),
-                ),
-                const AdminStatusPill(
-                  label: 'Belum aktif',
-                  tone: AdminPillTone.neutral,
-                  compact: true,
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(height: 16),
+        if ((canReadSystem && health == null) ||
+            (canReadMarketing && sales == null)) ...[
+          AdminNoticeBanner(
+            title: health == null
+                ? 'Data sistem belum tersedia'
+                : 'Data penjualan belum tersedia',
+            message: 'Muat ulang untuk mencoba kembali.',
+            icon: Icons.info_outline,
+            tone: AdminPillTone.warning,
           ),
           const SizedBox(height: 12),
-          const Text(
-            '—',
-            style: TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              height: 1.05,
-            ),
+        ],
+        _Grid(
+          children: [
+            if (sales != null) ...[
+              _Metric(
+                'Penjualan produk',
+                OngkirinFormatters.idr(sales.sales),
+                '${sales.paidOrders} pesanan lunas, di luar ongkir',
+                Icons.storefront_outlined,
+                AdminTokens.teal,
+              ),
+              _Metric(
+                'Konversi checkout',
+                _percent(sales.converted, sales.checkouts),
+                sales.checkouts == 0
+                    ? 'Belum ada checkout'
+                    : '${sales.converted} dari ${sales.checkouts} pesanan lunas',
+                Icons.shopping_bag_outlined,
+                AdminTokens.infoFg,
+              ),
+            ],
+            if (health != null) ...[
+              _Metric(
+                'Pembayaran berhasil',
+                _percent(health.paid, settled),
+                settled == 0
+                    ? 'Belum ada hasil akhir'
+                    : '${health.paid} lunas · ${health.expired} kedaluwarsa',
+                Icons.payments_outlined,
+                AdminTokens.successFg,
+              ),
+              _Metric(
+                'Perlu ditinjau',
+                '${health.review}',
+                'Pesanan bertanda saat ini',
+                Icons.flag_outlined,
+                AdminTokens.warningFg,
+              ),
+            ],
+          ],
+        ),
+        if (health != null) ...[
+          const SizedBox(height: 16),
+          _Grid(
+            maxColumns: 2,
+            children: [
+              _Panel(
+                'Pembayaran',
+                Icons.credit_card_rounded,
+                'Hanya pembayaran dengan hasil akhir terverifikasi.',
+                [
+                  _Bar('Lunas', health.paid, settled, AdminTokens.teal),
+                  _Bar(
+                    'Kedaluwarsa',
+                    health.expired,
+                    settled,
+                    AdminTokens.warningDot,
+                  ),
+                ],
+              ),
+              _Panel(
+                'Persediaan',
+                Icons.inventory_2_outlined,
+                'Kondisi stok saat laporan dimuat.',
+                [
+                  _Fact(
+                    health.threshold == null
+                        ? 'Stok menipis'
+                        : 'Tersedia ≤ ${health.threshold} unit',
+                    health.critical == null ? '—' : '${health.critical} SKU',
+                  ),
+                  _Fact('Dengan reservasi', '${health.reserved} SKU'),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(slot.label, style: AdminTokens.cardTitleStyle),
-          const SizedBox(height: 3),
-          Text(
-            slot.source,
-            style: TextStyle(
-              color: slot.accent,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            slot.note,
-            style: const TextStyle(
-              color: AdminTokens.muted,
-              fontSize: 12,
-              height: 1.38,
-            ),
+          const SizedBox(height: 16),
+          _Panel(
+            'Kesehatan layanan',
+            Icons.speed_rounded,
+            'Sampel $days hari terakhir hingga sekarang. P95 adalah batas waktu untuk 95% respons berhasil.',
+            [
+              _Fact(
+                'Respons Admin · ${health.requests} permintaan',
+                health.latency == null ? '—' : '${health.latency} ms',
+              ),
+              _Fact(
+                'Cek Ongkir · ${health.shipments} permintaan',
+                health.shippingLatency == null
+                    ? '—'
+                    : '${health.shippingLatency} ms',
+              ),
+              _Fact(
+                'Cek Ongkir melewati batas waktu',
+                _percent(health.timeouts, health.shipments),
+              ),
+              if (health.shipments == 0)
+                const Text(
+                  'Belum ada sampel Cek Ongkir untuk periode ini.',
+                  style: AdminTokens.sectionSubtitleStyle,
+                ),
+            ],
           ),
         ],
-      ),
+        if (sales != null) ...[
+          const SizedBox(height: 16),
+          _Grid(
+            maxColumns: 2,
+            children: [
+              _Panel(
+                'Perjalanan belanja',
+                Icons.filter_alt_outlined,
+                'Pesanan dibuat dalam periode ini dan dibayar sebelum akhir periode.',
+                [
+                  _Bar(
+                    'Checkout',
+                    sales.checkouts,
+                    sales.checkouts,
+                    AdminTokens.infoDot,
+                  ),
+                  _Bar(
+                    'Lunas',
+                    sales.converted,
+                    sales.checkouts,
+                    AdminTokens.teal,
+                  ),
+                  if (sales.funnel case final funnel?) ...[
+                    const Divider(),
+                    const Text(
+                      'Kunjungan berurutan',
+                      style: AdminTokens.cardTitleStyle,
+                    ),
+                    for (final (i, label) in const [
+                      'Katalog',
+                      'Detail produk',
+                      'Keranjang',
+                      'Pembelian',
+                    ].indexed)
+                      _Bar(label, funnel[i], funnel.first, AdminTokens.teal),
+                  ] else
+                    const _Empty('Riwayat kunjungan katalog belum tersedia.'),
+                ],
+              ),
+              _Panel(
+                'Koleksi pilihan',
+                Icons.collections_bookmark_outlined,
+                'Jumlah kunjungan unik yang membuka tiap koleksi.',
+                [
+                  if (sales.collections case final clicks?)
+                    for (final (i, label) in const [
+                      'Seller Essentials',
+                      'Koleksi Hadiah',
+                      'Bundling Pilihan',
+                      'Saatnya Restock',
+                    ].indexed)
+                      _Bar(
+                        label,
+                        clicks[i],
+                        clicks.reduce((a, b) => a > b ? a : b),
+                        AdminTokens.teal,
+                      )
+                  else
+                    const _Empty(
+                      'Belum ada ringkasan klik yang dapat ditampilkan.',
+                    ),
+                ],
+              ),
+              _Panel(
+                'Rute dan kurir',
+                Icons.local_shipping_outlined,
+                'Hingga lima rute teratas berdasarkan kode kota dan pesanan lunas.',
+                [
+                  if (sales.corridors case final routes?)
+                    for (final route in routes)
+                      _Fact(
+                        '${route.origin} → ${route.destination} · ${route.courier.toUpperCase()}',
+                        '${route.count}',
+                      )
+                  else
+                    const _Empty('Belum ada rute dengan cakupan yang cukup.'),
+                ],
+              ),
+              _Panel(
+                'Pembelian ulang',
+                Icons.autorenew_rounded,
+                'Penjual yang kembali membeli kategori yang sama dalam 30 hari.',
+                [
+                  if (sales.retention case final counts?)
+                    _Fact(
+                      '${counts.last} dari ${counts.first} penjual',
+                      _percent(counts.last, counts.first),
+                    )
+                  else
+                    const _Empty('Riwayat pembelian ulang belum mencukupi.'),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
+}
+
+class _Grid extends StatelessWidget {
+  const _Grid({required this.children, this.maxColumns = 4});
+  final List<Widget> children;
+  final int maxColumns;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final limit = (box.maxWidth / (maxColumns == 4 ? 245 : 380) / scale)
+          .floor();
+      final cols = limit >= 4 && children.length == 4 && maxColumns == 4
+          ? 4
+          : limit >= 2
+          ? 2
+          : 1;
+      final width = (box.maxWidth - 14 * (cols - 1)) / cols;
+      return Wrap(
+        spacing: 14,
+        runSpacing: 14,
+        children: [
+          for (final item in children) SizedBox(width: width, child: item),
+        ],
+      );
+    },
+  );
+}
+
+class _Metric extends StatelessWidget {
+  const _Metric(this.label, this.value, this.hint, this.icon, this.color);
+  final String label, value, hint;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => AdminCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(label, style: AdminTokens.cardTitleStyle)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(value, style: AdminTokens.pageTitleStyle),
+        const SizedBox(height: 6),
+        Text(hint, style: AdminTokens.sectionSubtitleStyle),
+      ],
+    ),
+  );
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel(this.title, this.icon, this.description, this.children);
+  final String title, description;
+  final IconData icon;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => AdminCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: AdminTokens.teal, size: 21),
+            const SizedBox(width: 9),
+            Expanded(child: Text(title, style: AdminTokens.sectionTitleStyle)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(description, style: AdminTokens.sectionSubtitleStyle),
+        for (final child in children) ...[const SizedBox(height: 14), child],
+      ],
+    ),
+  );
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+  final String label, value;
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.spaceBetween,
+    spacing: 12,
+    runSpacing: 4,
+    children: [
+      Text(label, style: AdminTokens.pageSubtitleStyle),
+      Text(value, style: AdminTokens.cardTitleStyle),
+    ],
+  );
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar(this.label, this.count, this.total, this.color);
+  final String label;
+  final int count, total;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _Fact(label, '$count'),
+      const SizedBox(height: 6),
+      ExcludeSemantics(
+        child: LinearProgressIndicator(
+          value: total == 0 ? 0 : count / total,
+          color: color,
+          backgroundColor: AdminTokens.neutralBg,
+          borderRadius: BorderRadius.circular(4),
+          minHeight: 8,
+        ),
+      ),
+    ],
+  );
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty(this.text);
+  final String text;
+  @override
+  Widget build(BuildContext context) =>
+      Text('—  $text', style: AdminTokens.sectionSubtitleStyle);
 }

@@ -132,7 +132,7 @@ class _AdminProductListState extends State<AdminProductList> {
       eyebrow: 'Operasional Ongkirin',
       title: 'Produk',
       subtitle: widget.local
-          ? 'Katalog demo dari Supabase lokal beserta stok dan status tayang.'
+          ? 'Kelola harga, persediaan, dan status tayang produk.'
           : 'Kelola katalog kemasan, pantau stok tersedia, dan atur status tayang produk.',
       icon: Icons.inventory_2_rounded,
       gradient: const LinearGradient(
@@ -203,7 +203,7 @@ class _AdminProductListState extends State<AdminProductList> {
         phase: AdminReadPhase.empty,
         title: 'Belum ada produk',
         message: widget.local
-            ? 'Belum ada produk pada katalog demo yang dapat diakses.'
+            ? 'Belum ada produk pada katalog yang dapat diakses.'
             : 'Dataset terotorisasi kosong. Gunakan tombol Tambah produk (preview) untuk meninjau draft lokal.',
       ),
       _ => const AdminStatePanel(
@@ -227,7 +227,7 @@ class _AdminProductListState extends State<AdminProductList> {
         ? '0 dari ${allItems.length}'
         : '${start + 1}–${start + pageItems.length} dari ${items.length}';
     final rowLabel = widget.local
-        ? 'produk demo'
+        ? 'produk'
         : items.isEmpty
         ? 'referensi'
         : 'referensi · bukan inventaris aktif';

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../data/models/admin_read.dart';
@@ -32,6 +34,7 @@ class AdminLocalWorkspace extends StatefulWidget {
 
 class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
   AdminPreviewPage _page = AdminPreviewPage.dashboard;
+  int _days = 7;
   late Future<Widget> _content;
 
   @override
@@ -163,7 +166,44 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
           onSignOut: widget.onSignOut,
         );
       case AdminPreviewPage.analytics:
-        return const AdminAnalyticsView(phase: AdminReadPhase.unavailable);
+        final system = widget.capabilities.contains('ADM-ANALYTICS-SYSTEM');
+        final marketing = widget.capabilities.contains(
+          'ADM-ANALYTICS-MARKETING',
+        );
+        final days = _days;
+        final (
+          health,
+          sales,
+        ) = await (
+          system
+              ? _metrics(() => widget.repository.fetchSystemAnalytics(days))
+              : Future<AdminSystemMetrics?>.value(),
+          marketing
+              ? _metrics(() => widget.repository.fetchMarketingAnalytics(days))
+              : Future<AdminMarketingMetrics?>.value(),
+        ).wait.onError<ParallelWaitError>((error, stack) {
+          final failures = error.errors as (AsyncError?, AsyncError?);
+          if (failures.$1?.error == AdminReadFailure.authRequired ||
+              failures.$2?.error == AdminReadFailure.authRequired) {
+            throw AdminReadFailure.authRequired;
+          }
+          throw AdminReadFailure.unavailable;
+        });
+        return AdminAnalyticsView(
+          phase: system || marketing
+              ? AdminReadPhase.ready
+              : AdminReadPhase.denied,
+          system: health,
+          marketing: sales,
+          canReadSystem: system,
+          canReadMarketing: marketing,
+          days: days,
+          onRetryPreview: _reload,
+          onDaysChanged: (value) {
+            _days = value;
+            _reload();
+          },
+        );
       case AdminPreviewPage.about:
         return const AdminAboutView();
     }
@@ -227,7 +267,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const AdminStatePanel(
               phase: AdminReadPhase.loading,
-              title: 'Memuat data demo',
+              title: 'Memuat data',
               message: '',
             );
           }
@@ -243,7 +283,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
                 ? 'Sesi Admin berakhir'
                 : denied
                 ? 'Akses ditolak'
-                : 'Data demo belum dapat dimuat',
+                : 'Data belum dapat dimuat',
             message: denied
                 ? 'Server belum memberikan akses ke halaman ini.'
                 : '',

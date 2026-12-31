@@ -307,8 +307,8 @@ class _AdminLocalMutationState extends State<AdminLocalMutation> {
           const SizedBox(height: 12),
           Text(
             _archive
-                ? 'Produk akan disembunyikan dari toko demo. Pesanan lama tetap tersimpan. Produk dengan reservasi atau bundel aktif tidak dapat diarsipkan.'
-                : 'Produk akan tampil di toko demo. Pembelian tetap mengikuti stok yang tersedia.',
+                ? 'Produk akan disembunyikan dari toko. Pesanan lama tetap tersimpan. Produk dengan reservasi atau bundel aktif tidak dapat diarsipkan.'
+                : 'Produk akan tampil di toko. Pembelian tetap mengikuti stok yang tersedia.',
           ),
         ],
       );

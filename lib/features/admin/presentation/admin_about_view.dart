@@ -110,9 +110,9 @@ class AdminAboutView extends StatelessWidget {
         AdminEntrance(
           delayMs: 80,
           child: const AdminNoticeBanner(
-            title: 'Status koneksi',
+            title: 'Akses ruang kerja',
             message:
-                'Halaman admin saat ini berjalan dalam mode lokal tanpa panggilan ke layanan cloud, ongkir, maupun pembayaran. Seluruh aksi perubahan data akan aktif setelah backend siap.',
+                'Setiap operator memiliki izin tersendiri. Riwayat pesanan hanya dapat dibaca untuk menjaga keutuhan catatan pembayaran.',
             icon: Icons.cloud_sync_outlined,
             tone: AdminPillTone.teal,
           ),
@@ -129,19 +129,19 @@ class AdminAboutView extends StatelessWidget {
                   icon: Icons.inventory_2_outlined,
                   title: 'Katalog & Stok Aman',
                   body:
-                      'Stok tersedia dihitung dari stock dikurangi reserved_stock. Perubahan stok memakai transaksi terkunci di server.',
+                      'Stok tersedia adalah stok fisik setelah dikurangi jumlah yang sudah dipesan.',
                 ),
                 _AboutPillar(
                   icon: Icons.shield_outlined,
-                  title: 'Otorisasi Server-Side',
+                  title: 'Izin akses',
                   body:
-                      'Tampilan UI bukan bukti hak akses. Setiap endpoint produksi memvalidasi role dan sesi di server.',
+                      'Sistem memeriksa sesi dan izin Anda setiap kali Anda meminta data.',
                 ),
                 _AboutPillar(
                   icon: Icons.privacy_tip_outlined,
                   title: 'Privasi Transaksi',
                   body:
-                      'Data penerima (PII) disembunyikan secara default dan memerlukan izin terpisah sebelum dibuka.',
+                      'Nama dan kontak penerima tidak ditampilkan pada laporan pesanan.',
                 ),
                 _AboutPillar(
                   icon: Icons.devices_rounded,

@@ -44,10 +44,10 @@ class AdminStoreList extends StatelessWidget {
         AdminNoticeBanner(
           title: stores == null
               ? 'Data toko siap disambungkan'
-              : 'Toko demo dari Supabase lokal',
+              : 'Titik pengiriman aktif',
           message: stores == null
               ? 'Tampilan ini bekerja dalam mode baca saja tanpa memanggil kuota ongkir. Titik asal resmi dan koordinat akan muncul setelah layanan toko aktif.'
-              : 'Daftar ini berisi fasilitas demo yang disetujui server.',
+              : 'Lokasi ini digunakan untuk menghitung ongkir saat checkout.',
           icon: Icons.location_on_outlined,
         ),
         const SizedBox(height: 16),
@@ -68,14 +68,14 @@ class AdminStoreList extends StatelessWidget {
                 Color(0xFFE8F4FC),
                 Color(0xFF0369A1),
                 'Cakupan Wilayah',
-                'Memastikan area layanan aktif tervalidasi tanpa koordinat fiktif.',
+                'Periksa kecamatan dan kota asal setiap toko.',
               ),
               (
                 Icons.sync_rounded,
                 Color(0xFFFFF4DE),
                 Color(0xFFB45309),
                 'Sinkronisasi Layanan',
-                'Status kesiapan toko diperbarui otomatis tanpa menghabiskan kuota API.',
+                'Daftar toko dapat dibuka tanpa meminta tarif kurir.',
               ),
             ];
             if (cols == 1) {
@@ -146,8 +146,7 @@ class AdminStoreList extends StatelessWidget {
           AdminReadPhase.empty => const AdminStatePanel(
             phase: AdminReadPhase.empty,
             title: 'Belum ada toko aktif',
-            message:
-                'Belum ada node toko demo aktif yang tersedia untuk scope ini.',
+            message: 'Belum ada toko pengiriman aktif.',
           ),
           _ => const AdminStatePanel(
             phase: AdminReadPhase.unavailable,

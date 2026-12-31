@@ -25,17 +25,13 @@ void main() {
 
   runApp(
     MaterialApp(
-      title: 'Ongkirin Admin Lokal',
+      title: 'Ongkirin Admin',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       home: ready
           ? _LocalReview(origin: origin, publishableKey: key)
           : const Scaffold(
-              body: Center(
-                child: Text(
-                  'Konfigurasi review Supabase loopback belum tersedia.',
-                ),
-              ),
+              body: Center(child: Text('Ruang kerja belum tersedia.')),
             ),
     ),
   );
@@ -92,7 +88,7 @@ class _LocalReviewState extends State<_LocalReview> {
         if (mounted && _admitted && event.session == null) {
           setState(() {
             _admitted = false;
-            _error = 'Sesi Admin lokal telah berakhir.';
+            _error = 'Sesi Admin telah berakhir.';
           });
         }
       },
@@ -136,7 +132,7 @@ class _LocalReviewState extends State<_LocalReview> {
     final email = _email.text.trim();
     final password = _password.text;
     if (!_demo && (email.isEmpty || password.isEmpty)) {
-      setState(() => _error = 'Isi email dan kata sandi akun fixture.');
+      setState(() => _error = 'Isi email dan kata sandi akun operator.');
       return;
     }
     setState(() {
@@ -169,17 +165,17 @@ class _LocalReviewState extends State<_LocalReview> {
     } on AdminReadFailure catch (error) {
       return _rejectLogin(switch (error) {
         AdminReadFailure.forbidden =>
-          'Akses ditolak. Akun ini tidak memiliki capability Admin.',
+          'Akses ditolak. Akun ini tidak memiliki akses Admin.',
         AdminReadFailure.authRequired =>
-          'Sesi lokal berakhir. Masuk ulang untuk melanjutkan.',
+          'Sesi berakhir. Masuk ulang untuk melanjutkan.',
         AdminReadFailure.invalidResponse =>
-          'Respons Admin lokal tidak sesuai kontrak.',
+          'Respons Admin tidak sesuai kontrak.',
         _ => 'Akses Admin belum dapat diverifikasi.',
       });
     } on AuthException {
-      return _rejectLogin('Login lokal gagal. Coba masuk kembali.');
+      return _rejectLogin('Login gagal. Coba masuk kembali.');
     } catch (_) {
-      return _rejectLogin('Supabase lokal belum dapat dihubungi.');
+      return _rejectLogin('Layanan akun belum dapat dihubungi.');
     }
     if (!mounted) return;
     _password.clear();
@@ -242,14 +238,14 @@ class _LocalReviewState extends State<_LocalReview> {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Masuk Admin lokal',
+                    'Masuk Admin',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     _demo
-                        ? 'Data simulasi di komputer ini. Masuk sebagai operator demo untuk meninjau panel.'
-                        : 'Gunakan akun operator Supabase lokal untuk mengelola katalog demo.',
+                        ? 'Masuk untuk melihat pesanan, persediaan, dan kinerja toko.'
+                        : 'Gunakan akun operator untuk mengelola toko.',
                   ),
                   if (!_demo) ...[
                     const SizedBox(height: 20),
@@ -259,7 +255,7 @@ class _LocalReviewState extends State<_LocalReview> {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
-                        labelText: 'Email akun fixture',
+                        labelText: 'Email operator',
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -289,7 +285,7 @@ class _LocalReviewState extends State<_LocalReview> {
                       _busy
                           ? 'Memverifikasi…'
                           : _demo
-                          ? 'Masuk demo lokal'
+                          ? 'Masuk ke ruang kerja'
                           : 'Masuk',
                     ),
                   ),

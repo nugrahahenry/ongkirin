@@ -38,7 +38,7 @@ class AdminOwnProfile extends StatelessWidget {
         const AdminNoticeBanner(
           title: 'Otorisasi diverifikasi di server',
           message:
-              'Tampilan role pada aplikasi hanya membantu navigasi. Hak akses operasional produksi selalu diverifikasi ulang oleh server pada setiap permintaan.',
+              'Peran akun menentukan bagian toko yang dapat Anda lihat dan kelola.',
           icon: Icons.verified_user_outlined,
           tone: AdminPillTone.warning,
         ),
@@ -96,7 +96,7 @@ class AdminOwnProfile extends StatelessWidget {
                         AdminStatusPill(
                           label: profile == null
                               ? 'Menunggu verifikasi sesi'
-                              : 'Sesi lokal terverifikasi',
+                              : 'Sesi terverifikasi',
                           tone: profile == null
                               ? AdminPillTone.warning
                               : AdminPillTone.success,

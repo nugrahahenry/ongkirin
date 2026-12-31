@@ -14,6 +14,8 @@ String _date(DateTime time) =>
     DateFormat('dd/MM/yyyy · HH:mm').format(time.toLocal());
 
 String _courier(AdminOrder row) {
+  // The isolated cohort has no real courier. Keep its snapshots unchanged.
+  if (row.courier == 'Simulasi lokal' && row.service == 'Demo') return '—';
   final parts = [
     row.courier,
     row.service,
@@ -84,7 +86,7 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
     late final result = widget.repository.fetchOrderDetail(order.id);
     showAdminDrawer(
       context: context,
-      eyebrow: 'Supabase lokal · Baca saja',
+      eyebrow: 'Pesanan · Baca saja',
       title: 'Detail pesanan',
       body: Builder(
         builder: (_) => FutureBuilder<AdminSnapshot<AdminOrder>>(
@@ -320,7 +322,7 @@ class _OrderDetails extends StatelessWidget {
         _fact('Total', OngkirinFormatters.idr(row.total)),
         const Divider(),
         Text(
-          'Data lokal per ${_date(snapshot.asOf)}. Identitas dan alamat penerima disembunyikan.',
+          'Diperbarui ${_date(snapshot.asOf)}. Identitas dan alamat penerima disembunyikan.',
           style: AdminTokens.sectionSubtitleStyle,
         ),
       ],

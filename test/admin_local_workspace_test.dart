@@ -115,7 +115,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Supabase lokal · Baca saja'), findsOneWidget);
+      expect(find.text('Akses baca saja'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('Stok tersedia ≤ 7 unit.'), findsOneWidget);
 
@@ -124,7 +124,7 @@ void main() {
       expect(find.text('Mailer Fixture'), findsOneWidget);
       expect(find.text('Kardus Fixture'), findsOneWidget);
       expect(find.text('8 / 2 / 6'), findsNWidgets(2));
-      expect(find.text('1–2 dari 2 produk demo'), findsOneWidget);
+      expect(find.text('1–2 dari 2 produk'), findsOneWidget);
       expect(find.text('Tambah produk (preview)'), findsNothing);
       expect(find.text('Aksi'), findsNothing);
 

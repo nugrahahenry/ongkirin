@@ -336,7 +336,7 @@ class AdminPreviewShell extends StatelessWidget {
             ),
           ),
           const AdminStatusPill(
-            label: 'Ruang Kerja · Lokal',
+            label: 'Ruang kerja internal',
             tone: AdminPillTone.teal,
             compact: true,
           ),
@@ -474,7 +474,7 @@ class AdminPreviewShell extends StatelessWidget {
         content: Text(
           onSignOut == null
               ? 'Aksi keluar sesi produksi menunggu integrasi autentikasi server (ADM-AUTH / tahap A1).'
-              : 'Sesi Admin lokal ini akan diakhiri.',
+              : 'Sesi Anda di perangkat ini akan berakhir.',
         ),
         actions: [
           TextButton(

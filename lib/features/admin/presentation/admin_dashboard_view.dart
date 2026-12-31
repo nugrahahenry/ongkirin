@@ -45,12 +45,10 @@ class AdminDashboardView extends StatelessWidget {
           delayMs: 60,
           child: AdminNoticeBanner(
             title: localReview
-                ? (canManage
-                      ? 'Supabase lokal · Katalog demo'
-                      : 'Supabase lokal · Baca saja')
+                ? (canManage ? 'Pengelolaan katalog' : 'Akses baca saja')
                 : 'Status sinkronisasi data',
             message: localReview
-                ? 'Ringkasan berdasarkan izin Anda. Pesanan hanya mencakup data uji lokal. Tanda — berarti data belum tersedia.'
+                ? 'Gunakan menu Analitik untuk melihat penjualan, konversi checkout, dan kinerja layanan.'
                 : 'Seluruh ringkasan di bawah siap menampilkan angka langsung begitu layanan backend terhubung. Saat ini tidak ada angka simulasi yang ditampilkan.',
             icon: Icons.cloud_sync_outlined,
           ),
@@ -299,9 +297,9 @@ class AdminDashboardView extends StatelessWidget {
         children: [
           AdminSectionHeader(
             icon: Icons.checklist_rounded,
-            title: localReview ? 'Kesiapan produksi' : 'Kesiapan akses',
+            title: localReview ? 'Panduan operasional' : 'Kesiapan akses',
             subtitle: localReview
-                ? 'Aktivasi produksi menunggu persetujuan.'
+                ? 'Cara kerja akses dan persediaan toko.'
                 : 'Tahapan otorisasi layanan sebelum data aktif.',
             tint: const Color(0xFFFFF4DE),
             iconColor: const Color(0xFFB45309),
@@ -331,7 +329,7 @@ class AdminDashboardView extends StatelessWidget {
           _ReadinessRow(
             icon: Icons.storefront_outlined,
             title: 'Toko pengiriman',
-            subtitle: 'Titik asal terverifikasi tanpa koordinat fiktif.',
+            subtitle: 'Lokasi asal yang digunakan untuk perhitungan ongkir.',
             compact: compact,
           ),
         ],
@@ -376,12 +374,16 @@ class AdminDashboardView extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _quickLink(
-            icon: Icons.info_rounded,
+            icon: localReview ? Icons.insights_rounded : Icons.info_rounded,
             tint: const Color(0xFFF3EEFE),
             iconColor: const Color(0xFF6D28D9),
-            title: 'Tentang workspace',
-            subtitle: 'Standar keamanan, privasi, dan info sistem.',
-            onTap: () => onNavigate(AdminPreviewPage.about),
+            title: localReview ? 'Kinerja toko' : 'Tentang workspace',
+            subtitle: localReview
+                ? 'Lihat penjualan dan kinerja layanan.'
+                : 'Standar keamanan, privasi, dan info sistem.',
+            onTap: () => onNavigate(
+              localReview ? AdminPreviewPage.analytics : AdminPreviewPage.about,
+            ),
           ),
         ],
       ),

@@ -2,6 +2,40 @@ import 'order_detail.dart';
 
 typedef AdminSnapshot<T> = ({DateTime asOf, T data});
 
+typedef AdminSystemMetrics = ({
+  DateTime through,
+  int? critical,
+  int? threshold,
+  int reserved,
+  int review,
+  int paid,
+  int expired,
+  int requests,
+  int? latency,
+  int shipments,
+  int? shippingLatency,
+  int timeouts,
+});
+
+typedef AdminCorridor = ({
+  String origin,
+  String destination,
+  String courier,
+  int count,
+});
+
+typedef AdminMarketingMetrics = ({
+  DateTime through,
+  int checkouts,
+  int converted,
+  int sales,
+  int paidOrders,
+  List<int>? funnel,
+  List<int>? collections,
+  List<int>? retention,
+  List<AdminCorridor>? corridors,
+});
+
 typedef AdminStock = ({String id, int stock, int reserved, String revision});
 
 enum AdminAction { stock, create, edit, visibility }

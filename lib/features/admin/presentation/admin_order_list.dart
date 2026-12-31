@@ -70,7 +70,7 @@ class _AdminOrderListState extends State<AdminOrderList> {
         AdminNoticeBanner(
           title: 'Privasi transaksi',
           message: local
-              ? 'Hanya pesanan uji lokal. Data penerima disembunyikan. Status dibaca dari catatan pembayaran tanpa mengubah transaksi.'
+              ? 'Identitas penerima disembunyikan. Status pembayaran mengikuti catatan transaksi.'
               : 'Akses lintas pemilik belum diizinkan oleh kontrak existing. Status pembayaran harus diverifikasi server / Midtrans Sandbox.',
           icon: Icons.verified_user_outlined,
         ),

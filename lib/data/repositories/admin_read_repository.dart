@@ -30,6 +30,8 @@ enum _Operation {
   orderMetrics('ADM-METRICS-O', 'isolated_demo'),
   orderList('ADM-ORDER-L', 'isolated_demo'),
   orderDetail('ADM-ORDER-D', 'isolated_demo'),
+  systemAnalytics('ADM-ANALYTICS-SYSTEM', 'isolated_demo'),
+  marketingAnalytics('ADM-ANALYTICS-MARKETING', 'isolated_demo'),
   stockSnapshot('ADM-STOCK-GET', 'demo'),
   stock('ADM-STOCK', 'demo'),
   draftForm('ADM-CREATE-GET', 'demo'),
@@ -47,6 +49,7 @@ enum _Operation {
 
   String get route => switch (this) {
     orderMetrics || orderList || orderDetail => 'admin-orders-read-v1',
+    systemAnalytics || marketingAnalytics => 'admin-analytics-v1',
     stockSnapshot || stock => 'admin-stock-v1',
     metrics || catalog => 'admin-catalog-read-v2',
     capabilities || profile || stores => 'admin-read-v1',
@@ -375,6 +378,129 @@ class AdminReadRepository {
         ...changes,
       },
     );
+  }
+
+  Future<AdminSnapshot<AdminSystemMetrics>> fetchSystemAnalytics(int days) =>
+      _analytics(_Operation.systemAnalytics, days, (data, through) {
+        int? optional(String key) => _nullableCount(_field(data, key));
+        final critical = optional('critical_skus');
+        final threshold = optional('threshold');
+        final requests = _count(data['admin_samples']);
+        final latency = optional('admin_p95_ms');
+        final shipments = _count(data['shipping_samples']);
+        final timeouts = _count(data['shipping_timeouts']);
+        final shippingLatency = optional('shipping_p95_ms');
+        if ((critical != null && threshold == null) ||
+            timeouts > shipments ||
+            (requests == 0 && latency != null) ||
+            (shipments == timeouts && shippingLatency != null)) {
+          throw AdminReadFailure.invalidResponse;
+        }
+        return (
+          through: through,
+          critical: critical,
+          threshold: threshold,
+          reserved: _count(data['reserved_skus']),
+          review: _count(data['fulfillment_review']),
+          paid: _count(data['paid']),
+          expired: _count(data['expired']),
+          requests: requests,
+          latency: latency,
+          shipments: shipments,
+          timeouts: timeouts,
+          shippingLatency: shippingLatency,
+        );
+      });
+
+  Future<AdminSnapshot<AdminMarketingMetrics>> fetchMarketingAnalytics(
+    int days,
+  ) => _analytics(_Operation.marketingAnalytics, days, (data, through) {
+    List<int>? group(String name, int length) {
+      final value = _field(data, name);
+      if (value == null) return null;
+      if (value is! List || value.length != length) {
+        throw AdminReadFailure.invalidResponse;
+      }
+      final counts = List<int>.unmodifiable(value.map(_count));
+      for (var i = 0; i < length; i++) {
+        if (counts[i] < 10 ||
+            (name != 'collections' &&
+                i > 0 &&
+                counts[i - 1] - counts[i] < 10)) {
+          throw AdminReadFailure.invalidResponse;
+        }
+      }
+      return counts;
+    }
+
+    final checkouts = _count(data['checkouts']);
+    final converted = _count(data['converted']);
+    final rows = _field(data, 'corridors');
+    if (converted > checkouts ||
+        (rows != null && (rows is! List || rows.isEmpty || rows.length > 5))) {
+      throw AdminReadFailure.invalidResponse;
+    }
+    final routes = <AdminCorridor>[];
+    for (final row in (rows as List? ?? const [])) {
+      if (row is! List ||
+          row.length != 4 ||
+          _count(row[3]) < 10 ||
+          !RegExp(r'^\d{4}$').hasMatch(_text(row[0])) ||
+          !RegExp(r'^\d{4}$').hasMatch(_text(row[1])) ||
+          !const {
+            'jne',
+            'jnt',
+            'sicepat',
+            'pos',
+            'tiki',
+            'anteraja',
+            'wahana',
+            'ninja',
+            'lion',
+            'sap',
+            'ide',
+            'rex',
+          }.contains(row[2])) {
+        throw AdminReadFailure.invalidResponse;
+      }
+      routes.add((
+        origin: _text(row[0]),
+        destination: _text(row[1]),
+        courier: _text(row[2]),
+        count: _count(row[3]),
+      ));
+    }
+    return (
+      through: through,
+      checkouts: checkouts,
+      converted: converted,
+      sales: _count(data['sales_idr']),
+      paidOrders: _count(data['paid_orders']),
+      funnel: group('funnel', 4),
+      collections: group('collections', 4),
+      retention: group('retention', 2),
+      corridors: rows == null ? null : List<AdminCorridor>.unmodifiable(routes),
+    );
+  });
+
+  Future<AdminSnapshot<T>> _analytics<T>(
+    _Operation operation,
+    int days,
+    T Function(Map<String, dynamic>, DateTime) read,
+  ) async {
+    if (!const {7, 30, 90}.contains(days)) {
+      throw AdminReadFailure.invalidRequest;
+    }
+    return _request(operation, (data, _) {
+      final day = _text(data['through_day']);
+      final through = DateTime.tryParse('${day}T00:00:00Z');
+      if (data['window_days'] != days ||
+          through == null ||
+          through.toIso8601String().split('T').first != day) {
+        throw AdminReadFailure.invalidResponse;
+      }
+      return read(data, through);
+    }, fields: {'window_days': days});
   }
 
   Future<AdminSnapshot<T>> _request<T>(
