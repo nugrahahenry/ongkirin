@@ -35,8 +35,8 @@ export function run(bin, args, label, { input, env = {}, timeout = 180000 } = {}
   return result.stdout.trim();
 }
 
-function docker(args, label, input) {
-  return run("docker", ["--host",engine,...args], label, {input});
+export function docker(args, label, input, timeout) {
+  return run("docker", ["--host",engine,...args], label, {input,timeout});
 }
 
 export function sql(input, label, vars={}) {
@@ -52,27 +52,41 @@ function databaseQuery(container,input,label,vars={}) {
     "-v","ON_ERROR_STOP=1","-v","VERBOSITY=sqlstate",...args], label, input);
 }
 
+export const sdkCache=join(work,"supabase","functions","_shared","supabase_fixture_sdk.mjs");
+
+export function verifySdk(source) {
+  const data=source+(source.endsWith("export const createClient = supabase.createClient;\r\n")?
+    "":"export const createClient = supabase.createClient;\r\n");
+  return digest(data)==="fee35d04af6b88e2d577da0008b234ed258f09a76a918095c75167325d338b04" ? data : null;
+}
+
+export function cachedSdk(base=join(work,"supabase")) {
+  const dart=join(root,".dart_tool");
+  const sdk="functions/_shared/supabase_fixture_sdk.mjs";
+  const candidates=[
+    join(base,sdk),join(work,"supabase",sdk),process.env.ONGKIRIN_ADMIN_SDK_UMD,
+    join(root,"node_modules/@supabase/supabase-js/dist/umd/supabase.js"),
+    ...(existsSync(dart)?readdirSync(dart):[]).filter(name=>name.startsWith("ad05-")).flatMap(name=>[
+      join(dart,name,"supabase",sdk),join(dart,name,"vendor/package/dist/umd/supabase.js"),
+    ]),
+  ];
+  for (const path of candidates) {
+    if(!path || !existsSync(path)) continue;
+    const data=verifySdk(readFileSync(path,"utf8"));
+    if(data) return data;
+  }
+  return null;
+}
+
 function prepare(sandbox,base=join(work,"supabase")) {
   const put = (name, data) => {
     const target = join(base,name);
     mkdirSync(resolve(target,".."), {recursive:true});
     writeFileSync(target,data);
   };
-  // Edge runs on an internal network. Accept only the verified 2.112.3 offline bundle.
-  const dart=join(root,".dart_tool");
-  const sdk="functions/_shared/supabase_fixture_sdk.mjs";
-  const candidates=[
-    join(base,sdk),join(work,"supabase",sdk),process.env.ONGKIRIN_ADMIN_SDK_UMD,
-    join(root,"node_modules/@supabase/supabase-js/dist/umd/supabase.js"),
-    ...readdirSync(dart).filter(name=>name.startsWith("ad05-")).flatMap(name=>[
-      join(dart,name,"supabase",sdk),join(dart,name,"vendor/package/dist/umd/supabase.js"),
-    ]),
-  ];
-  const bundle=candidates.filter(path=>path && existsSync(path)).map(path=>
-    readFileSync(path,"utf8")+(path.endsWith(".mjs")?"":"export const createClient = supabase.createClient;\r\n")
-  ).find(data=>digest(data)==="fee35d04af6b88e2d577da0008b234ed258f09a76a918095c75167325d338b04");
-  if (!bundle) throw new Error("Cache SDK belum ada. Arahkan ONGKIRIN_ADMIN_SDK_UMD ke supabase-js 2.112.3 dist/umd/supabase.js.");
-  put(sdk,bundle);
+  const bundle=cachedSdk(base);
+  if (!bundle) throw new Error("SDK lokal belum siap. Jalankan node tool/admin-local.mjs --setup.");
+  put("functions/_shared/supabase_fixture_sdk.mjs",bundle);
   if (sandbox) {
     if (!tls.getCACertificates) throw new Error("Mode Sandbox memerlukan Node 24.");
     const roots=new Set([...tls.getCACertificates("default"),...tls.getCACertificates("system")]);
@@ -96,7 +110,13 @@ function jwt(role, secret) {
 
 function settings() {
   const exists = docker(["ps","-a","--filter","name=^/"+db+"$","--format","{{.Names}}"],"Docker Desktop Linux");
-  if (!exists) return [fresh(),fresh()];
+  if (!exists) {
+    const volumes=docker(["volume","ls","--format","{{.Name}}"],"Cek volume A5");
+    if(volumes.split(/\r?\n/).includes(project+"_data")) {
+      throw new Error("Volume A5 masih ada tanpa container DB. Pulihkan konfigurasi lokal lama dulu. Data tidak dihapus.");
+    }
+    return [fresh(),fresh(),true];
+  }
   const info=JSON.parse(docker(["inspect",db,"--format","{{json .Config}}"],"Periksa stack review"));
   if (info.Labels["com.docker.compose.project"]!==project) throw new Error("Nama stack sudah digunakan");
   return ["POSTGRES_PASSWORD","JWT_SECRET"].map(name=>{
@@ -165,7 +185,25 @@ function compose(config,...args){
 }
 
 export function stopStack() {
-  compose(composeConfig(...settings()),"--profile","sandbox","stop","-t","5");
+  const [password,secret]=settings();
+  compose(composeConfig(password,secret),"--profile","sandbox","stop","-t","5");
+}
+
+// The bare image needs the two Supabase service logins before Auth starts.
+// Only a fresh, uninitialized local database can pass both checks.
+function bootstrapDatabase(container) {
+  if(container!==db && !/^ongkirin-refund-[0-9a-f]{16}-db-1$/.test(container)) throw Error("Unexpected database target");
+  docker(["exec","-i",container,"psql","-XqAt","-U","supabase_admin","-d","postgres","-v","ON_ERROR_STOP=1"],
+    "Inisialisasi layanan database lokal",String.raw`\getenv initial POSTGRES_PASSWORD
+      begin;
+      do $$ begin
+        if inet_client_addr() is not null or to_regclass('review_local.migrations') is not null
+          or to_regclass('public.profiles') is not null or to_regclass('auth.sessions') is not null
+          then raise exception 'Expected fresh local database'; end if;
+      end $$;
+      alter role supabase_auth_admin password :'initial';
+      alter role authenticator password :'initial';
+      commit;`);
 }
 
 const wait = ms=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
@@ -209,13 +247,14 @@ export function startStack({sandbox=false}={}) {
   mkdirSync(work,{recursive:true});
   const providers=sandbox?sandboxProviders(parseEnv(readFileSync(join(root,"proxy/.env"),"utf8"))):null;
   prepare(sandbox);
-  const [password,secret]=settings();
+  const [password,secret,firstStart]=settings();
   const cfg=composeConfig(password,secret,sandbox);
   const up=(...services)=>compose(cfg,"up","--pull","never","-d",...services);
   console.log("Menyiapkan Supabase lokal di Docker…");
   try {
     up("db");
     ready(()=>docker(["exec",db,"pg_isready","-h","127.0.0.1","-U","postgres"],"Postgres").includes("accepting connections"),"Postgres");
+    if(firstStart) bootstrapDatabase(db);
     up("auth");
     ready(()=>sql("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
     migrate(sql);
@@ -273,16 +312,7 @@ export async function withRefundStack(test,{releaseSql}={}) {
   try {
     up("db");
     ready(()=>docker(["exec",container,"pg_isready","-h","127.0.0.1","-U","postgres"],"Postgres").includes("accepting connections"),"Postgres");
-    // The bare postgres image lacks the Supabase compose roles.sql hook.
-    // Initialize only the two fresh service logins, through the DB socket.
-    // Never target the persistent A5 database or put credentials in argv.
-    if (!/^ongkirin-refund-[0-9a-f]{16}-db-1$/.test(container)) throw new Error("Unexpected fixture target");
-    docker(["exec","-i",container,"psql","-XqAt","-U","supabase_admin","-d","postgres","-v","ON_ERROR_STOP=1"],
-      "Fixture service bootstrap",String.raw`\getenv initial POSTGRES_PASSWORD
-      begin;
-      alter role supabase_auth_admin password :'initial';
-      alter role authenticator password :'initial';
-      commit;`);
+    bootstrapDatabase(container);
     up("auth");
     ready(()=>query("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
     console.log("PASS local Auth schema");

@@ -9,11 +9,27 @@ Kalkulator ongkos kirim domestik Indonesia berbasis Flutter, RajaOngkir, Leaflet
 
 > 🚚 **Cek cepat. Bandingkan jelas. Pilih layanan yang paling masuk akal.**
 
-Untuk pengujian lewat internet, lihat [persiapan hosted dan daftar uji Diego](supabase/verification/hosted_pilot.md). Build lokal dengan sesi otomatis hanya untuk komputer pengembang.
-
 ## Jalankan toko dan Admin di komputer lokal
 
-Aktifkan Docker Desktop dengan Linux containers. Dari root repo jalankan
+Setiap komputer punya database, akun, pesanan dan saldo sendiri. Buka toko
+dan Admin pada komputer yang sama untuk melihat perubahan dari kedua sisi.
+Gunakan Node.js 24, Flutter dengan Dart 3.11.1 atau lebih baru, Chrome, tar dan
+Docker Desktop dalam mode Linux containers dengan Compose v2. Jalankan dari
+root repo setelah `git pull`. Tidak perlu login CLI Supabase atau memasukkan
+key proyek hosted.
+
+**Pertama kali di komputer baru**, jalankan perintah berikut. Dengan
+`--setup` kamu mengizinkan unduhan image Docker yang belum ada, SDK Supabase JS
+yang diverifikasi dan dependensi Flutter sesuai lockfile. Ini perlu internet.
+Jalankan ulang jika dependensi berubah. Jangan menyalin folder `.dart_tool`,
+volume database, sesi browser atau `.env` milik orang lain.
+
+```sh
+node tool/admin-local.mjs --setup
+node tool/admin-local.mjs --check
+```
+
+**Untuk membuka toko dan panel tanpa kunci eksternal** jalankan
 
 ```sh
 node tool/admin-local.mjs
@@ -26,14 +42,21 @@ Sesi pembeli dan operator berbeda. Katalog bersumber dari database lokal yang
 sama. Gunakan **Perbarui katalog** setelah stok diubah dari Admin.
 Data disimpan di volume Docker. Jangan masukkan identitas atau kata sandi asli.
 Secara bawaan checkout dan pembayaran nonaktif. Untuk menguji alur lengkap,
-hentikan runner aktif dengan `node tool/admin-local.mjs --stop`, lalu jalankan
+hentikan runner aktif dengan `node tool/admin-local.mjs --stop`. Jika
+`proxy/.env` belum ada, salin [contoh konfigurasi lokal](proxy/.env.template)
+ke `proxy/.env`. Pertahankan file yang sudah ada. Isi `RAJAONGKIR_API_KEY`,
+`MIDTRANS_ENVIRONMENT=sandbox` dan `MIDTRANS_SERVER_KEY` khusus Sandbox.
+Simpan kunci hanya di komputer tepercaya dan jangan masukkan ke Git.
 
 ```sh
+node tool/admin-local.mjs --check --with-sandbox
 node tool/admin-local.mjs --with-sandbox
 ```
 
-Mode ini memerlukan Node 24, konfigurasi Sandbox di `proxy/.env` dan kuota
-RajaOngkir. Gunakan hanya data sintetis dan simulator resmi Midtrans.
+Pemeriksaan memvalidasi format konfigurasi tanpa memakai kuota. Untuk tarif
+asli dan pembayaran uji tetap diperlukan internet, kuota RajaOngkir dan
+Midtrans Sandbox. Untuk Cek Ongkir saja, gunakan `--with-proxy` dengan
+kunci RajaOngkir. Gunakan hanya data sintetis dan simulator resmi Midtrans.
 Ikuti [langkah checkout dan verifikasi stok](supabase/verification/shop_admin_ux.md#checkout-sandbox).
 Untuk pesanan yang sudah lunas, ikuti [pengiriman dan konfirmasi penerimaan](supabase/verification/shop_admin_ux.md#pengiriman-dan-konfirmasi-penerimaan).
 Panduan yang sama menjelaskan [input resi](supabase/verification/shop_admin_ux.md#resi-dan-riwayat-pengiriman) dan [notifikasi untuk Admin dan pembeli](supabase/verification/shop_admin_ux.md#notifikasi-dalam-aplikasi).

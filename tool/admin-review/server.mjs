@@ -10,7 +10,7 @@ const mime={
   ".svg":"image/svg+xml", ".webp":"image/webp", ".css":"text/css", ".bin":"application/octet-stream",
 };
 
-export function reviewServer(web,session) {
+export function reviewServer(web,session,mode="local") {
   const dir=realpathSync(web);
   const issuing=new Set();
   return createServer(async (req,res)=>{
@@ -41,7 +41,10 @@ export function reviewServer(web,session) {
       }
     }
     if (req.method!=="GET" && req.method!=="HEAD") return end(405);
-    if (req.url==="/__review/health") return end(200,"ongkirin-admin-a5");
+    if (req.url==="/__review/health") {
+      res.setHeader("X-Ongkirin-Mode",mode);
+      return end(200,"ongkirin-admin-a5");
+    }
     serveAsset(dir,req,res,end);
   });
 }

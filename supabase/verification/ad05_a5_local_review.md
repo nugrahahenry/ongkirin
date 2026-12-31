@@ -51,6 +51,13 @@ pemohon. Jangan publikasikan server atau meneruskan port ke jaringan lain.
 
 ## Jalankan
 
+Di komputer baru jalankan `node tool/admin-local.mjs --setup` satu kali
+setelah memasang prasyarat. Perintah ini mengunduh hanya image yang belum
+tersedia dan SDK yang belum ada, lalu menjalankan `flutter pub get --enforce-lockfile`.
+Gunakan `node tool/admin-local.mjs --check` untuk pemeriksaan tanpa instalasi.
+Tambahkan `--with-sandbox` ke `--check` untuk memeriksa konfigurasi layanan.
+Perintah setup terpisah dari startup sehingga runner biasa tidak mengunduh dependensi.
+
 Dari root repo gunakan `node tool/admin-local.mjs`. Perintah itu menjalankan
 Docker Compose khusus `ongkirin-review-a5`, preflight database A1–A4 dan analitik, build
 Flutter Web terpisah dari aplikasi konsumen, pengujian akses, lalu Chrome.
@@ -66,7 +73,7 @@ Prasyarat pada komputer pengembangan Windows
 - Docker Desktop Linux dengan Compose. Lima image lokal yang dipakai beserta
   versinya tercantum di [composeConfig](../../tool/admin-local-stack.mjs).
   Runner menggunakan `--pull never` dan `--no-pub`.
-- Bundle UMD Supabase JS 2.112.3 dari cache pengujian AD-05 atau
+- Bundle UMD Supabase JS 2.112.3 dari `--setup`, cache pengujian AD-05 atau
   `node_modules/@supabase/supabase-js/dist/umd/supabase.js`. Di komputer lain
   `ONGKIRIN_ADMIN_SDK_UMD` bisa menunjuk file UMD tersebut. Runner memeriksa
   SHA-256 sebelum menjalankan salinan lokal. Cache di `.dart_tool` tidak ikut Git.
@@ -74,6 +81,12 @@ Prasyarat pada komputer pengembangan Windows
   Database, Auth, PostgREST dan Edge Admin hanya memakai jaringan Docker internal.
   Mode [checkout Sandbox](shop_admin_ux.md#checkout-sandbox) menambah satu layanan Edge
   terpisah tanpa port publik untuk permintaan tarif dan pembayaran uji.
+
+Saat volume pertama dibuat, runner menyiapkan login teknis Auth dan PostgREST
+sebelum memulai layanan. Langkah itu dilewati untuk instalasi yang sudah ada.
+Jika container DB terhapus sementara volumenya masih tersimpan, runner berhenti
+agar konfigurasi lama dapat dipulihkan. Gunakan `--stop` untuk berhenti secara
+normal. Hindari penghapusan volume bila ingin mempertahankan data.
 
 ## Batas dan data
 

@@ -5,6 +5,8 @@ import {request} from "node:http";
 import {join} from "node:path";
 import {composeConfig,root,site} from "../tool/admin-local-stack.mjs";
 import {reviewServer} from "../tool/admin-review/server.mjs";
+import {checkProviderFile,extractSdk,localImages} from "../tool/admin-review/setup.mjs";
+import {verifySdk} from "../tool/admin-local-stack.mjs";
 
 test("Only the A5 gateway publishes a port, exclusively on loopback",()=>{
   const {services,networks}=composeConfig("fixture","fixture");
@@ -15,8 +17,8 @@ test("Only the A5 gateway publishes a port, exclusively on loopback",()=>{
   assert.ok(services.edge.volumes.every(mount=>mount.read_only));
 });
 
-async function serve(t,session) {
-  const server=reviewServer(join(root,"web"),session);
+async function serve(t,session,mode) {
+  const server=reviewServer(join(root,"web"),session,mode);
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
   t.after(()=>server.close());
@@ -33,6 +35,30 @@ async function serve(t,session) {
 
 const endpoint="/__review/session";
 const headers={origin:site,"sec-fetch-site":"same-origin","x-ongkirin-review":"1"};
+
+test("First-run prerequisites stay local unless setup is explicitly selected",()=>{
+  const images=localImages();
+  assert.equal(images.length,5);
+  assert.ok(images.every(name=>/^(public\.ecr\.aws|ghcr\.io)\/supabase\/[\w-]+:v?[0-9.]+$/.test(name)));
+  assert.equal(verifySdk("unknown script"),null);
+  assert.throws(()=>extractSdk(Buffer.from("untrusted archive")),/Checksum/);
+  const example=join(root,"proxy",".env.template");
+  assert.doesNotThrow(()=>checkProviderFile({},example));
+  assert.throws(()=>checkProviderFile({sandbox:true},example),/Sandbox/);
+  assert.throws(()=>checkProviderFile({proxy:true},example),/RAJAONGKIR_API_KEY/);
+});
+
+test("Health distinguishes the local, shipping and Sandbox runners without opening a session",async t=>{
+  let count=0;
+  for (const mode of ["local","proxy","sandbox"]) {
+    const send=await serve(t,async()=>count++,mode);
+    const health=await send("/__review/health");
+    assert.equal(health.status,200);
+    assert.equal(health.headers["x-ongkirin-mode"],mode);
+    assert.equal(health.text,"ongkirin-admin-a5");
+  }
+  assert.equal(count,0);
+});
 
 test("Applicant login uses an independent A5 principal behind the same origin guard",async t=>{
   const send=await serve(t,async kind=>kind);
