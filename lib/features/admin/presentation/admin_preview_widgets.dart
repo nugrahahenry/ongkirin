@@ -592,13 +592,18 @@ class AdminPreviewMetricCard extends StatelessWidget {
       AdminReadPhase.denied => 'Akses ditolak',
       AdminReadPhase.error => 'Tidak dapat memuat',
       AdminReadPhase.empty => 'Nilai belum tersedia',
-      AdminReadPhase.unavailable => description ?? 'Kontrak belum tersedia',
+      AdminReadPhase.unavailable =>
+        description == null ? 'Kontrak belum tersedia' : 'Data belum tersedia',
       AdminReadPhase.ready =>
         available ? (description ?? 'Nilai preview') : 'Nilai tidak valid',
     };
     return AdminHoverCard(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 12 : 18),
       child: AnimatedSwitcher(
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topLeft,
+          children: [...previous, if (current != null) current],
+        ),
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
             : const Duration(milliseconds: 220),
@@ -634,36 +639,42 @@ class AdminPreviewMetricCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: iconTint,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(icon, size: 19, color: iconColor),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: iconTint,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(icon, size: 18, color: iconColor),
+                      ),
+                      Text(
+                        available ? '$value' : '—',
+                        style: const TextStyle(
+                          color: AdminTokens.ink,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Text(
                     label,
                     style: const TextStyle(
                       color: AdminTokens.ink,
-                      fontSize: 13.5,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    available ? '$value' : '—',
-                    style: const TextStyle(
-                      color: AdminTokens.ink,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     detail,
                     style: const TextStyle(

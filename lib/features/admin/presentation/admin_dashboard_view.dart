@@ -74,7 +74,7 @@ class AdminDashboardView extends StatelessWidget {
           box.maxWidth >= 650 &&
           MediaQuery.textScalerOf(context).scale(14) <= 20;
       return Container(
-        padding: EdgeInsets.all(roomy ? 24 : 16),
+        padding: EdgeInsets.all(roomy ? 20 : 14),
         decoration: BoxDecoration(
           color: AdminTokens.mintSoft,
           border: Border.all(color: AdminTokens.mintBorder),
@@ -93,39 +93,68 @@ class AdminDashboardView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    canManage ? 'Pengelolaan katalog' : 'Akses baca saja',
-                    style: const TextStyle(
-                      color: AdminTokens.tealDark,
-                      fontWeight: FontWeight.w700,
+                  Semantics(
+                    header: true,
+                    child: const Text(
+                      'Ringkasan operasional',
+                      style: TextStyle(
+                        fontSize: 23,
+                        height: 1.2,
+                        fontWeight: FontWeight.w800,
+                        color: AdminTokens.ink,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Ringkasan operasional',
-                    style: TextStyle(
-                      fontSize: 24,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800,
-                      color: AdminTokens.ink,
-                    ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 16,
+                        color: AdminTokens.tealDark,
+                      ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Katalog',
+                        style: TextStyle(
+                          color: AdminTokens.muted,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          canManage ? 'Akses kelola' : 'Akses baca saja',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AdminTokens.tealDark,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 10,
                     runSpacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AdminTokens.teal,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(44, 48),
+                      if (roomy || onShop == null)
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AdminTokens.teal,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(44, 48),
+                          ),
+                          onPressed: () =>
+                              onNavigate(AdminPreviewPage.products),
+                          icon: const Icon(
+                            Icons.inventory_2_outlined,
+                            size: 19,
+                          ),
+                          label: const Text('Buka katalog'),
                         ),
-                        onPressed: () => onNavigate(AdminPreviewPage.products),
-                        icon: const Icon(Icons.inventory_2_outlined, size: 19),
-                        label: const Text('Buka katalog'),
-                      ),
                       if (onShop != null)
                         OutlinedButton.icon(
                           onPressed: onShop,
@@ -142,7 +171,7 @@ class AdminDashboardView extends StatelessWidget {
                 ],
               ),
             ),
-            if (roomy) const _FloatingMascotBadge(size: 116),
+            if (roomy) const _FloatingMascotBadge(size: 104),
           ],
         ),
       );
@@ -322,7 +351,7 @@ class AdminDashboardView extends StatelessWidget {
       AdminPreviewMetricCard(
         label: 'Produk aktif',
         state: activeProductsState,
-        description: 'Jumlah produk dengan status aktif.',
+        description: 'Tayang di katalog.',
         icon: Icons.inventory_2_outlined,
         iconTint: AdminTokens.mintSoft,
         iconColor: AdminTokens.teal,
@@ -340,7 +369,7 @@ class AdminDashboardView extends StatelessWidget {
       AdminPreviewMetricCard(
         label: 'Menunggu pembayaran',
         state: pendingPaymentState,
-        description: 'Pesanan yang belum dibayar.',
+        description: 'Pesanan belum dibayar.',
         icon: Icons.schedule_rounded,
         iconTint: AdminTokens.warningBg,
         iconColor: AdminTokens.warningFg,
@@ -349,7 +378,7 @@ class AdminDashboardView extends StatelessWidget {
         label: localReview ? 'Tinjauan pengiriman' : 'Perlu fulfillment review',
         state: reviewFlagState,
         description: localReview
-            ? 'Pesanan yang ditandai untuk diperiksa.'
+            ? 'Pesanan perlu diperiksa.'
             : 'Flag fulfillment_review.',
         icon: Icons.shield_outlined,
         iconTint: AdminTokens.dangerBg,
@@ -360,18 +389,29 @@ class AdminDashboardView extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final cols = constraints.maxWidth >= 900 && scale < 1.5
+        final readableWidth = constraints.maxWidth / scale;
+        final cols = readableWidth >= 880
             ? 4
-            : constraints.maxWidth >= 460 && scale < 1.7
+            : readableWidth >= 328
             ? 2
             : 1;
-        const gap = 14.0;
-        final itemWidth = (constraints.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
+        final gap = constraints.maxWidth < 480 ? 10.0 : 14.0;
+        return Column(
           children: [
-            for (final card in cards) SizedBox(width: itemWidth, child: card),
+            for (var row = 0; row < cards.length; row += cols) ...[
+              if (row > 0) SizedBox(height: gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var col = 0; col < cols; col++) ...[
+                      if (col > 0) SizedBox(width: gap),
+                      Expanded(child: cards[row + col]),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -435,45 +475,55 @@ class AdminDashboardView extends StatelessWidget {
       );
     }
 
+    // Positive queues first, then unknown counts, then confirmed empty queues.
+    // Keep the same order within each group, including capped seller counts.
+    final tasks = [
+      if (onSellerReview != null)
+        (
+          Icons.storefront_outlined,
+          'Verifikasi seller',
+          sellerCount,
+          onSellerReview!,
+        ),
+      (
+        Icons.local_shipping_outlined,
+        'Periksa pengiriman',
+        reviewFlagState.value?.toString(),
+        () => onNavigate(AdminPreviewPage.orders),
+      ),
+      (
+        Icons.inventory_2_outlined,
+        'Periksa stok',
+        lowStockState.value?.toString(),
+        () => onNavigate(AdminPreviewPage.products),
+      ),
+      (
+        Icons.schedule_outlined,
+        'Pantau pembayaran',
+        pendingPaymentState.value?.toString(),
+        () => onNavigate(AdminPreviewPage.orders),
+      ),
+    ];
+    final ordered = [
+      ...tasks.where((item) => item.$3 != null && item.$3 != '0'),
+      ...tasks.where((item) => item.$3 == null),
+      ...tasks.where((item) => item.$3 == '0'),
+    ];
     return AdminCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const AdminSectionHeader(
             icon: Icons.checklist_rounded,
-            title: 'Perlu perhatian',
-            subtitle: 'Buka daftar untuk memeriksa rinciannya.',
+            title: 'Antrean kerja',
+            subtitle: 'Tugas yang menunggu ditampilkan lebih dulu.',
           ),
           const SizedBox(height: 8),
-          if (onSellerReview != null) ...[
-            task(
-              Icons.storefront_outlined,
-              'Verifikasi seller',
-              sellerCount,
-              onSellerReview!,
-            ),
-            const Divider(height: 1, color: AdminTokens.border),
+          for (final item in ordered) ...[
+            if (item != ordered.first)
+              const Divider(height: 1, color: AdminTokens.border),
+            task(item.$1, item.$2, item.$3, item.$4),
           ],
-          task(
-            Icons.local_shipping_outlined,
-            'Periksa pengiriman',
-            reviewFlagState.value?.toString(),
-            () => onNavigate(AdminPreviewPage.orders),
-          ),
-          const Divider(height: 1, color: AdminTokens.border),
-          task(
-            Icons.inventory_2_outlined,
-            'Periksa stok',
-            lowStockState.value?.toString(),
-            () => onNavigate(AdminPreviewPage.products),
-          ),
-          const Divider(height: 1, color: AdminTokens.border),
-          task(
-            Icons.schedule_outlined,
-            'Pantau pembayaran',
-            pendingPaymentState.value?.toString(),
-            () => onNavigate(AdminPreviewPage.orders),
-          ),
         ],
       ),
     );

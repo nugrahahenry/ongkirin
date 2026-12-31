@@ -4,7 +4,7 @@ import 'package:ongkirin/features/admin/presentation/admin_dashboard_view.dart';
 import 'package:ongkirin/features/admin/presentation/admin_preview_state.dart';
 
 void main() {
-  for (final width in [320.0, 768.0, 1440.0]) {
+  for (final width in [320.0, 390.0, 768.0, 1440.0]) {
     testWidgets(
       'Operational dashboard distinguishes unavailable and zero, $width',
       (tester) async {
@@ -49,6 +49,15 @@ void main() {
         expect(find.text('Tidak ada antrean'), findsOneWidget);
         expect(find.text('Jumlah belum tersedia'), findsOneWidget);
         expect(find.text('25+ menunggu tindak lanjut'), findsOneWidget);
+        expect(find.text('Data belum tersedia'), findsOneWidget);
+        expect(find.text('0'), findsOneWidget);
+        double top(String label) => tester.getTopLeft(find.text(label)).dy;
+        expect(top('Pantau pembayaran'), lessThan(top('Periksa pengiriman')));
+        expect(top('Periksa pengiriman'), lessThan(top('Periksa stok')));
+        if (width == 390) {
+          expect(top('Produk aktif'), top('Stok menipis'));
+          expect(top('Antrean kerja'), lessThan(844));
+        }
         for (final label in [
           'Lihat toko',
           'Verifikasi seller',
