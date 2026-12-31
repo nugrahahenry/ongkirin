@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:ongkirin/core/config/supabase_config.dart';
 import 'package:ongkirin/core/theme/app_theme.dart';
+import 'package:ongkirin/core/widgets/asset_artwork.dart';
+import 'package:ongkirin/data/models/cart_item.dart';
 import 'package:ongkirin/data/models/catalog_category.dart';
 import 'package:ongkirin/data/models/catalog_page.dart';
 import 'package:ongkirin/data/models/catalog_query.dart';
@@ -17,6 +19,7 @@ import 'package:ongkirin/data/services/supabase_rest_service.dart';
 import 'package:ongkirin/features/catalog/catalog_controller.dart';
 import 'package:ongkirin/features/catalog/catalog_screen.dart';
 import 'package:ongkirin/features/commerce/commerce_controller.dart';
+import 'package:ongkirin/features/home/home_landing_screen.dart';
 
 class _Catalog implements CatalogRepository {
   List<Product> items = [];
@@ -51,6 +54,140 @@ Product _sku(String id, {bool active = true}) => Product(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('only the matching public gallery cover is shared with the cart', () {
+    const origin = 'http://127.0.0.1:56821';
+    const cover = '$origin/storage/v1/object/public/products/cover.webp';
+    final row = <String, dynamic>{
+      'id': 'item',
+      'product_images': [
+        {'product_id': 'item', 'image_url': cover},
+      ],
+    };
+    Product parse() => Product.fromJson(row, galleryOrigin: origin);
+    expect(parse().imageUrl, cover);
+    expect(
+      CartItem.fromJson({
+        'product': row,
+      }, galleryOrigin: origin).product?.imageUrl,
+      cover,
+    );
+    expect(Product.fromJson(row).imageUrl, isNull);
+    row['image_url'] = 'https://example.invalid/primary.webp';
+    expect(parse().imageUrl, row['image_url']);
+    row['image_url'] = ' ';
+    row['id'] = 'other';
+    expect(parse().imageUrl, isNull);
+    row['id'] = 'item';
+    for (final image in [
+      null,
+      'file:///private',
+      '$cover?token=value',
+      'https://example.invalid/storage/v1/object/public/photo.webp',
+      '$origin/storage/v1/object/sign/private/image.webp',
+    ]) {
+      row['product_images'] = [
+        {'product_id': 'item', 'image_url': image},
+      ];
+      expect(parse().imageUrl, isNull);
+    }
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'Home separates editorial kit artwork from real products at ${scale}x',
+      (tester) async {
+        tester.view.physicalSize = Size(scale == 1 ? 390 : 320, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final source = _Catalog()
+          ..items = [
+            _sku('PKG-019'),
+            for (final (sku, slug, name) in [
+              ('PKG-028', 'seller-starter-kit', 'Seller Starter Kit'),
+              ('PKG-029', 'safe-shipping-kit', 'Safe Shipping Kit'),
+              ('PKG-030', 'special-gift-kit', 'Changed by operator'),
+            ])
+              Product(
+                id: sku,
+                sku: sku,
+                slug: slug,
+                name: name,
+                description: '',
+                price: 100,
+                stock: 1,
+                imageUrl: null,
+                isActive: true,
+                isDemo: true,
+                isBundle: true,
+              ),
+          ];
+        final controller = CatalogController(repository: source);
+        final service = SupabaseRestService();
+        final commerce = CommerceController(service: service);
+        addTearDown(controller.dispose);
+        addTearDown(service.close);
+        addTearDown(commerce.dispose);
+        await controller.initialize();
+        String? collection;
+        Product? opened;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: HomeLandingScreen(
+                catalogController: controller,
+                commerceController: commerce,
+                onOpenCommerce: (value) => collection = value,
+                onOpenAccount: () {},
+                onOpenProduct: (value) => opened = value,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final scroll = find.byType(Scrollable).first;
+        await tester.scrollUntilVisible(
+          find.text('Seller Starter Kit'),
+          190,
+          scrollable: scroll,
+        );
+        await tester.pumpAndSettle();
+        final cards = tester
+            .widgetList<AssetArtwork>(find.byType(AssetArtwork))
+            .map((a) => a.assetPath)
+            .whereType<String>()
+            .where((p) => p.contains('/collection-'));
+        expect(
+          cards,
+          SupabaseConfig.localShop
+              ? [
+                  'assets/campaigns/collection-seller-starter-kit-512-opt.webp',
+                  'assets/campaigns/collection-safe-shipping-kit-512-opt.webp',
+                ]
+              : isEmpty,
+        );
+        expect(
+          find.text('Ilustrasi paket'),
+          findsNWidgets(SupabaseConfig.localShop ? 2 : 0),
+        );
+        await tester.tap(find.text('Seller Starter Kit'));
+        expect(opened?.sku, 'PKG-028');
+        expect(opened?.imageUrl, isNull);
+        await tester.scrollUntilVisible(
+          find.text('Produk unggulan'),
+          160,
+          scrollable: scroll,
+        );
+        await tester.ensureVisible(find.text('Lihat semua').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lihat semua').last);
+        expect(collection, 'produk-unggulan');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   test(
     'catalog never sends a stale bearer while restoring an expired buyer',
     () async {

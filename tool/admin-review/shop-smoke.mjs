@@ -24,7 +24,9 @@ export async function smokeShop(key,buyer,other) {
   await call("products",buyer,{},405);
   await call("cart_items",buyer,null,422,"DELETE");
   await call("rpc/increment_cart_item",null,null,204,"OPTIONS");
-  const products=await call("products?select=id,stock,reserved_stock&is_active=eq.true&is_bundle=eq.false");
+  const products=await call("products?select=id,stock,reserved_stock,product_images(product_id,image_url)&is_active=eq.true&is_bundle=eq.false&product_images.order=sort_order.asc,id.asc&product_images.limit=1");
+  need(products.every(p=>Array.isArray(p.product_images) && p.product_images.length<=1 &&
+    p.product_images.every(image=>image.product_id===p.id)),"sampul galeri katalog");
   const product=products.find(row=>row.stock-row.reserved_stock>0);
   need(product,"tidak ada barang tersedia");
   const profile=await call("profiles?select=id,role",buyer);
@@ -33,8 +35,9 @@ export async function smokeShop(key,buyer,other) {
     need((await call(path+"?select=id",buyer)).length===0,"isolasi "+path);
   }
   await call("rpc/increment_cart_item",buyer,{p_product_id:product.id,p_quantity:1});
-  const items=await call("cart_items?select=id,quantity,product:products(id)",buyer);
+  const items=await call("cart_items?select=id,quantity,product:products(id,product_images(product_id,image_url))&product.product_images.order=sort_order.asc,id.asc&product.product_images.limit=1",buyer);
   need(items.length===1 && items[0].product.id===product.id && items[0].quantity===1,"isi keranjang");
+  need(JSON.stringify(items[0].product.product_images)===JSON.stringify(product.product_images),"sampul keranjang");
   const id=items[0].id;
   try {
     need(!(await call("cart_items?select=id",other)).some(row=>row.id===id),"pemisahan akun");

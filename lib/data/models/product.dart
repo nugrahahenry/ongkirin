@@ -45,7 +45,7 @@ class Product {
     this.createdAt,
   });
 
-  factory Product.fromJson(Map<String, dynamic> json) {
+  factory Product.fromJson(Map<String, dynamic> json, {String? galleryOrigin}) {
     final parsedPrice = _nonNegativeInt(json['price']);
     final parsedStock = _nonNegativeInt(json['stock']);
     final reservationFieldPresent = json.containsKey('reserved_stock');
@@ -60,7 +60,9 @@ class Product {
       description: '${json['description'] ?? ''}',
       price: parsedPrice ?? 0,
       stock: parsedStock ?? 0,
-      imageUrl: _stringOrNull(json['image_url']),
+      imageUrl:
+          _stringOrNull(json['image_url']) ??
+          _galleryCover(json, galleryOrigin),
       isActive: json['is_active'] as bool? ?? true,
       sku: _stringOrNull(json['sku']),
       categoryId: _stringOrNull(json['category_id']),
@@ -77,6 +79,33 @@ class Product {
       isDemo: json['is_demo'] as bool? ?? false,
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
     );
+  }
+
+  // The embedded gallery is limited to the first image by PostgREST.
+  // A cover must belong to this product and a public, trusted image path.
+  static String? _galleryCover(Map<String, dynamic> json, String? origin) {
+    final images = json['product_images'];
+    if (origin == null || images is! List || images.length != 1) return null;
+    final row = images.first;
+    if (row is! Map ||
+        _stringOrNull(json['id']) == null ||
+        row['product_id'] != json['id'] ||
+        row['image_url'] is! String) {
+      return null;
+    }
+    final uri = Uri.tryParse((row['image_url'] as String).trim());
+    if (uri == null ||
+        !uri.isScheme('http') && !uri.isScheme('https') ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.origin != origin ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        !uri.path.startsWith('/storage/v1/object/public/') ||
+        uri.pathSegments.last.isEmpty) {
+      return null;
+    }
+    return uri.toString();
   }
 
   Product copyWith({CatalogCategory? category}) {

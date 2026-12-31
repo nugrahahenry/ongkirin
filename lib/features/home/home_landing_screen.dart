@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/config/supabase_config.dart';
+import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
@@ -652,29 +654,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Jelajahi kategori',
-                style: TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.3,
-                  height: 1.2,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => widget.onOpenCommerce(null),
-              child: const Text(
-                'Lihat semua',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
+        _sectionHeading('Jelajahi kategori', null),
         const SizedBox(height: AppSpacing.xs),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -720,6 +700,36 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
     );
   }
 
+  Widget _sectionHeading(String title, String? collectionId) {
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpacing.sm,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.navy900,
+              fontSize: 18.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.3,
+              height: 1.2,
+            ),
+          ),
+          TextButton(
+            onPressed: () => widget.onOpenCommerce(collectionId),
+            child: const Text(
+              'Lihat semua',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCollections() {
     final sellerEssentials = EditorialCollections.byId('seller-essentials');
     final bundlingProducts = catalog
@@ -736,29 +746,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             const SizedBox(height: AppSpacing.xl),
         ],
         if (bundlingProducts.isNotEmpty) ...[
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Bundling Pilihan',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 18.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.3,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => widget.onOpenCommerce('bundling-pilihan'),
-                child: const Text(
-                  'Lihat semua',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                ),
-              ),
-            ],
-          ),
+          _sectionHeading('Bundling Pilihan', 'bundling-pilihan'),
           const SizedBox(height: AppSpacing.sm),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -928,6 +916,24 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
   }
 
   Widget _buildBundleCard(Product product, Color color) {
+    // These are collection illustrations. Never propagate them to product
+    // photos, the detail gallery, the cart, or purchase snapshots.
+    final illustration =
+        SupabaseConfig.localShop &&
+            product.isDemo &&
+            product.isBundle &&
+            product.imageUrl == null
+        ? switch ((product.sku, product.slug, product.name)) {
+            ('PKG-028', 'seller-starter-kit', 'Seller Starter Kit') ||
+            ('PKG-029', 'safe-shipping-kit', 'Safe Shipping Kit') ||
+            (
+              'PKG-030',
+              'special-gift-kit',
+              'Special Gift Kit',
+            ) => 'assets/campaigns/collection-${product.slug}-512-opt.webp',
+            _ => null,
+          }
+        : null;
     return SizedBox(
       width: 160,
       child: Card(
@@ -940,7 +946,18 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AspectRatio(aspectRatio: 1.25, child: _productArtwork(product)),
+                AspectRatio(
+                  aspectRatio: 1.25,
+                  child: illustration == null
+                      ? _productArtwork(product)
+                      : AssetArtwork(
+                          assetPath: illustration,
+                          decorative: true,
+                          fit: BoxFit.contain,
+                          fallbackBuilder: (_) =>
+                              _bundleArtworkPlaceholder(product),
+                        ),
+                ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   product.name,
@@ -952,10 +969,20 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Bundling pilihan',
-                  style: TextStyle(color: AppColors.slate500, fontSize: 12),
+                Text(
+                  product.hasValidPrice
+                      ? OngkirinFormatters.idr(product.price)
+                      : 'Harga belum tersedia',
+                  style: const TextStyle(
+                    color: AppColors.teal700,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
+                if (illustration != null)
+                  const Text(
+                    'Ilustrasi paket',
+                    style: TextStyle(color: AppColors.navy900, fontSize: 12),
+                  ),
               ],
             ),
           ),
@@ -1006,28 +1033,9 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                curated.isEmpty ? 'Pilihan toko' : 'Produk unggulan',
-                style: TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 18.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.3,
-                  height: 1.2,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => widget.onOpenCommerce(null),
-              child: const Text(
-                'Lihat semua',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-            ),
-          ],
+        _sectionHeading(
+          curated.isEmpty ? 'Pilihan toko' : 'Produk unggulan',
+          curated.isEmpty ? null : 'produk-unggulan',
         ),
         const SizedBox(height: AppSpacing.sm),
         LayoutBuilder(

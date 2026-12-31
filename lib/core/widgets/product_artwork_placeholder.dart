@@ -29,6 +29,21 @@ class ProductArtworkPlaceholder extends StatelessWidget {
   }
 
   static IconData _iconFor(String name) {
+    if (name.endsWith(' kit')) {
+      return Icons.all_inbox_rounded;
+    }
+    if (name.contains('timbangan')) return Icons.scale_outlined;
+    if (name.contains('cutter')) return Icons.content_cut_rounded;
+    if (name.contains('card set')) return Icons.contact_mail_outlined;
+    if (name.contains('gift') || name.contains('ribbon')) {
+      return Icons.card_giftcard_rounded;
+    }
+    if (name.contains('paper bag')) return Icons.shopping_bag_outlined;
+    if (name.contains('paper') ||
+        name.contains('kertas') ||
+        name.contains('sheet')) {
+      return Icons.layers_outlined;
+    }
     if (name.contains('printer') || name.contains('thermal')) {
       return Icons.print_outlined;
     }
@@ -45,6 +60,7 @@ class ProductArtworkPlaceholder extends StatelessWidget {
     }
     if (name.contains('label') ||
         name.contains('stiker') ||
+        name.contains('sticker') ||
         name.contains('branding')) {
       return Icons.sell_outlined;
     }

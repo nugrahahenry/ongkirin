@@ -353,6 +353,11 @@ class SupabaseRestService {
         .toList();
   }
 
+  static const _coverSelect = ',product_images(product_id,image_url)';
+  static const _galleryOrigin = SupabaseConfig.localShop
+      ? SupabaseConfig.projectUrl
+      : null;
+
   Future<CatalogRemotePage> fetchCatalogProducts({int limit = 1000}) async {
     final extendedSelect =
         'id,name,slug,description,price,stock,reserved_stock,image_url,'
@@ -531,9 +536,14 @@ class SupabaseRestService {
     required int limit,
     required bool extendedSchema,
   }) async {
+    final includeCover = SupabaseConfig.localShop && extendedSchema;
     final response = await client.get(
       SupabaseConfig.restUri('products', {
-        'select': select,
+        'select': includeCover ? '$select$_coverSelect' : select,
+        if (includeCover) ...{
+          'product_images.order': 'sort_order.asc,id.asc',
+          'product_images.limit': '1',
+        },
         'is_active': 'eq.true',
         'order': 'created_at.desc,id.asc',
         'limit': '${limit.clamp(1, 1000)}',
@@ -542,7 +552,7 @@ class SupabaseRestService {
     );
     final products = _decodeList(response)
         .whereType<Map<String, dynamic>>()
-        .map(Product.fromJson)
+        .map((row) => Product.fromJson(row, galleryOrigin: _galleryOrigin))
         .toList(growable: false);
     final total = _parseContentRangeTotal(response.headers['content-range']);
     final requestedLimit = limit.clamp(1, 1000);
@@ -708,14 +718,20 @@ class SupabaseRestService {
     await _ensureSignedIn();
     final response = await client.get(
       SupabaseConfig.restUri('cart_items', {
-        'select': '*,product:products(*)',
+        if (SupabaseConfig.localShop) ...{
+          'select': '*,product:products(*$_coverSelect)',
+          'product.product_images.order': 'sort_order.asc,id.asc',
+          'product.product_images.limit': '1',
+        } else
+          'select': '*,product:products(*)',
         'order': 'created_at.asc',
       }),
       headers: _authHeaders,
     );
-    return _decodeList(
-      response,
-    ).whereType<Map<String, dynamic>>().map(CartItem.fromJson).toList();
+    return _decodeList(response)
+        .whereType<Map<String, dynamic>>()
+        .map((row) => CartItem.fromJson(row, galleryOrigin: _galleryOrigin))
+        .toList();
   }
 
   Future<List<OrderSummary>> fetchOrders() async {

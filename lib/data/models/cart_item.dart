@@ -13,14 +13,17 @@ class CartItem {
     this.product,
   });
 
-  factory CartItem.fromJson(Map<String, dynamic> json) {
+  factory CartItem.fromJson(
+    Map<String, dynamic> json, {
+    String? galleryOrigin,
+  }) {
     final rawProduct = json['product'];
     return CartItem(
       id: '${json['id'] ?? ''}',
       productId: '${json['product_id'] ?? ''}',
       quantity: (json['quantity'] as num?)?.toInt() ?? 0,
       product: rawProduct is Map<String, dynamic>
-          ? Product.fromJson(rawProduct)
+          ? Product.fromJson(rawProduct, galleryOrigin: galleryOrigin)
           : null,
     );
   }
