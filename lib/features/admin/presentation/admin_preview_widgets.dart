@@ -602,7 +602,7 @@ class AdminPreviewMetricCard extends StatelessWidget {
       child: AnimatedSwitcher(
         layoutBuilder: (current, previous) => Stack(
           alignment: Alignment.topLeft,
-          children: [...previous, if (current != null) current],
+          children: [...previous, ?current],
         ),
         duration: MediaQuery.disableAnimationsOf(context)
             ? Duration.zero
