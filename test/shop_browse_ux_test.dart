@@ -1,6 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:ongkirin/core/config/supabase_config.dart';
 import 'package:ongkirin/core/theme/app_theme.dart';
 import 'package:ongkirin/data/models/catalog_category.dart';
 import 'package:ongkirin/data/models/catalog_page.dart';
@@ -45,6 +51,54 @@ Product _sku(String id, {bool active = true}) => Product(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'catalog never sends a stale bearer while restoring an expired buyer',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'supabase_access_token': 'expired',
+        'supabase_refresh_token': 'refresh-fixture',
+        'supabase_user_id': 'shopper',
+        'supabase_expires_at': DateTime.utc(2020).toIso8601String(),
+      });
+      final started = Completer<void>();
+      final pending = Completer<http.Response>();
+      final auth = <String?>[];
+      final service = SupabaseRestService(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/auth/v1/token')) {
+            started.complete();
+            return pending.future;
+          }
+          auth.add(request.headers['authorization']);
+          return http.Response('[]', 200);
+        }),
+      );
+      addTearDown(service.close);
+      final restore = service.restoreSession();
+      if (!SupabaseConfig.isConfigured) {
+        await restore;
+        expect(service.session, isNull);
+        return;
+      }
+      await started.future.timeout(const Duration(seconds: 2));
+      expect(service.isSignedIn, isFalse);
+      await service.fetchProducts();
+      pending.complete(
+        http.Response(
+          jsonEncode({
+            'user_id': 'shopper',
+            'access_token': 'fresh',
+            'refresh_token': 'next-fixture',
+          }),
+          200,
+        ),
+      );
+      await restore;
+      await service.fetchProducts();
+      expect(auth, [null, 'Bearer fresh']);
+      expect(service.session?.userId, 'shopper');
+    },
+  );
   for (final expired in [false, true]) {
     test('Stored session notifies cart listeners, expired=$expired', () async {
       FlutterSecureStorage.setMockInitialValues({

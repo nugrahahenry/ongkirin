@@ -92,19 +92,20 @@ class SupabaseRestService {
     }
     final accessToken = await storage.read(key: _accessTokenKey);
     if (accessToken == null || accessToken.isEmpty) return;
-    _session = SupabaseSession.fromStored(
+    final stored = SupabaseSession.fromStored(
       accessToken: accessToken,
       refreshToken: await storage.read(key: _refreshTokenKey),
       userId: await storage.read(key: _userIdKey),
       email: await storage.read(key: _emailKey),
       expiresAt: _parseStoredExpiry(await storage.read(key: _expiresAtKey)),
     );
-    if (!_session!.isExpired) {
-      // Restore the same account listeners as sign-in, including the cart badge.
-      _sessionChanges.add(_session);
-    } else if (_session!.refreshToken != null) {
+    // Home can request the public catalog while Auth refreshes. Never expose
+    // an expired bearer to that request or to the order detail controller.
+    if (!stored.isExpired) {
+      _setSession(stored);
+    } else if (stored.refreshToken != null) {
       try {
-        await refreshSession();
+        await _refreshStoredSession(stored.refreshToken);
       } on SupabaseRestException {
         await _clearSession();
       }
@@ -219,6 +220,10 @@ class SupabaseRestService {
     }
     final refreshToken =
         _session?.refreshToken ?? await storage.read(key: _refreshTokenKey);
+    return _refreshStoredSession(refreshToken);
+  }
+
+  Future<SupabaseSession> _refreshStoredSession(String? refreshToken) async {
     if (refreshToken == null || refreshToken.isEmpty) {
       throw const SupabaseRestException(
         'Sesi sudah berakhir. Silakan masuk lagi.',
