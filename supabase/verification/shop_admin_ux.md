@@ -124,6 +124,64 @@ identitas pembeli dan identitas transaksi pembayaran tidak masuk dalam feed.
 Kejadian `processing`, `shipped`, `waybill` atau `completed` disusun dari
 catatan transaksi. Resi saat kirim tidak menghasilkan notifikasi ganda.
 
+## Pembatalan pesanan dan pengembalian stok
+
+Gunakan [Toko](http://127.0.0.1:5194/?shop=1) dan [Admin](http://127.0.0.1:5194/)
+di runner A5 yang sama. Di **Pesanan**, cocokkan nomor nota sebelum memilih tindakan.
+Pesanan di luar kelompok checkout A5 yang terverifikasi tetap hanya-baca.
+
+| Kondisi saat server memeriksa | Tindakan di detail pesanan | Dampak |
+| --- | --- | --- |
+| Belum dibayar, sesi belum pernah dimulai | Pembeli atau Admin memilih **Batalkan pesanan** | Reservasi dilepas, stok fisik tetap, keranjang tetap, nota ditutup |
+| Sesi sudah dimulai atau ada jejak pembayaran | Periksa status pembayaran | Tidak ada pelepasan stok manual. Penolakan satu percobaan bayar tidak menutup seluruh sesi |
+| Lunas, masih Diproses | Pembeli memilih **Ajukan pembatalan** satu kali | Pengiriman ditahan, stok belum berubah |
+| Pengajuan terbuka | Admin membuka notifikasi atau detail lalu memilih **Tolak pembatalan** | Stok tetap dan paket dapat dikirim |
+| Pengajuan terbuka, paket belum diserahkan | Admin memilih **Setujui pembatalan** | Pesanan Dibatalkan, stok fisik kembali satu kali, dana harus ditindaklanjuti |
+| Dikirim, Selesai, ditandai untuk tinjauan atau bukti tidak cocok | Tidak ada tindakan pembatalan | Tidak ada perubahan stok |
+
+Konfirmasi pembatalan bersifat permanen. Gunakan pesanan terpisah untuk uji persetujuan
+dan penolakan. Perbarui detail ketika berpindah tab. Notifikasi mengikuti pengajuan
+dan keputusan. Pada filter **Dibatalkan**, Admin perlu menindaklanjuti pesanan
+bertanda **Lunas · Tindak lanjuti pengembalian dana**. Catatan pembayaran asli dan
+nota lunas tetap ada. Alur ini tidak mengirim refund ke Midtrans atau mengonfirmasi
+bahwa dana sudah diterima pembeli.
+
+### Batas teknis A5
+
+- `order-fulfillment-v1` menerima hanya `operation` dan `order_id` untuk
+  `SHOP-CANCEL` / `ADM-CANCEL` sebelum pembayaran, `SHOP-REQUEST` untuk
+  pembeli yang sudah membayar, serta `ADM-APPROVE` / `ADM-DECLINE` untuk operator.
+  Server menentukan aktor, status, produk dan kuantitas dari sesi dan data terkunci.
+- `review_local.cancellations` mencatat satu keputusan per pesanan beserta
+  `refund_required`. `review_local.cancellation_lines` menyimpan jumlah dan stok
+  sebelum tindakan per produk. Bukti konsumsi reservasi pembelian lunas tidak ditulis ulang.
+  Penanda `orders.local_cancelled_at` hanya tersedia di A5. Pembacaan Admin memeriksa
+  keputusan sebelum memfilter dan membagi halaman.
+- Jalankan `node tool/admin-local.mjs --with-sandbox --no-open` saat runner berhenti.
+  Skenario otomatis `tool/admin-review/cancellation-scenario.sql` memakai data
+  sintetis A5 dan `ROLLBACK`. Pengujian tidak memerlukan pembayaran baru.
+  Sebelum mempertimbangkan rollout, tentukan proses verifikasi pengembalian dana,
+  izin operator dan migrasi terpisah untuk lingkungan tujuan.
+
+### Bukti uji pembatalan
+
+Backend `de44161` dan Flutter `07b18c5` diuji di A5. Sebanyak 329 tes Flutter
+dan 94 tes Node lulus. Uji widget mencakup konfirmasi kedua peran pada 320 × 760
+dengan skala teks 200%. Build Web release dan pemeriksaan Auth, Edge, peran serta
+sesi dicabut pada runner lokal lulus.
+
+- Pada skenario SQL, permintaan yang sama diulang dan pembayaran susulan
+  direkonsiliasi setelah persetujuan. Hanya satu pergerakan stok per produk.
+  Jalur penolakan mempertahankan stok dan mengizinkan pengiriman kembali.
+- Dalam uji terpisah dengan dua koneksi, transaksi pembatalan yang belum ditutup
+  membuat `claim_payment_session` menunggu hingga batas waktu penguncian.
+  Setelah rollback, pembuatan sesi di transaksi uji berikutnya kembali diizinkan.
+  Semua transaksi uji tersebut diakhiri dengan rollback.
+- Di browser, pembeli membuka dan menutup dialog pada pesanan Rp16.500 tanpa
+  mengirim pengajuan. Admin masih melihat **Tandai dikirim**. Pemeriksaan basis
+  data setelahnya menunjukkan pesanan masih Diproses, stok 3 dan reservasi aktif 0.
+  Skenario keputusan akhir diuji di SQL dan widget, tanpa membatalkan pesanan browser.
+
 ## Audit terhadap referensi
 
 Tinjauan menggunakan arsip aktif di `Ongkirin-Project-Archives/00-Active-Handoffs`. Acuan pengguna berasal dari Master UI/UX v1.0, suplemen v1.2 dan hasil revalidasi C.7. Acuan panel berasal dari AD-05, termasuk referensi AD-03. Tidak ada skrip ZIP yang dijalankan atau artwork yang diambil dari tangkapan layar.

@@ -35,6 +35,7 @@ RajaOngkir. Gunakan hanya data sintetis dan simulator resmi Midtrans.
 Ikuti [langkah checkout dan verifikasi stok](supabase/verification/shop_admin_ux.md#checkout-sandbox).
 Untuk pesanan yang sudah lunas, ikuti [pengiriman dan konfirmasi penerimaan](supabase/verification/shop_admin_ux.md#pengiriman-dan-konfirmasi-penerimaan).
 Panduan yang sama menjelaskan [input resi](supabase/verification/shop_admin_ux.md#resi-dan-riwayat-pengiriman) dan [notifikasi untuk Admin dan pembeli](supabase/verification/shop_admin_ux.md#notifikasi-dalam-aplikasi).
+Lihat juga [pembatalan pesanan dan pengembalian stok](supabase/verification/shop_admin_ux.md#pembatalan-pesanan-dan-pengembalian-stok).
 Lihat [panduan penggunaan dan audit UI](supabase/verification/shop_admin_ux.md).
 
 Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
