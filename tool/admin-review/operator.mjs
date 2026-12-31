@@ -104,6 +104,24 @@ export async function prepareOperator(key) {
     }
   }
   await seed(key);
+  // Normalize only the original A5 fixture labels. Never rewrite order snapshots,
+  // user-created products, quantities or payment data.
+  sql(`begin;
+    delete from ongkirin_admin.timings where observed_at < now()-interval '90 days';
+    update public.products p set sku='OKR-'||substring(p.sku from 6)
+    where p.is_demo and p.sku ~ '^DEMO-(BM|BW|LK|PT|KD|LB)$'
+      and p.slug=lower(p.sku)
+      and not exists(select from public.products other where other.sku='OKR-'||substring(p.sku from 6));
+    with depot as (
+      update public.stores s set name='Gudang Ongkirin',district='Zona 01',
+        city='Area distribusi',province='Wilayah pusat',address_line='Pusat pengiriman'
+      from ongkirin_admin.approved_demo_stores a
+      where s.id=a.store_id and s.is_demo and s.code='A5-LOCAL' and s.name='Gudang Demo Ongkirin'
+        and s.address_line='Lokasi simulasi lokal' and a.approved_address_line=s.address_line
+      returning s.id,s.address_line
+    ) update ongkirin_admin.approved_demo_stores a set approved_address_line=d.address_line
+      from depot d where a.store_id=d.id;
+    commit;`,"Label katalog A5");
   // The runner owns the entire dedicated Compose project. Revoke the previous
   // process's operator as well if the machine shut down without a clean exit.
   sql(`begin;
@@ -132,6 +150,9 @@ export async function prepareOperator(key) {
         select :'actor',unnest(array['${capabilities.join("','")}']);
       commit;`,"Operator A5",actor);
     await smoke(key,admin.token);
+    sql(readFileSync(new URL("../../supabase/verification/ad05_analytics_local.sql",import.meta.url),"utf8"),
+      "Validasi agregasi dan replay A5");
+    console.log("PASS agregasi, statistik waktu, kelompok kecil dan replay pembayaran (rollback).");
     sql("delete from ongkirin_admin.operator_capabilities where operator_id=:'actor' and operation='ADM-ANALYTICS-MARKETING';","Uji izin terpisah",actor);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-MARKETING",{window_days:7},403);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7});

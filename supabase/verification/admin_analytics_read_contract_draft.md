@@ -1,6 +1,8 @@
 # Kontrak draft Admin Analytics
 
-Selaras dengan `AdminAnalyticsView` pada frontend `2312aba`. Usulan agregat server-only, read-only, dan gated per capability sistem/pemasaran. Belum ada migration, route, collector, request Flutter, atau konfigurasi runtime untuk draft ini.
+Arsip desain awal untuk frontend `2312aba`. Format di bawah merupakan usulan
+historis. Gunakan [kontrak implementasi lokal v1](admin_analytics_local.md)
+untuk integrasi Flutter, pengukuran, batas privasi dan pengujian.
 
 ## Envelope dan validasi
 

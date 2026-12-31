@@ -1,4 +1,4 @@
-// From the repository root: node tool/admin-local.mjs [--no-open | --stop]
+// From the repository root: node tool/admin-local.mjs [--with-proxy] [--no-open] or --stop
 import {spawn} from "node:child_process";
 import {existsSync,mkdirSync,readFileSync,unlinkSync,writeFileSync} from "node:fs";
 import {once} from "node:events";
@@ -8,6 +8,7 @@ import {site,startStack,stopStack,work} from "./admin-local-stack.mjs";
 import {build,web} from "./admin-review/build.mjs";
 import {prepareOperator} from "./admin-review/operator.mjs";
 import {reviewServer} from "./admin-review/server.mjs";
+import {startShippingProxy} from "./admin-review/shipping.mjs";
 
 const stopFile=join(work,"stop");
 const lock=join(work,"runner.pid");
@@ -51,8 +52,9 @@ function running() {
 }
 
 async function main() {
-  if(options.length>1 || (options.length && !["--no-open","--stop"].includes(options[0]))) {
-    throw new Error("Gunakan node tool/admin-local.mjs [--no-open | --stop]");
+  if(options.some(arg=>!["--no-open","--stop","--with-proxy"].includes(arg)) ||
+      (options.includes("--stop") && options.length!==1)) {
+    throw new Error("Gunakan node tool/admin-local.mjs [--with-proxy] [--no-open] atau --stop");
   }
   mkdirSync(work,{recursive:true});
   if(options.includes("--stop")) {
@@ -65,10 +67,13 @@ async function main() {
     }
     return console.log("Panel lokal berhenti. Data review disimpan di volume Docker.");
   }
-  if(await online()) return openChrome();
+  if(await online()) {
+    if(options.includes("--with-proxy")) console.log("Runner sudah aktif. Untuk mengganti mode proxy, hentikan dahulu dengan --stop.");
+    return openChrome();
+  }
   if(running()) throw new Error("Runner A5 sudah berjalan. Tunggu sampai build siap.");
   writeFileSync(lock,String(process.pid),{flag:"wx"});
-  let operator,server,started=false;
+  let operator,server,stopProxy,started=false;
   try {
     if(existsSync(stopFile)) unlinkSync(stopFile);
     const key=startStack();
@@ -79,6 +84,7 @@ async function main() {
     const url=new URL(site);
     server.listen(Number(url.port),url.hostname);
     await once(server,"listening");
+    if(options.includes("--with-proxy")) stopProxy=startShippingProxy();
     console.log("Simulasi lokal khusus komputer ini. Tekan Ctrl+C atau jalankan node tool/admin-local.mjs --stop.");
     openChrome();
     await new Promise(resolve=>{
@@ -91,6 +97,7 @@ async function main() {
       process.once("SIGTERM",stop);
     });
   } finally {
+    stopProxy?.();
     server?.close();
     server?.closeAllConnections();
     try {

@@ -17,6 +17,15 @@ if (fs.existsSync(envPath)) {
 
 const port = Number(process.env.PORT || 8787);
 const host = process.env.PROXY_HOST || '127.0.0.1';
+// Only a loopback child of the Admin launcher can emit server-side timings.
+const recordTimings = host === '127.0.0.1' && process.connected &&
+  process.env.ONGKIRIN_REVIEW_TIMING_IPC === '1';
+function report(message) {
+  if (!recordTimings || !process.connected) return;
+  process.send(message, (error) => {
+    if (error) console.warn('Pengukuran kinerja proxy tidak terkirim.');
+  });
+}
 const upstreamOrigin = 'https://rajaongkir.komerce.id';
 const maxBodyBytes = 16 * 1024;
 const maxQueryLength = 160;
@@ -209,6 +218,8 @@ async function forwardRajaOngkir(request, response, requestUrl) {
   const upstreamUrl = `${upstreamOrigin}${requestUrl.pathname}${requestUrl.search}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+  const started = performance.now();
+  let outcome = 'error';
 
   try {
     const upstream = await fetch(upstreamUrl, {
@@ -244,18 +255,23 @@ async function forwardRajaOngkir(request, response, requestUrl) {
     }
 
     const payload = Buffer.from(await upstream.arrayBuffer());
+    outcome = 'ok';
     response.writeHead(upstream.status, {
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
     });
     response.end(payload);
   } catch {
     const timedOut = controller.signal.aborted;
+    if (timedOut) outcome = 'timeout';
     writeJson(response, timedOut ? 504 : 502, {
       code: timedOut ? 'RAJAONGKIR_UPSTREAM_TIMEOUT' : 'RAJAONGKIR_UPSTREAM_UNAVAILABLE',
       message: timedOut ? 'RajaOngkir tidak merespons tepat waktu.' : 'Layanan RajaOngkir belum tersedia.',
     });
   } finally {
     clearTimeout(timer);
+    if (recordTimings) {
+      report({ outcome, duration: Math.round(performance.now() - started) });
+    }
   }
 }
 
@@ -344,7 +360,9 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
+if (recordTimings) process.once('disconnect', () => server.close());
 server.listen(port, host, () => {
+  report({ ready: Boolean(process.env.RAJAONGKIR_API_KEY?.trim()) });
   console.log(`RajaOngkir proxy aktif di http://${host}:${server.address().port}`);
   if (!process.env.RAJAONGKIR_API_KEY?.trim()) {
     console.log('RAJAONGKIR_API_KEY belum ada di proxy/.env. Request API akan ditolak.');

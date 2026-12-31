@@ -22,6 +22,11 @@ Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
 bisa membuka sesi demo selama server berjalan. Hentikan dengan
 `node tool/admin-local.mjs --stop`. Lihat [prasyarat dan daftar uji A5](supabase/verification/ad05_a5_local_review.md).
 
+Menu **Analitik** menampilkan penjualan, konversi, pembayaran, persediaan
+dan kinerja layanan. Untuk menyertakan telemetri Cek Ongkir, mulai runner
+dengan `node tool/admin-local.mjs --with-proxy` saat port 8787 bebas.
+[Cakupan data dan rumus](supabase/verification/admin_analytics_local.md).
+
 ## ✨ Pengalaman utama
 
 | Langkah | Yang dilakukan | Hasil di layar |

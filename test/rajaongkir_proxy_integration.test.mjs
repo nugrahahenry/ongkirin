@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
+import { shippingSamples } from '../tool/admin-review/shipping.mjs';
 
 const childProgram = String.raw`
   const timer = globalThis.setTimeout;
@@ -44,7 +45,7 @@ const childProgram = String.raw`
   await import(process.argv[1]);
 `;
 
-async function startProxy(t, key) {
+async function startProxy(t, key, timings) {
   const directory = await mkdtemp(join(tmpdir(), 'ongkirin-proxy-test-'));
   const program = join(directory, 'server.mjs');
   let child;
@@ -58,14 +59,22 @@ async function startProxy(t, key) {
   });
   await copyFile(new URL('../proxy/server.mjs', import.meta.url), program);
   child = spawn(process.execPath, ['--input-type=module', '-e', childProgram, pathToFileURL(program).href], {
-    env: { PORT: '0', PROXY_HOST: '127.0.0.1', RAJAONGKIR_API_KEY: key },
+    env: { PORT: '0', PROXY_HOST: '127.0.0.1', RAJAONGKIR_API_KEY: key,
+      ONGKIRIN_REVIEW_TIMING_IPC: timings ? '1' : '0' },
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   });
-  const [port] = await once(child, 'message', { signal: AbortSignal.timeout(5000) });
-  return (search) => fetch(
-    'http://127.0.0.1:' + port + '/api/v1/destination/domestic-destination?search=' + search,
-    { signal: AbortSignal.timeout(3000) },
-  );
+  const next = () => once(child, 'message', { signal: AbortSignal.timeout(5000) });
+  if (timings) assert.deepEqual((await next())[0], {ready:true});
+  const [port] = await next();
+  return async (search) => {
+    const sample = timings ? next() : null;
+    const response = await fetch(
+      'http://127.0.0.1:' + port + '/api/v1/destination/domestic-destination?search=' + search,
+      { signal: AbortSignal.timeout(3000) },
+    );
+    if (sample) timings.push((await sample)[0]);
+    return response;
+  };
 }
 
 test('RajaOngkir proxy reports missing configuration without an upstream call', async (t) => {
@@ -76,7 +85,8 @@ test('RajaOngkir proxy reports missing configuration without an upstream call', 
 });
 
 test('RajaOngkir proxy preserves successful payloads and sanitizes upstream failures', async (t) => {
-  const request = await startProxy(t, 'fixture-key');
+  const timings = [];
+  const request = await startProxy(t, 'fixture-key', timings);
   const success = await request('fixture');
   assert.equal(success.status, 200);
   assert.deepEqual(await success.json(), { data: [{ id: 123 }] });
@@ -95,4 +105,30 @@ test('RajaOngkir proxy preserves successful payloads and sanitizes upstream fail
     assert.equal(body.code, code, input);
     assert.doesNotMatch(JSON.stringify(body), /upstream-error-fixture|fixture-key/, input);
   }
+  assert.deepEqual(timings.map(s=>s.outcome), ['ok','error','error','error','error','timeout','timeout']);
+  for (const sample of timings) {
+    assert.deepEqual(Object.keys(sample).sort(),['duration','outcome']);
+    assert.ok(Number.isInteger(sample.duration) && sample.duration >= 0);
+  }
+});
+
+test('shipping batch rejects extra data and retries the same IDs once after a lost acknowledgement', () => {
+  const writes = [];
+  const samples = shippingSamples(query => {
+    writes.push(query);
+    if (writes.length === 1) throw new Error('ack lost');
+  });
+  for (const bad of [null, {outcome:'ok',duration:0,key:'extra'}, {outcome:'bad',duration:1},
+      {outcome:'ok',duration:'5'}, {outcome:'ok',duration:-1}]) {
+    assert.equal(samples.observe(bad),false);
+  }
+  samples.flush();
+  assert.equal(writes.length,0);
+  assert.equal(samples.observe({outcome:'ok',duration:54}),true);
+  samples.flush();
+  samples.flush();
+  samples.flush();
+  assert.equal(writes.length,2);
+  assert.equal(writes[0],writes[1]);
+  assert.match(writes[0],/'shipping','ok',54\) on conflict \(id\) do nothing/);
 });

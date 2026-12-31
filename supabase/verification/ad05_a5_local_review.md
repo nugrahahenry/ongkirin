@@ -6,7 +6,7 @@ Persetujuan pemilik, uji hosted dan aktivasi produksi tetap terbuka.
 ## Jalankan
 
 Dari root repo gunakan `node tool/admin-local.mjs`. Perintah itu menjalankan
-Docker Compose khusus `ongkirin-review-a5`, preflight database A1–A4, build
+Docker Compose khusus `ongkirin-review-a5`, preflight database A1–A4 dan analitik, build
 Flutter Web terpisah dari aplikasi konsumen, pengujian akses, lalu Chrome.
 Bila server sudah aktif, perintah yang sama membuka kembali panel.
 Gunakan `--no-open` untuk menjalankan tanpa membuka Chrome.
@@ -54,8 +54,9 @@ akses pesanan produksi atau kontrol pelunasan manual.
    berada di bawah jumlah reservasi. Jangan gunakan data asli.
 3. Filter pesanan dan buka detail. Ada contoh menunggu, diproses, selesai,
    kedaluwarsa dan perlu ditinjau. Riwayat ini hanya bisa dibaca.
-4. Periksa toko simulasi dan profil sendiri. Analitik tetap menampilkan
-   tanda kosong sampai ada data terverifikasi dan izin. Coba keluar dan masuk lagi.
+4. Periksa toko dan profil sendiri. Di [Analitik](admin_analytics_local.md)
+   pilih 7, 30 dan 90 hari. Cocokkan tanggal dan jumlah dengan periode pesanan.
+   Periksa keadaan tanpa sampel, lalu coba keluar dan masuk lagi.
 5. Hentikan runner lalu jalankan ulang. Pastikan perubahan katalog tersimpan,
    jumlah pesanan tetap lima dan operator sebelumnya sudah tidak dapat dipakai.
 
