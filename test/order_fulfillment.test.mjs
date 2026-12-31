@@ -34,6 +34,33 @@ const receive={...ship,operation:"SHOP-RECEIVE"};
 const sent={order_id:target,awb:null,awb_added_at:null,created_at:"2026-12-30T00:00:00.000Z",paid_at:"2026-12-30T01:00:00.000Z",status:"shipped",shipped_at:"2026-12-31T12:00:00.000Z",received_at:null};
 const done={...sent,status:"completed",received_at:"2026-12-31T12:10:00.000Z"};
 
+test("cancellation binds operation and payment evidence without returning private fields",async()=>{
+  const request={...sent,status:"processing",shipped_at:null,cancellation:"requested",
+    requested_at:sent.shipped_at,decided_at:null};
+  const approved={...request,status:"cancelled",cancellation:"restocked",decided_at:done.received_at};
+  const release={...approved,paid_at:null,requested_at:null,cancellation:"released"};
+  for(const [operation,data] of [
+    ["ADM-CANCEL",release],["SHOP-CANCEL",release],["SHOP-REQUEST",request],
+    ["ADM-APPROVE",approved],["ADM-DECLINE",{...request,cancellation:"declined",decided_at:done.received_at}],
+    ["SHOP-FULFILLMENT",{...release,status:"pending",cancellation:"protected",decided_at:null}],
+  ]) {
+    const {input,status,result}=await send({operation,order_id:target},{...data,decided_by:actor});
+    assert.equal(status,200);
+    assert.equal(input.p_user_id,actor);
+    assert.equal(input.p_operation,operation);
+    assert.deepEqual(result.data,data);
+  }
+  const op={operation:"ADM-APPROVE",order_id:target};
+  for(const data of [request,release,{...approved,decided_at:null},{...approved,paid_at:null},
+    {...approved,decided_at:sent.created_at},{...approved,shipped_at:sent.shipped_at}]) {
+    assert.equal((await send(op,data)).status,503);
+  }
+  for(const body of [{...op,quantity:1},{...op,refund:true},{...op,awb:"TEST-4405"},
+    {...op,operation:"ADM-REFUND"},{...op,operation:"SHOP-APPROVE"}]){
+    assert.equal((await send(body,approved)).status,422);
+  }
+});
+
 test("fulfillment exposes only allowed timeline and waybill data for the requested order",async()=>{
   for (const [op,data,scope] of [
     ["ADM-FULFILLMENT",done,"isolated_demo"],["ADM-SHIP",sent,"isolated_demo"],

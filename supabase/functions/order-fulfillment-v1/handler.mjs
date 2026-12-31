@@ -1,11 +1,16 @@
 import {handleAdminOperation, isUuid} from "../_shared/admin_read.mjs";
 
-const events = ["processing", "shipped", "waybill", "completed"];
+const events = ["processing", "shipped", "waybill", "completed", "requested", "declined", "cancelled"];
+const decisions = new Map([
+  ["SHOP-CANCEL","released"], ["ADM-CANCEL","released"], ["SHOP-REQUEST","requested"],
+  ["ADM-APPROVE","restocked"], ["ADM-DECLINE","declined"],
+]);
 const validAwb = value => typeof value === "string" && /^[A-Z0-9][A-Z0-9-]{2,38}[A-Z0-9]$/.test(value);
 const validDate = value => typeof value === "string" && Number.isFinite(Date.parse(value));
 const iso = value => value === null ? null : new Date(value).toISOString();
 
 function scopeFor(operation) {
+  if (decisions.has(operation)) return operation.startsWith("ADM-") ? "isolated_demo" : "own";
   if (["ADM-FULFILLMENT", "ADM-SHIP", "ADM-RESI", "ADM-INBOX", "ADM-READ"].includes(operation)) return "isolated_demo";
   if (["SHOP-FULFILLMENT", "SHOP-RECEIVE", "SHOP-INBOX", "SHOP-READ"].includes(operation)) return "own";
   return null;
@@ -45,18 +50,30 @@ function project(data, {parameters: input, operation}) {
   if (operation.endsWith("-INBOX")) return projectInbox(data, input);
   if (operation.endsWith("-READ")) return data.marked === true ? {marked:true} : null;
   const {order_id,status,created_at,paid_at,shipped_at,received_at,awb,awb_added_at} = data;
-  if (order_id !== input.p_order_id || !["processing","shipped","completed"].includes(status) ||
+  const {cancellation=null,requested_at=null,decided_at=null} = data;
+  const unpaid = status === "pending" || cancellation === "released";
+  const requested = ["requested","declined","restocked"].includes(cancellation);
+  const decided = ["restocked","released","declined"].includes(cancellation);
+  const shipped = status === "shipped" || status === "completed";
+  if (order_id !== input.p_order_id || !["pending","processing","shipped","completed","cancelled"].includes(status) ||
+      (status === "pending" ? !["available","protected"].includes(cancellation)
+        : status === "cancelled" ? !["released","restocked"].includes(cancellation)
+        : cancellation !== null && cancellation !== "declined" && !(cancellation === "requested" && status === "processing")) ||
+      (requested ? !validDate(requested_at) : requested_at !== null) ||
+      (decided ? !validDate(decided_at) : decided_at !== null) ||
+      (decisions.has(operation) && decisions.get(operation) !== cancellation) ||
       (operation === "SHOP-RECEIVE" && status !== "completed") ||
-      (operation === "ADM-SHIP" && status === "processing") ||
+      (["ADM-SHIP","ADM-RESI"].includes(operation) && !shipped) ||
       (input.p_awb !== null && input.p_awb !== awb) ||
-      (awb !== null && (!validAwb(awb) || status === "processing")) ||
+      (awb !== null && (!validAwb(awb) || !shipped)) ||
       (awb_added_at !== null && (!awb || !validDate(awb_added_at))) ||
-      !validDate(created_at) || !validDate(paid_at)) return null;
-  if (status === "processing" ? shipped_at !== null : !validDate(shipped_at)) return null;
+      !validDate(created_at) || (unpaid ? paid_at !== null : !validDate(paid_at))) return null;
+  if (shipped ? !validDate(shipped_at) : shipped_at !== null) return null;
   if (status === "completed" ? !validDate(received_at) : received_at !== null) return null;
-  const points = [created_at,paid_at,shipped_at,awb_added_at,received_at].filter(Boolean).map(Date.parse);
+  const points = [created_at,paid_at,requested_at,decided_at,shipped_at,awb_added_at,received_at].filter(Boolean).map(Date.parse);
   if (points.some((time,i) => i > 0 && time < points[i-1])) return null;
   return {order_id,status,awb,created_at:iso(created_at),paid_at:iso(paid_at),
+    ...(cancellation ? {cancellation,requested_at:iso(requested_at),decided_at:iso(decided_at)} : {}),
     shipped_at:iso(shipped_at),awb_added_at:iso(awb_added_at),received_at:iso(received_at)};
 }
 

@@ -208,9 +208,18 @@ export async function prepareOperator(key) {
     await checkFulfillment(null,"ADM-SHIP",401);
     await checkFulfillment(buyer.token,"ADM-SHIP",403);
     await checkFulfillment(admin.token,"ADM-SHIP",403);
+    await checkFulfillment(admin.token,"ADM-APPROVE",403);
     sql("insert into review_local.shipping_operators values(:'actor');","Operator pengiriman A5",actor);
     await checkFulfillment(admin.token,"ADM-SHIP",404);
     await checkFulfillment(buyer.token,"SHOP-RECEIVE",404);
+    await checkFulfillment(buyer.token,"ADM-APPROVE",403);
+    await checkFulfillment(admin.token,"SHOP-CANCEL",403);
+    await checkFulfillment(admin.token,"ADM-CANCEL",404);
+    await checkFulfillment(buyer.token,"SHOP-REQUEST",404);
+    await checkFulfillment(buyer.token,"SHOP-CANCEL",404);
+    sql(readFileSync(new URL("./cancellation-scenario.sql",import.meta.url),"utf8"),
+      "Pembatalan dan stok A5");
+    console.log("PASS pembatalan, batas pembayaran, keputusan Admin dan pemulihan stok satu kali (rollback).");
     sql(readFileSync(new URL("./fulfillment-scenario.sql",import.meta.url),"utf8"),
       "Pengiriman dan konfirmasi penerimaan A5");
     for (const [user,operation,status] of [[buyer,"SHOP-INBOX",200],[buyer,"ADM-INBOX",403],[admin,"ADM-INBOX",200]]) {
@@ -243,6 +252,7 @@ export async function prepareOperator(key) {
     await checkVisit(401);
     await checkRevokedReviewer();
     await checkFulfillment(admin.token,"ADM-SHIP",401);
+    await checkFulfillment(admin.token,"ADM-APPROVE",401);
     console.log("PASS pengiriman, pemilik, sesi dicabut, penerimaan, replay dan stok (rollback).");
     console.log("PASS event pengunjung 200, operator 403, sesi dicabut 401, deduplikasi dan atribusi v2.");
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");

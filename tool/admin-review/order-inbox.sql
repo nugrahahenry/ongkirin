@@ -14,6 +14,9 @@ create table if not exists review_local.order_reads (
   primary key(reader,order_id,kind)
 );
 alter table review_local.order_reads enable row level security;
+alter table review_local.order_reads drop constraint if exists order_reads_kind_check,
+  add constraint order_reads_kind_check check(kind in
+    ('processing','shipped','waybill','completed','requested','declined','cancelled'));
 revoke all on review_local.order_reads from public,anon,authenticated,service_role;
 
 -- Only events backed by the current successful payment and an enrolled
@@ -40,14 +43,31 @@ cross join lateral (
 left join review_local.fulfillment_events sent on sent.order_id=o.id and sent.action='ship'
 left join review_local.fulfillment_events got on got.order_id=o.id and got.action='receive' and got.actor=o.user_id
 left join review_local.waybills w on w.order_id=o.id and not w.at_dispatch
+left join review_local.cancellations d on d.order_id=o.id
 cross join lateral (values ('processing',ev.paid_at),('shipped',sent.occurred_at),
-  ('waybill',w.recorded_at),('completed',got.occurred_at)) n(kind,at_time)
+  ('waybill',w.recorded_at),('completed',got.occurred_at),('requested',d.requested_at),
+  ('declined',case when d.outcome='declined' then d.decided_at end),
+  ('cancelled',case when d.outcome='restocked' then d.decided_at end)) n(kind,at_time)
 where o.checkout_version=2 and o.payment_status='paid' and not o.fulfillment_review
   and o.total>0 and o.total=o.subtotal+o.shipping_cost and ev.verified and ev.paid_at>=o.created_at
   and n.at_time is not null
   and ((o.status='processing' and sent.order_id is null and got.order_id is null)
+    or (o.status='cancelled' and d.outcome='restocked' and o.local_cancelled_at=d.decided_at
+        and sent.order_id is null and got.order_id is null)
     or (o.status='shipped' and sent.occurred_at>=ev.paid_at and got.order_id is null)
-    or (o.status='completed' and got.occurred_at>=sent.occurred_at and sent.occurred_at>=ev.paid_at));
+    or (o.status='completed' and got.occurred_at>=sent.occurred_at and sent.occurred_at>=ev.paid_at))
+union all
+select o.id,o.user_id,o.invoice_number,'cancelled',d.decided_at
+from public.orders o
+join review_local.cancellations d on d.order_id=o.id and d.outcome='released' and d.decided_at=o.local_cancelled_at
+join ongkirin_admin.demo_order_cohort c on c.order_id=o.id
+join review_local.store_scope sc on sc.store_id=o.store_id and sc.batch=c.fixture_run
+join public.stores st on st.id=o.store_id and st.is_demo
+join review_local.order_evidence a on a.order_id=o.id
+join public.e3_checkout_requests r on r.order_id=o.id and r.user_id=o.user_id and not r.active_cart_claim
+join public.e3_payment_sessions s on s.order_id=o.id and s.merchant_order_id=o.invoice_number
+where o.checkout_version=2 and not o.fulfillment_review and o.status='cancelled' and o.payment_status='pending'
+  and s.state='terminal' and s.generation=0 and s.provider_status is null;
 revoke all on review_local.order_updates from public,anon,authenticated,service_role;
 
 create or replace function review_local.inbox_request(
@@ -61,7 +81,8 @@ declare
   payload jsonb;
 begin
   if p_operation is null or (not staff and p_operation not in ('SHOP-INBOX','SHOP-READ'))
-    or (p_order_id is null)<>(p_kind is null) or p_kind not in ('processing','shipped','waybill','completed')
+    or (p_order_id is null)<>(p_kind is null) or p_kind not in
+      ('processing','shipped','waybill','completed','requested','declined','cancelled')
     or (marking and (p_order_id is null or p_unread is not null))
     or (not marking and p_unread is null)
     then return '{"outcome":"invalid_request"}'; end if;
