@@ -136,24 +136,56 @@ Pesanan di luar kelompok checkout A5 yang terverifikasi tetap hanya-baca.
 | Sesi sudah dimulai atau ada jejak pembayaran | Periksa status pembayaran | Tidak ada pelepasan stok manual. Penolakan satu percobaan bayar tidak menutup seluruh sesi |
 | Lunas, masih Diproses | Pembeli memilih **Ajukan pembatalan** satu kali | Pengiriman ditahan, stok belum berubah |
 | Pengajuan terbuka | Admin membuka notifikasi atau detail lalu memilih **Tolak pembatalan** | Stok tetap dan paket dapat dikirim |
-| Pengajuan terbuka, paket belum diserahkan | Admin memilih **Setujui pembatalan** | Pesanan Dibatalkan, stok fisik kembali satu kali, dana harus ditindaklanjuti |
+| Pengajuan terbuka, paket belum diserahkan | Admin memeriksa bukti dan memilih **Setujui pembatalan** | Pesanan Dibatalkan, stok fisik kembali satu kali dan seluruh tagihan masuk ke Saldo Ongkirin |
 | Dikirim, Selesai, ditandai untuk tinjauan atau bukti tidak cocok | Tidak ada tindakan pembatalan | Tidak ada perubahan stok |
 
 Konfirmasi pembatalan bersifat permanen. Gunakan pesanan terpisah untuk uji persetujuan
 dan penolakan. Perbarui detail ketika berpindah tab. Notifikasi mengikuti pengajuan
-dan keputusan. Pada filter **Dibatalkan**, Admin perlu menindaklanjuti pesanan
-bertanda **Lunas · Tindak lanjuti pengembalian dana**. Catatan pembayaran asli dan
-nota lunas tetap ada. Alur ini tidak mengirim refund ke Midtrans atau mengonfirmasi
-bahwa dana sudah diterima pembeli.
+dan keputusan. Nota dan pembayaran awal tetap tercatat lunas. Bukti saldo masuk
+adalah entri kredit di buku saldo pembeli. Tidak ada refund melalui Midtrans.
+
+### Komplain, bukti dan saldo belanja
+
+1. Dari detail pesanan yang sudah dibayar, gunakan **Ajukan pembatalan** sebelum pengiriman
+   atau **Ajukan komplain** setelah pengiriman. Pilih satu alasan, tulis 10 kata atau lebih
+   (maksimal 800 karakter) dan pilih satu foto JPG/PNG maksimal 4 MB. Gunakan data sintetis.
+   Untuk paket yang belum tiba, lampirkan tangkapan layar tanpa alamat atau nomor resi.
+   Setelah pembeli mengonfirmasi penerimaan, alasan paket belum datang tidak tersedia.
+2. Di **Pesanan → Komplain dan refund**, operator membuka invoice dan memeriksa bukti.
+   Operator dapat mengusulkan pemeriksaan pengiriman atau isi paket. Pembeli memilih
+   **Masih bermasalah** untuk meminta peninjauan ulang atau **Terima solusi** untuk menutup
+   komplain tanpa kredit. Penerimaan barang tetap memerlukan tindakan terpisah.
+3. **Setujui refund penuh** memasukkan total pesanan beserta ongkir ke saldo pembeli sekali.
+   Barang yang sudah dikirim tidak otomatis masuk stok. Status pengiriman asli dipertahankan.
+   Riwayat tindakan dan waktu kredit terlihat di detail pesanan, termasuk melalui
+   **Riwayat refund** di Admin. Kredit lama tidak direka dari riwayat pembatalan.
+4. Buka **Akun → Saldo Ongkirin** untuk melihat saldo dan maksimal 50 aktivitas terakhir.
+   Pilih **Refund** untuk memfilter kredit. Saat checkout baru, saldo dapat membayar
+   seluruh tagihan sebelum sesi Snap dimulai. Jika saldo kurang, gunakan Midtrans Sandbox.
+   Tidak ada pembayaran gabungan, isi ulang, transfer, pencairan, atau refund sebagian.
+
+Foto diproses ulang menjadi JPEG maksimal 384 KiB oleh browser. Foto dan deskripsi
+disimpan privat di volume PostgreSQL lokal. Hanya pemilik dan operator purnajual
+yang berwenang dapat meminta bukti pesanan. Jangan masukkan data pribadi ke dalam foto.
+Daftar dan notifikasi tidak memuat foto, deskripsi, ID pembayaran atau kontak.
+Sebelum rollout diperlukan kebijakan retensi dan penghapusan bukti, pemeriksaan
+isi foto, keputusan bisnis atas saldo tertutup, serta rekonsiliasi akuntansi terpisah.
 
 ### Batas teknis A5
 
 - `order-fulfillment-v1` menerima hanya `operation` dan `order_id` untuk
-  `SHOP-CANCEL` / `ADM-CANCEL` sebelum pembayaran, `SHOP-REQUEST` untuk
-  pembeli yang sudah membayar, serta `ADM-APPROVE` / `ADM-DECLINE` untuk operator.
+  `SHOP-CANCEL` / `ADM-CANCEL` sebelum pembayaran serta `ADM-APPROVE` / `ADM-DECLINE` untuk operator.
+  `SHOP-REQUEST` dan `SHOP-ISSUE` mewajibkan `reason`, `description` dan `photo`.
   Server menentukan aktor, status, produk dan kuantitas dari sesi dan data terkunci.
+- `review_support_v1` memakai revisi untuk menolak keputusan yang sudah kedaluwarsa.
+  `review_store_v1` mengunci pesanan sebelum debit dan mencocokkan total. Kredit dan
+  debit masing-masing unik per pesanan. Pembayaran saldo memakai provider internal
+  `ongkirin_balance`. Peristiwa Midtrans tidak dibuat untuk pembayaran tersebut.
+  `support-scenario.sql` menguji hak akses, duplikasi, pembacaan bukti, konflik,
+  pelepasan dan konsumsi stok serta alur belanja ulang di transaksi yang dibatalkan.
 - `review_local.cancellations` mencatat satu keputusan per pesanan beserta
-  `refund_required`. `review_local.cancellation_lines` menyimpan jumlah dan stok
+  `refund_required` sebagai penanda historis pembatalan lunas. Status kredit berasal
+  dari `review_local.wallet_entries`. `review_local.cancellation_lines` menyimpan jumlah dan stok
   sebelum tindakan per produk. Bukti konsumsi reservasi pembelian lunas tidak ditulis ulang.
   Penanda `orders.local_cancelled_at` hanya tersedia di A5. Pembacaan Admin memeriksa
   keputusan sebelum memfilter dan membagi halaman.
@@ -162,6 +194,23 @@ bahwa dana sudah diterima pembeli.
   sintetis A5 dan `ROLLBACK`. Pengujian tidak memerlukan pembayaran baru.
   Sebelum mempertimbangkan rollout, tentukan proses verifikasi pengembalian dana,
   izin operator dan migrasi terpisah untuk lingkungan tujuan.
+
+### Bukti uji purnajual lokal
+
+Backend `19bb065` dan Flutter `e542386` diuji dengan runner A5 yang sama.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| `node --test` | 98 lulus, termasuk batas ukuran foto, penolakan EXIF dan respons untuk pesanan yang salah |
+| `flutter test --no-pub --reporter expanded --concurrency=4` | 338 lulus, termasuk pengajuan di 320 px dengan skala teks 200%, filter refund dan pilihan pembayaran |
+| `dart analyze lib test` | 0 error, 0 warning, 12 info pada adapter Web lama |
+| Runner A5 dan Supabase Auth/Edge lokal | Antrean operator 200, pengguna biasa 403, sesi dicabut 401. Saldo pemilik 200, Admin 403 dan tanpa sesi 401 |
+| SQL lokal dengan rollback | Pengajuan tanpa foto dan deskripsi sembilan kata ditolak. Uji isolasi pemilik, usulan solusi, pembukaan ulang, persetujuan berulang, saldo kurang, sesi Snap aktif, debit ulang dan pengiriman pesanan saldo lulus |
+| Build Web lokal | Admin, toko dan bundle Web merespons HTTP 200. Tidak ada pengembalian dana eksternal |
+
+Pengujian widget menggunakan pemilih foto dan respons HTTP terkontrol. Uji Auth/Edge
+dan transaksi SQL dilakukan terpisah dari widget. Pemilihan file di Chrome sampai
+penggunaan saldo pada pesanan berikutnya belum diuji sebagai satu sesi browser.
 
 ### Bukti uji pembatalan
 
