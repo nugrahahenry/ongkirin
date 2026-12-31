@@ -4,6 +4,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
+import * as tls from "node:tls";
+import { checkoutRoutes } from "./admin-review/router/sandbox.mjs";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const work = join(root, ".dart_tool", "admin-review-a5");
@@ -45,7 +48,7 @@ export function sql(input, label, vars={}) {
     "-v","ON_ERROR_STOP=1","-v","VERBOSITY=sqlstate",...args], label, input);
 }
 
-function prepare() {
+function prepare(sandbox) {
   const base = join(work,"supabase");
   const put = (name, data) => {
     const target = join(base,name);
@@ -67,7 +70,13 @@ function prepare() {
   ).find(data=>digest(data)==="fee35d04af6b88e2d577da0008b234ed258f09a76a918095c75167325d338b04");
   if (!bundle) throw new Error("Cache SDK belum ada. Arahkan ONGKIRIN_ADMIN_SDK_UMD ke supabase-js 2.112.3 dist/umd/supabase.js.");
   put(sdk,bundle);
+  if (sandbox) {
+    if (!tls.getCACertificates) throw new Error("Mode Sandbox memerlukan Node 24.");
+    const roots=new Set([...tls.getCACertificates("default"),...tls.getCACertificates("system")]);
+    put("ca.pem",[...roots].join("\n"));
+  }
   for (const name of ["_shared/admin_read.mjs","_shared/admin_cursor.mjs",
+    ...(sandbox?["_shared/payment_status.mjs",...checkoutRoutes.map(route=>route+"/index.ts")]:[]),
     ...edges.flatMap(edge=>[edge+"/handler.mjs",edge+"/index.ts"])]) {
     const content=readFileSync(join(root,"supabase","functions",name),"utf8");
     put("functions/"+name, content.replace("npm:@supabase/supabase-js@2","../_shared/supabase_fixture_sdk.mjs"));
@@ -93,7 +102,17 @@ function settings() {
   });
 }
 
-export function composeConfig(password,secret) {
+export function sandboxProviders(values) {
+  const payment=values.MIDTRANS_SERVER_KEY?.trim();
+  const shipping=values.RAJAONGKIR_API_KEY?.trim();
+  if (values.MIDTRANS_ENVIRONMENT?.trim().toLowerCase()!=="sandbox" ||
+      !/^SB-Mid-server-[\w-]+$/.test(payment??"") || !shipping || /\s/.test(shipping)) {
+    throw new Error("Periksa konfigurasi Midtrans Sandbox dan RajaOngkir di proxy/.env.");
+  }
+  return {payment,shipping};
+}
+
+export function composeConfig(password,secret,sandbox=false) {
   const uri = name=>"postgres://"+name+":"+password+"@db:5432/postgres";
   const image = name=>"public.ecr.aws/supabase/"+name;
   const mount = (source,target)=>({type:"bind",source:join(root,source),target,read_only:true});
@@ -110,6 +129,14 @@ export function composeConfig(password,secret) {
       GOTRUE_LOG_LEVEL:"error"}},
     rest:{image:image("postgrest:v16.8"),environment:{PGRST_DB_URI:uri("authenticator"),
       PGRST_DB_ANON_ROLE:"anon",PGRST_DB_SCHEMAS:"public",PGRST_JWT_SECRET:secret,PGRST_LOG_LEVEL:"error"}},
+    checkout:{profiles:["sandbox"],networks:["default","web"],image:image("edge-runtime:v1.82.0"),
+      command:["start","--main-service","/opt/sandbox","--quiet"],
+      tmpfs:["/run/checkout:mode=0700"],
+      volumes:[mount(".dart_tool/admin-review-a5/supabase/functions","/opt/functions"),
+        mount("tool/admin-review/sandbox","/opt/sandbox"),
+        mount(".dart_tool/admin-review-a5/supabase/ca.pem","/opt/ca.pem")],
+      environment:{DENO_TLS_CA_STORE:"system",SSL_CERT_FILE:"/opt/ca.pem",
+        SUPABASE_SERVICE_ROLE_KEY:jwt("service_role",secret)}},
     edge:{image:image("edge-runtime:v1.82.0"),command:["start","--main-service","/opt/router","--quiet"],
       volumes:[mount(".dart_tool/admin-review-a5/supabase/functions","/opt/functions"),mount("tool/admin-review/router","/opt/router")],
       environment:{SUPABASE_URL:"http://kong:8000",SUPABASE_SERVICE_ROLE_KEY:jwt("service_role",secret),
@@ -117,6 +144,7 @@ export function composeConfig(password,secret) {
         ONGKIRIN_ADMIN_A3_ENABLED:"true", ONGKIRIN_ADMIN_A4_ENABLED:"true",
         ONGKIRIN_ADMIN_ANALYTICS_ENABLED:"true", ONGKIRIN_MARKETING_LOCAL:"true",
         ONGKIRIN_SELLER_LOCAL:"true",
+        ONGKIRIN_LOCAL_CHECKOUT:String(sandbox),
         ONGKIRIN_ADMIN_A1_JWT_ISSUER:api+"/auth/v1", ONGKIRIN_APP_ORIGIN:site,
         ONGKIRIN_ADMIN_A2_CURSOR_SECRET:fresh(),ONGKIRIN_ADMIN_A4_CURSOR_SECRET:fresh()}},
     kong:{image:image("kong:2.8.1"),networks:["default","web"],ports:["127.0.0.1:56821:8000"],
@@ -132,7 +160,7 @@ function compose(config,...args){
 }
 
 export function stopStack() {
-  compose(composeConfig(...settings()),"stop","-t","5");
+  compose(composeConfig(...settings()),"--profile","sandbox","stop","-t","5");
 }
 
 const wait = ms=>Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,ms);
@@ -164,11 +192,12 @@ function migrate() {
   sql("notify pgrst,'reload schema';","Refresh skema");
 }
 
-export function startStack() {
+export function startStack({sandbox=false}={}) {
   mkdirSync(work,{recursive:true});
-  prepare();
+  const providers=sandbox?sandboxProviders(parseEnv(readFileSync(join(root,"proxy/.env"),"utf8"))):null;
+  prepare(sandbox);
   const [password,secret]=settings();
-  const cfg=composeConfig(password,secret);
+  const cfg=composeConfig(password,secret,sandbox);
   const up=(...services)=>compose(cfg,"up","--pull","never","-d",...services);
   console.log("Menyiapkan Supabase lokal di Docker…");
   try {
@@ -177,6 +206,16 @@ export function startStack() {
     up("auth");
     ready(()=>sql("select to_regclass('auth.sessions') is not null;","Auth")==="t","Auth");
     migrate();
+    if (providers) {
+      sql(readFileSync(join(root,"tool/admin-review/sandbox.sql"),"utf8"),"Asal checkout A5");
+      up("--force-recreate","checkout");
+      // Only RAM inside this local service. Never put provider keys in the
+      // Compose config, CLI arguments, generated Dart defines, or mounted files.
+      docker(["exec","-i",project+"-checkout-1","sh","-c","umask 077 && cat > /run/checkout/providers"],
+        "Kunci provider lokal",JSON.stringify(providers));
+    } else {
+      compose(cfg,"--profile","sandbox","stop","-t","5","checkout");
+    }
     up("rest","edge");
     // Kong reads its bind-mounted routes only at startup.
     up("--force-recreate","kong");

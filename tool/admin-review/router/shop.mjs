@@ -11,10 +11,10 @@ const resources = new Map([
 const catalog = new Set(["products","product_images","product_categories","bundle_items"]);
 const site = "http://127.0.0.1:5194";
 
-export async function shopRequest(request, fetchLocal=fetch) {
+export async function shopRequest(request, fetchLocal=fetch, checkout=false) {
   const url=new URL(request.url);
   const resource=url.pathname.slice("/shop-local/".length);
-  const methods=resources.get(resource);
+  const methods=checkout && resource==="stores" ? ["GET"] : resources.get(resource);
   if(!url.pathname.startsWith("/shop-local/") || !methods || request.headers.get("origin")!==site) {
     return new Response(null,{status:404});
   }
@@ -29,6 +29,11 @@ export async function shopRequest(request, fetchLocal=fetch) {
   if(!methods.includes(request.method)) return empty(405);
   const auth=request.headers.get("authorization");
   if(!catalog.has(resource) && !auth) return empty(401);
+  if(resource==="stores") {
+    url.searchParams.set("code","eq.A5-SANDBOX");
+    url.searchParams.set("is_demo","eq.true");
+    url.searchParams.set("is_active","eq.true");
+  }
   if(request.method==="PATCH" || request.method==="DELETE"){
     const ids=url.searchParams.getAll("id");
     if(ids.length!==1 || !/^eq\.[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(ids[0])) return empty(422);

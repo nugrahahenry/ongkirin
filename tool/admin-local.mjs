@@ -1,4 +1,4 @@
-// From the repository root: node tool/admin-local.mjs [--with-proxy] [--no-open] or --stop
+// From the repository root: node tool/admin-local.mjs [--with-proxy | --with-sandbox] [--no-open] or --stop
 import {spawn} from "node:child_process";
 import {existsSync,mkdirSync,readFileSync,unlinkSync,writeFileSync} from "node:fs";
 import {once} from "node:events";
@@ -13,6 +13,7 @@ import {startShippingProxy} from "./admin-review/shipping.mjs";
 const stopFile=join(work,"stop");
 const lock=join(work,"runner.pid");
 const options=process.argv.slice(2);
+const sandbox=options.includes("--with-sandbox");
 
 async function online() {
   try {
@@ -52,9 +53,9 @@ function running() {
 }
 
 async function main() {
-  if(options.some(arg=>!["--no-open","--stop","--with-proxy"].includes(arg)) ||
+  if(options.some(arg=>!["--no-open","--stop","--with-proxy","--with-sandbox"].includes(arg)) ||
       (options.includes("--stop") && options.length!==1)) {
-    throw new Error("Gunakan node tool/admin-local.mjs [--with-proxy] [--no-open] atau --stop");
+    throw new Error("Gunakan node tool/admin-local.mjs [--with-proxy | --with-sandbox] [--no-open] atau --stop");
   }
   mkdirSync(work,{recursive:true});
   if(options.includes("--stop")) {
@@ -68,7 +69,7 @@ async function main() {
     return console.log("Panel lokal berhenti. Data review disimpan di volume Docker.");
   }
   if(await online()) {
-    if(options.includes("--with-proxy")) console.log("Runner sudah aktif. Untuk mengganti mode proxy, hentikan dahulu dengan --stop.");
+    if(sandbox || options.includes("--with-proxy")) console.log("Runner sudah aktif. Untuk mengganti mode, hentikan dahulu dengan --stop.");
     return openChrome();
   }
   if(running()) throw new Error("Runner A5 sudah berjalan. Tunggu sampai build siap.");
@@ -76,15 +77,16 @@ async function main() {
   let operator,server,stopProxy,started=false;
   try {
     if(existsSync(stopFile)) unlinkSync(stopFile);
-    const key=startStack();
+    const key=startStack({sandbox});
     started=true;
-    build(key);
+    build(key,sandbox);
     operator=await prepareOperator(key);
     server=reviewServer(web,operator.session);
     const url=new URL(site);
     server.listen(Number(url.port),url.hostname);
     await once(server,"listening");
-    if(options.includes("--with-proxy")) stopProxy=startShippingProxy();
+    if(sandbox || options.includes("--with-proxy")) stopProxy=startShippingProxy();
+    if(sandbox) console.log("Toko dan Midtrans Sandbox: "+site+"/?shop=1");
     console.log("Simulasi lokal khusus komputer ini. Tekan Ctrl+C atau jalankan node tool/admin-local.mjs --stop.");
     openChrome();
     await new Promise(resolve=>{

@@ -177,6 +177,9 @@ async function handleRefresh(request: Request): Promise<Response> {
   }
 
   const observedStatus = asString(providerPayload.transaction_status).toLowerCase();
+  if (asString(providerPayload.order_id) !== merchantOrderId) {
+    return fail(request, 409, "ORDER_MISMATCH", "Identitas pembayaran tidak sesuai.", false);
+  }
   const providerTransactionId = asString(providerPayload.transaction_id);
   const statusCode = asString(providerPayload.status_code);
   const grossAmount = asSafeInt(providerPayload.gross_amount);

@@ -73,7 +73,8 @@ export function startShippingProxy() {
   const cities = cityBatch();
   const flush = () => { samples.flush(); cities.flush(); };
   const child = fork(join(root,'proxy','server.mjs'), [], {
-    windowsHide: true, silent: true, execArgv: [],
+    windowsHide: true, silent: true,
+    execArgv: process.allowedNodeEnvironmentFlags.has('--use-system-ca') ? ['--use-system-ca'] : [],
     env: {
       PROXY_HOST: '127.0.0.1', PORT: '8787', ONGKIRIN_REVIEW_TIMING_IPC: '1',
       ONGKIRIN_REVIEW_CITIES_IPC: '1',

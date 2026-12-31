@@ -1,5 +1,6 @@
 // Only staged functions are reachable in the private review network.
 import {shopRequest} from "./shop.mjs";
+import {checkoutRequest,checkoutRoutes} from "./sandbox.mjs";
 const admins = new Set([
   "admin-read-v1", "admin-catalog-read-v2", "admin-catalog-write-v1",
   "admin-stock-v1", "admin-orders-read-v1", "admin-analytics-v1",
@@ -29,7 +30,9 @@ async function recordTiming(start: number, status: number) {
 
 Deno.serve(async (request) => {
   const name = new URL(request.url).pathname.slice(1);
-  if (name.startsWith("shop-local/")) return shopRequest(request);
+  const checkout = Deno.env.get("ONGKIRIN_LOCAL_CHECKOUT")==="true";
+  if (name.startsWith("shop-local/")) return shopRequest(request,fetch,checkout);
+  if (checkoutRoutes.includes(name)) return checkoutRequest(request,checkout);
   if (!admins.has(name)) return new Response(null, { status: 404 });
   const start = performance.now();
   let status = 503;

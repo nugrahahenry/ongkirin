@@ -260,6 +260,10 @@ async function createQuote(request: Request): Promise<Response> {
   const checkoutSource = asString(body.checkout_source);
   const addressId = asUuid(body.address_id);
   const storeId = asUuid(body.store_id);
+  if (Deno.env.get("ONGKIRIN_LOCAL_CHECKOUT") === "true" &&
+      (storeId !== "00000000-0000-4000-8000-000000017601" || checkoutSource !== "cart")) {
+    return fail(request, 422, "STORE_UNAVAILABLE", "Pilih toko pengiriman yang tersedia.");
+  }
   const courierCode = asString(body.courier_code).toLowerCase();
   const courierService = asString(body.courier_service);
   const discoverOnly = body.discover_only === true;

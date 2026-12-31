@@ -4,13 +4,14 @@ import {api,digest,root,run,work} from "../admin-local-stack.mjs";
 
 export const web=join(work,"web");
 
-export function build(key) {
+export function build(key, sandbox=false) {
   const defines=JSON.stringify({
     ONGKIRIN_ADMIN_LOCAL_URL:api,
     ONGKIRIN_ADMIN_LOCAL_PUBLISHABLE_KEY:key,
     ONGKIRIN_ADMIN_REVIEW:true,
     ONGKIRIN_SELLER_LOCAL:true,
     SUPABASE_URL:api, SUPABASE_PUBLISHABLE_KEY:key,
+    ONGKIRIN_E3_TRANSACTIONS_ENABLED:sandbox, ONGKIRIN_E7_PAYMENT_SANDBOX_ENABLED:sandbox,
     ONGKIRIN_E7_ADDRESSES_ENABLED:true, ONGKIRIN_E7_ORDERS_ENABLED:true,
   });
   const inputs=["pubspec.lock","pubspec.yaml",".dart_tool/package_config.json", ...["lib","web","assets"].flatMap(dir =>
