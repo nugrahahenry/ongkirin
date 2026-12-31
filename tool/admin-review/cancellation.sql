@@ -56,6 +56,8 @@ declare
 begin
   select * into decision from review_local.cancellations where order_id=target for update;
   if op='SHOP-REQUEST' and paid then
+    if not exists(select from review_local.evidence where order_id=target and purpose='cancel')
+      then raise exception using errcode='Z4100'; end if;
     if decision.order_id is null then
       insert into review_local.cancellations(order_id,requested_at,requested_by,outcome)
         values(target,clock_timestamp(),actor,'requested');
@@ -116,6 +118,7 @@ begin
   -- Paid invoice, capture, consumed claims and reservations remain historical
   -- facts. The separate return ledger is the compensating stock movement.
   update public.orders set status='cancelled',local_cancelled_at=at_time,updated_at=at_time where id=target;
+  if paid then perform review_local.credit_order(target,'cancel'); end if;
 end $$;
 revoke all on function review_local.cancel_order(uuid,uuid,text,boolean) from public,anon,authenticated,service_role;
 commit;

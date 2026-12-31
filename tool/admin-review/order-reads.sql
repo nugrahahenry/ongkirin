@@ -50,18 +50,20 @@ begin
       s.state='ready' and s.generation>0 and s.provider_expires_at>statement_timestamp()
         and s.provider_status in ('deny','failure','cancel','pending') as resumable,
       s.state='terminal' and s.provider_transaction_id is not null
-        and pay.transaction_id=s.provider_transaction_id and exists (
+        and pay.transaction_id=s.provider_transaction_id and ((s.provider_status='store_credit' and
+          exists(select from review_local.verified_sales where order_id=o.id)) or exists (
           select 1 from public.e3_payment_events e
           where e.order_id=o.id and e.provider_transaction_id=s.provider_transaction_id
             and e.observed_status=s.provider_status and e.gross_amount=o.total
             and e.result='applied' and e.processed_at is not null
-        ) as terminal_verified
+        )) as terminal_verified
     from ongkirin_admin.demo_order_cohort cohort
     join public.e3_checkout_requests req on req.order_id=cohort.order_id
     join public.orders o on o.id=req.order_id and o.user_id=req.user_id and o.checkout_version=2
     left join review_local.cancellations decision on decision.order_id=o.id
     left join public.e3_payment_sessions s on s.order_id=o.id
-    left join public.payments pay on pay.order_id=o.id and pay.provider='midtrans'
+    left join public.payments pay on pay.order_id=o.id and pay.provider=
+      case when s.provider_status='store_credit' then 'ongkirin_balance' else 'midtrans' end
     where (p_id is null or o.id=p_id)
       and (p_after_id is null or (o.created_at,o.id)<(p_after_created_at,p_after_id))
   ), classified as (
@@ -70,9 +72,9 @@ begin
       when status='cancelled' and cancellation='released' and payment_status='pending' and state='terminal'
         and ledger is null and provider_status is null then 'cancelled'
       when status='cancelled' and cancellation='restocked' and payment_status='paid' and terminal_verified
-        and ledger='paid' and provider_status in ('settlement','capture') then 'cancelled'
+        and ledger='paid' and provider_status in ('settlement','capture','store_credit') then 'cancelled'
       when payment_status='paid' and terminal_verified and ledger='paid'
-        and provider_status in ('settlement','capture') then
+        and provider_status in ('settlement','capture','store_credit') then
         case when status in ('pending','paid','processing') then 'paid'
              when status in ('shipped','completed') then status else 'review' end
       when status='cancelled' and terminal_verified and payment_status='expired'

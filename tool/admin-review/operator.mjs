@@ -210,12 +210,34 @@ export async function prepareOperator(key) {
     await checkFulfillment(admin.token,"ADM-SHIP",403);
     await checkFulfillment(admin.token,"ADM-APPROVE",403);
     sql("insert into review_local.shipping_operators values(:'actor');","Operator pengiriman A5",actor);
+    const checkQueue=async(token,expected,action="complaints")=>{
+      const res=await submit("/functions/v1/order-fulfillment-v1",key,{operation:"ADM-CASES",action},token);
+      const result=await res.json();
+      if(res.status!==expected || (expected===200 && (!Array.isArray(result.data?.items) ||
+        /actor|address|transaction_id|user_id|raw_response|token|phone/i.test(JSON.stringify(result.data))))) {
+        throw new Error("Antrean purnajual HTTP "+res.status+" (ekspektasi "+expected+")");
+      }
+    };
+    await checkQueue(null,401);
+    await checkQueue(buyer.token,403);
+    await checkQueue(admin.token,403);
+    sql("insert into review_local.support_operators values(:'actor');","Akses purnajual A5",actor);
+    for(const action of ["complaints","refunds","closed"]) await checkQueue(admin.token,200,action);
+    sql(readFileSync(new URL("./support-scenario.sql",import.meta.url),"utf8"),"Komplain dan refund A5");
+    console.log("PASS antrean, komplain, riwayat refund, isolasi dan replay (rollback).");
     await checkFulfillment(admin.token,"ADM-SHIP",404);
     await checkFulfillment(buyer.token,"SHOP-RECEIVE",404);
     await checkFulfillment(buyer.token,"ADM-APPROVE",403);
     await checkFulfillment(admin.token,"SHOP-CANCEL",403);
     await checkFulfillment(admin.token,"ADM-CANCEL",404);
-    await checkFulfillment(buyer.token,"SHOP-REQUEST",404);
+    await checkFulfillment(buyer.token,"SHOP-REQUEST",422);
+    for(const [token,status] of [[buyer.token,200],[admin.token,403],[null,401]]) {
+      const res=await submit("/functions/v1/order-fulfillment-v1",key,{operation:"SHOP-BALANCE"},token);
+      const body=await res.json();
+      if (res.status!==status || (status===200 && (!Number.isSafeInteger(body.data?.balance) ||
+          !Array.isArray(body.data.entries)))) throw new Error("Saldo A5 HTTP "+res.status+" (ekspektasi "+status+")");
+    }
+    console.log("PASS saldo belanja, akses pemilik, penolakan admin dan anonim.");
     await checkFulfillment(buyer.token,"SHOP-CANCEL",404);
     sql(readFileSync(new URL("./cancellation-scenario.sql",import.meta.url),"utf8"),
       "Pembatalan dan stok A5");
@@ -253,6 +275,7 @@ export async function prepareOperator(key) {
     await checkRevokedReviewer();
     await checkFulfillment(admin.token,"ADM-SHIP",401);
     await checkFulfillment(admin.token,"ADM-APPROVE",401);
+    await checkQueue(admin.token,401);
     console.log("PASS pengiriman, pemilik, sesi dicabut, penerimaan, replay dan stok (rollback).");
     console.log("PASS event pengunjung 200, operator 403, sesi dicabut 401, deduplikasi dan atribusi v2.");
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");

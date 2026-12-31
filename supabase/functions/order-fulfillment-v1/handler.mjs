@@ -1,6 +1,7 @@
 import {handleAdminOperation, isUuid} from "../_shared/admin_read.mjs";
+import {caseData, caseQueue, caseResult, supportInput, storeOps, storeInput, storeResult} from "./support.mjs";
 
-const events = ["processing", "shipped", "waybill", "completed", "requested", "declined", "cancelled"];
+const events = ["processing", "shipped", "waybill", "completed", "requested", "declined", "cancelled", "support"];
 const decisions = new Map([
   ["SHOP-CANCEL","released"], ["ADM-CANCEL","released"], ["SHOP-REQUEST","requested"],
   ["ADM-APPROVE","restocked"], ["ADM-DECLINE","declined"],
@@ -10,6 +11,9 @@ const validDate = value => typeof value === "string" && Number.isFinite(Date.par
 const iso = value => value === null ? null : new Date(value).toISOString();
 
 function scopeFor(operation) {
+  if (storeOps.includes(operation)) return operation === "ADM-PROOF" ? "isolated_demo" : "own";
+  if (operation === "ADM-SUPPORT" || operation === "ADM-CASES") return "isolated_demo";
+  if (operation === "SHOP-SUPPORT") return "own";
   if (decisions.has(operation)) return operation.startsWith("ADM-") ? "isolated_demo" : "own";
   if (["ADM-FULFILLMENT", "ADM-SHIP", "ADM-RESI", "ADM-INBOX", "ADM-READ"].includes(operation)) return "isolated_demo";
   if (["SHOP-FULFILLMENT", "SHOP-RECEIVE", "SHOP-INBOX", "SHOP-READ"].includes(operation)) return "own";
@@ -18,6 +22,8 @@ function scopeFor(operation) {
 
 function parameters(body) {
   const {operation, order_id, kind, unread, awb} = body;
+  if (storeOps.includes(operation)) return storeInput(body);
+  if (operation.endsWith("-SUPPORT") || operation === "ADM-CASES") return supportInput(body);
   const count = Object.keys(body).length;
   const anchor = isUuid(order_id) && events.includes(kind);
   if (operation.endsWith("-INBOX")) {
@@ -47,6 +53,9 @@ function projectInbox(data, input) {
 }
 
 function project(data, {parameters: input, operation}) {
+  if (storeOps.includes(operation) && operation !== "SHOP-REQUEST") return storeResult(data,input,operation);
+  if (operation === "ADM-CASES") return caseQueue(data, input);
+  if (operation.endsWith("-SUPPORT")) return caseResult(data, input);
   if (operation.endsWith("-INBOX")) return projectInbox(data, input);
   if (operation.endsWith("-READ")) return data.marked === true ? {marked:true} : null;
   const {order_id,status,created_at,paid_at,shipped_at,received_at,awb,awb_added_at} = data;
@@ -64,7 +73,7 @@ function project(data, {parameters: input, operation}) {
       (decisions.has(operation) && decisions.get(operation) !== cancellation) ||
       (operation === "SHOP-RECEIVE" && status !== "completed") ||
       (["ADM-SHIP","ADM-RESI"].includes(operation) && !shipped) ||
-      (input.p_awb !== null && input.p_awb !== awb) ||
+      (input.p_awb != null && input.p_awb !== awb) ||
       (awb !== null && (!validAwb(awb) || !shipped)) ||
       (awb_added_at !== null && (!awb || !validDate(awb_added_at))) ||
       !validDate(created_at) || (unpaid ? paid_at !== null : !validDate(paid_at))) return null;
@@ -72,7 +81,11 @@ function project(data, {parameters: input, operation}) {
   if (status === "completed" ? !validDate(received_at) : received_at !== null) return null;
   const points = [created_at,paid_at,requested_at,decided_at,shipped_at,awb_added_at,received_at].filter(Boolean).map(Date.parse);
   if (points.some((time,i) => i > 0 && time < points[i-1])) return null;
+  const support = caseData(data.support);
+  if (data.support != null && (!support || (!shipped && !["restocked","requested"].includes(cancellation)) ||
+      (support.history[0]?.action === "cancel_refund") !== (cancellation === "restocked"))) return null;
   return {order_id,status,awb,created_at:iso(created_at),paid_at:iso(paid_at),
+    ...(support ? {support} : {}),
     ...(cancellation ? {cancellation,requested_at:iso(requested_at),decided_at:iso(decided_at)} : {}),
     shipped_at:iso(shipped_at),awb_added_at:iso(awb_added_at),received_at:iso(received_at)};
 }
@@ -85,7 +98,7 @@ export function handleFulfillment(request, deps) {
     enabled: deps.enabled === true && deps.url === "http://kong:8000" &&
       deps.issuer === "http://127.0.0.1:56821/auth/v1" && (!origin || origin === frontendOrigin),
   }, {
-    version: 1, maxBodyBytes: 512, scopeFor,
+    version: 1, maxBodyBytes: 535000, scopeFor,
     readParameters: parameters, projectData: project,
   });
 }

@@ -77,6 +77,7 @@ function prepare(sandbox) {
   }
   for (const name of ["_shared/admin_read.mjs","_shared/admin_cursor.mjs",
     ...(sandbox?["_shared/payment_status.mjs",...checkoutRoutes.map(route=>route+"/index.ts")]:[]),
+    "order-fulfillment-v1/support.mjs",
     ...edges.flatMap(edge=>[edge+"/handler.mjs",edge+"/index.ts"])]) {
     const content=readFileSync(join(root,"supabase","functions",name),"utf8");
     put("functions/"+name, content.replace("npm:@supabase/supabase-js@2","../_shared/supabase_fixture_sdk.mjs"));
@@ -191,9 +192,12 @@ function migrate() {
   sql(readFileSync(join(root,"tool/admin-review/commerce.sql"),"utf8"),"Agregat rute dan retensi A5");
   sql(readFileSync(join(root,"tool/admin-review/marketing.sql"),"utf8"),"Event pemasaran A5");
   sql(readFileSync(join(root,"tool/admin-review/cancellation.sql"),"utf8"),"Pembatalan pesanan A5");
+  sql(readFileSync(join(root,"tool/admin-review/wallet.sql"),"utf8"),"Saldo belanja A5");
   sql(readFileSync(join(root,"tool/admin-review/order-reads.sql"),"utf8"),"Pembacaan pembatalan A5");
   sql(readFileSync(join(root,"tool/admin-review/fulfillment.sql"),"utf8"),"Pemenuhan pesanan A5");
+  sql(readFileSync(join(root,"tool/admin-review/support.sql"),"utf8"),"Komplain dan tindak lanjut dana A5");
   sql(readFileSync(join(root,"tool/admin-review/order-inbox.sql"),"utf8"),"Notifikasi pesanan A5");
+  sql(readFileSync(join(root,"tool/admin-review/store-actions.sql"),"utf8"),"Bukti dan pembayaran saldo A5");
   sql("notify pgrst,'reload schema';","Refresh skema");
 }
 

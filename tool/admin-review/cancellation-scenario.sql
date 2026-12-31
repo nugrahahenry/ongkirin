@@ -40,6 +40,7 @@ begin
   select op.id,s.id into strict operator_id,operator_sid from review_local.operator op
     join auth.sessions s on s.user_id=op.id order by s.created_at desc limit 1;
   insert into auth.sessions(id,user_id) values(buyer_sid,buyer),(other_sid,other_user);
+  insert into review_local.support_operators values(operator_id) on conflict do nothing;
   if public.review_fulfillment_v1(buyer,buyer_sid,'SHOP-CANCEL',pending_id)->>'outcome' is distinct from 'not_found'
     then raise exception 'Scope leaked'; end if;
   insert into review_local.order_evidence(order_id) values(pending_id),(paid_id) on conflict do nothing;
@@ -112,7 +113,7 @@ begin
       then raise exception 'Completed cancellation'; end if;
     raise exception using errcode='Z4201';
   exception when sqlstate 'Z4201' then null; end;
-  response:=public.review_fulfillment_v1(buyer,buyer_sid,'SHOP-REQUEST',paid_id);
+  response:=public.review_store_v1(buyer,buyer_sid,'SHOP-REQUEST',paid_id,jsonb_build_object('photo','/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==','description','Barang yang saya pesan ternyata berbeda dengan ukuran yang saya butuhkan saat ini','reason','wrong_variant'));
   if response#>>'{data,cancellation}' is distinct from 'requested'
     or public.review_fulfillment_v1(buyer,buyer_sid,'SHOP-REQUEST',paid_id)->'data' is distinct from response->'data'
     or public.review_fulfillment_v1(operator_id,operator_sid,'ADM-SHIP',paid_id)->>'outcome' is distinct from 'fulfillment_conflict'

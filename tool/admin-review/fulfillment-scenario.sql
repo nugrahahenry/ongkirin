@@ -39,6 +39,8 @@ begin
   select op.id,s.id into strict operator_id,operator_sid from review_local.operator op
     join auth.sessions s on s.user_id=op.id order by s.created_at desc limit 1;
   insert into auth.sessions(id,user_id) values(owner_sid,owner_id),(other_sid,other_id);
+  -- Compare the complete buyer and operator projections with matching feature access.
+  insert into review_local.support_operators values(operator_id) on conflict do nothing;
   if public.review_fulfillment_v1(operator_id,operator_sid,'ADM-SHIP',target)->>'outcome' is distinct from 'not_found'
     then raise exception 'Scope leaked'; end if;
   insert into review_local.order_evidence(order_id) values(target) on conflict do nothing;

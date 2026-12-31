@@ -81,6 +81,10 @@ begin
 
   denial:=review_local.fulfillment_auth(p_user_id,p_session_id,staff);
   if denial is not null then return jsonb_build_object('outcome',denial); end if;
+  if p_operation in ('ADM-APPROVE','ADM-DECLINE') then
+    perform 1 from review_local.support_operators where operator_id=p_user_id for share;
+    if not found then return '{"outcome":"forbidden"}'; end if;
+  end if;
   if p_awb is not null and (p_operation not in ('ADM-SHIP','ADM-RESI') or
        p_awb !~ '^[A-Z0-9][A-Z0-9-]{2,38}[A-Z0-9]$')
     or (p_operation='ADM-RESI' and p_awb is null)
@@ -121,16 +125,8 @@ begin
 
   if paid and cancelling and not exists(select from public.invoices where order_id=item.id
     and invoice_number=item.invoice_number and status='paid') then return conflict; end if;
-  if paid and not exists (
-      select from public.e3_payment_sessions s
-      join public.payments p on p.order_id=s.order_id and p.provider='midtrans' and p.status='paid'
-        and p.transaction_id=s.provider_transaction_id
-      join public.e3_payment_events e on e.order_id=s.order_id and e.result='applied'
-        and e.provider_transaction_id=s.provider_transaction_id and e.observed_status=s.provider_status
-        and e.gross_amount=item.total and e.processed_at is not null
-      where s.order_id=item.id and s.merchant_order_id=item.invoice_number
-        and s.state='terminal' and s.provider_status in ('capture','settlement')
-    ) then return conflict; end if;
+  if paid and not exists(select from review_local.verified_sales where order_id=item.id)
+    then return conflict; end if;
   if not paid and item.status='pending' then
     pristine:=session_row.state='not_started' and session_row.generation=0
       and session_row.lease_until is null and session_row.snap_token is null and session_row.redirect_url is null
@@ -168,10 +164,7 @@ begin
   if (sent is not null)<>(item.status in ('shipped','completed')) or (received is not null)<>(item.status='completed')
     or received<sent then return conflict; end if;
 
-  select min(e.processed_at) into paid_at from public.e3_payment_events e
-    join public.e3_payment_sessions s on s.order_id=e.order_id
-    where e.order_id=item.id and e.result='applied' and e.gross_amount=item.total
-      and e.provider_transaction_id=s.provider_transaction_id and e.observed_status in ('capture','settlement');
+  select v.paid_at into paid_at from review_local.verified_sales v where v.order_id=item.id;
   if paid and (paid_at is null or paid_at<item.created_at or sent<paid_at) then return conflict; end if;
   if not paid then paid_at:=null; end if;
 
@@ -205,7 +198,8 @@ begin
       values(item.id,'ship',p_user_id) returning occurred_at into sent;
     update public.orders set status='shipped',updated_at=sent where id=item.id returning status into item.status;
   elsif p_operation='SHOP-RECEIVE' and received is null then
-    if item.status<>'shipped' then return conflict; end if;
+    if item.status<>'shipped' or exists(select from review_local.case_heads where order_id=item.id
+        and action<>'accept_solution') then return conflict; end if;
     insert into review_local.fulfillment_events(order_id,action,actor)
       values(item.id,'receive',p_user_id) returning occurred_at into received;
     update public.orders set status='completed',updated_at=received where id=item.id returning status into item.status;
@@ -217,6 +211,9 @@ begin
   end if;
   return jsonb_build_object('outcome','ready','as_of',clock_timestamp(),'data',
     jsonb_build_object('order_id',item.id,'status',item.status,'created_at',item.created_at,
+      'support',case when (item.status in ('shipped','completed') or decision.outcome in ('restocked','requested'))
+        and (not staff or exists(select from review_local.support_operators where operator_id=p_user_id))
+        then review_local.support_snapshot(item.id) end,
       'cancellation',case when item.status='pending' then case when pristine then 'available' else 'protected' end
         else decision.outcome end,'requested_at',decision.requested_at,'decided_at',decision.decided_at,
       'paid_at',paid_at,'shipped_at',sent,'received_at',received,'awb',waybill.awb,

@@ -16,7 +16,7 @@ create table if not exists review_local.order_reads (
 alter table review_local.order_reads enable row level security;
 alter table review_local.order_reads drop constraint if exists order_reads_kind_check,
   add constraint order_reads_kind_check check(kind in
-    ('processing','shipped','waybill','completed','requested','declined','cancelled'));
+    ('processing','shipped','waybill','completed','requested','declined','cancelled','support'));
 revoke all on review_local.order_reads from public,anon,authenticated,service_role;
 
 -- Only events backed by the current successful payment and an enrolled
@@ -30,26 +30,19 @@ join public.stores st on st.id=o.store_id and st.is_demo
 join review_local.order_evidence a on a.order_id=o.id
 join public.e3_checkout_requests q on q.order_id=o.id and q.user_id=o.user_id
   and q.checkout_source='cart' and not q.active_cart_claim
-join public.e3_payment_sessions s on s.order_id=o.id and s.merchant_order_id=o.invoice_number
-  and s.state='terminal' and s.provider_status in ('capture','settlement')
-join public.payments p on p.order_id=o.id and p.provider='midtrans' and p.status='paid'
-  and p.transaction_id=s.provider_transaction_id
-cross join lateral (
-  select min(e.processed_at) paid_at, bool_or(e.observed_status=s.provider_status) verified
-  from public.e3_payment_events e where e.order_id=o.id and e.result='applied'
-    and e.gross_amount=o.total and e.provider_transaction_id=s.provider_transaction_id
-    and e.observed_status in ('capture','settlement') and e.processed_at is not null
-) ev
+join review_local.verified_sales ev on ev.order_id=o.id
 left join review_local.fulfillment_events sent on sent.order_id=o.id and sent.action='ship'
 left join review_local.fulfillment_events got on got.order_id=o.id and got.action='receive' and got.actor=o.user_id
 left join review_local.waybills w on w.order_id=o.id and not w.at_dispatch
 left join review_local.cancellations d on d.order_id=o.id
+left join review_local.case_heads h on h.order_id=o.id
 cross join lateral (values ('processing',ev.paid_at),('shipped',sent.occurred_at),
+  ('support',case when h.action<>'cancel_refund' then h.event_time end),
   ('waybill',w.recorded_at),('completed',got.occurred_at),('requested',d.requested_at),
   ('declined',case when d.outcome='declined' then d.decided_at end),
   ('cancelled',case when d.outcome='restocked' then d.decided_at end)) n(kind,at_time)
 where o.checkout_version=2 and o.payment_status='paid' and not o.fulfillment_review
-  and o.total>0 and o.total=o.subtotal+o.shipping_cost and ev.verified and ev.paid_at>=o.created_at
+  and o.total>0 and o.total=o.subtotal+o.shipping_cost and ev.paid_at>=o.created_at
   and n.at_time is not null
   and ((o.status='processing' and sent.order_id is null and got.order_id is null)
     or (o.status='cancelled' and d.outcome='restocked' and o.local_cancelled_at=d.decided_at
@@ -82,7 +75,7 @@ declare
 begin
   if p_operation is null or (not staff and p_operation not in ('SHOP-INBOX','SHOP-READ'))
     or (p_order_id is null)<>(p_kind is null) or p_kind not in
-      ('processing','shipped','waybill','completed','requested','declined','cancelled')
+      ('processing','shipped','waybill','completed','requested','declined','cancelled','support')
     or (marking and (p_order_id is null or p_unread is not null))
     or (not marking and p_unread is null)
     then return '{"outcome":"invalid_request"}'; end if;
@@ -91,18 +84,21 @@ begin
 
   if p_order_id is not null then
     select at_time into anchor from review_local.order_updates u
-      where u.order_id=p_order_id and u.kind=p_kind and (u.user_id<>p_user_id)=staff;
+      where u.order_id=p_order_id and u.kind=p_kind and (u.user_id<>p_user_id)=staff
+        and (not staff or u.kind<>'support' or exists(select from review_local.support_operators where operator_id=p_user_id));
     if not found then return '{"outcome":"not_found"}'; end if;
   end if;
   if marking then
-    insert into review_local.order_reads(reader,order_id,kind)
-      values(p_user_id,p_order_id,p_kind) on conflict do nothing;
+    insert into review_local.order_reads(reader,order_id,kind,read_at)
+      values(p_user_id,p_order_id,p_kind,anchor) on conflict(reader,order_id,kind)
+      do update set read_at=excluded.read_at where review_local.order_reads.read_at<excluded.read_at;
     payload:='{"marked":true}';
   else
     with visible as materialized (
-      select u.*,r.read_at is null as unread from review_local.order_updates u
+      select u.*,r.read_at is null or r.read_at<u.at_time as unread from review_local.order_updates u
       left join review_local.order_reads r on r.reader=p_user_id and r.order_id=u.order_id and r.kind=u.kind
       where (u.user_id<>p_user_id)=staff
+        and (not staff or u.kind<>'support' or exists(select from review_local.support_operators where operator_id=p_user_id))
     ), page as (
       select at_time,order_id,kind,invoice_number,unread from visible
       where (not p_unread or unread) and (anchor is null or (at_time,order_id,kind)<(anchor,p_order_id,p_kind))

@@ -34,6 +34,43 @@ const receive={...ship,operation:"SHOP-RECEIVE"};
 const sent={order_id:target,awb:null,awb_added_at:null,created_at:"2026-12-30T00:00:00.000Z",paid_at:"2026-12-30T01:00:00.000Z",status:"shipped",shipped_at:"2026-12-31T12:00:00.000Z",received_at:null};
 const done={...sent,status:"completed",received_at:"2026-12-31T12:10:00.000Z"};
 
+const proof={photo:"/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==",reason:"damaged",
+  description:"Lapisan pelindung barang ternyata sudah rusak saat saya membuka paket"};
+test("case actions bind order and revision and omit private fields",async()=>{
+  const request={operation:"SHOP-ISSUE",order_id:target,...proof};
+  const item={action:"damaged",revision:1,at:done.received_at};
+  const support={total:35000,history:[item],reason:"damaged",credited_at:null};
+  const data={order_id:target,support:{...support,history:[{...item,actor,notes:"private"}]}};
+  const opened=await send(request,data);
+  assert.equal(opened.status,200);
+  assert.deepEqual(opened.result.data.support,support);
+  assert.equal(opened.input.p_user_id,actor);
+  for(const extra of [{total:1},{notes:"private"},{action:"approve_refund"},{revision:-1},{revision:0.5},
+    {operation:"ADM-SUPPORT",action:"confirm_funds"},{action:"refund"},{user_id:actor}]) {
+    assert.equal((await send({...request,...extra},data)).status,422);
+  }
+  for (const invalid of [{...data,order_id:actor},{...data,support:{...support,total:0}},
+    {...data,support:{...support,history:[{...item,revision:4}]}},
+    {...data,support:{...support,history:[{...item,action:"approve_refund"}]}}]) {
+    assert.equal((await send(request,invalid)).status,503);
+  }
+  assert.equal((await send({...ship,operation:"SHOP-FULFILLMENT"},{...done,support})).status,200);
+});
+
+test("operator case queues reject mismatched tabs and redact identity",async()=>{
+  const request={operation:"ADM-CASES",action:"refunds"};
+  const row={order_id:target,invoice_number:"ONG-E3-20261231000000000-ABCD12AB",action:"approve_refund",at:done.received_at};
+  const data={items:[{...row,phone:"private",actor}],has_more:false};
+  const queue=await send(request,data);
+  assert.equal(queue.status,200);
+  assert.deepEqual(queue.result.data.items,[row]);
+  for(const extra of [{action:"toString"},{action:[]},{revision:1},{order_id:"wrong"}]){
+    assert.equal((await send({...request,...extra},data)).status,422);
+  }
+  assert.equal((await send({...request,action:"closed"},data)).status,503);
+  assert.equal((await send(request,{...data,has_more:true})).status,503);
+});
+
 test("cancellation binds operation and payment evidence without returning private fields",async()=>{
   const request={...sent,status:"processing",shipped_at:null,cancellation:"requested",
     requested_at:sent.shipped_at,decided_at:null};
@@ -44,7 +81,7 @@ test("cancellation binds operation and payment evidence without returning privat
     ["ADM-APPROVE",approved],["ADM-DECLINE",{...request,cancellation:"declined",decided_at:done.received_at}],
     ["SHOP-FULFILLMENT",{...release,status:"pending",cancellation:"protected",decided_at:null}],
   ]) {
-    const {input,status,result}=await send({operation,order_id:target},{...data,decided_by:actor});
+    const {input,status,result}=await send({operation,order_id:target,...(operation==="SHOP-REQUEST"?{...proof,reason:"duplicate"}:{})},{...data,decided_by:actor});
     assert.equal(status,200);
     assert.equal(input.p_user_id,actor);
     assert.equal(input.p_operation,operation);
@@ -127,4 +164,33 @@ test("inbox binds the reader, redacts private fields and checks cursors",async()
   assert.equal((await send(mark,{marked:true})).status,200);
   assert.equal((await send({...mark,reader:actor})).status,422);
   assert.equal((await send({...mark,kind:"other"})).status,422);
+});
+
+
+test("uploads require a detailed reason, ten words and bounded JPEG without EXIF", async()=>{
+  const issue={...proof,operation:"SHOP-ISSUE",order_id:target};
+  const exif=Buffer.from(proof.photo,"base64"); exif[3]=0xe1;
+  for(const extra of [{reason:"duplicate"},{photo:""},{photo:exif.toString("base64")},{photo:"a".repeat(524289)},
+    {description:"satu dua tiga empat lima enam tujuh delapan sembilan"},{description:proof.description+" www.test.com"}]){
+    const reply=await send({...issue,...extra});
+    assert.equal(reply.status,422);
+    assert.equal(reply.input,undefined);
+  }
+  const data={order_id:target,...proof};
+  const read=await send({operation:"ADM-PROOF",order_id:target},{...data,actor});
+  assert.deepEqual(read.result.data,data);
+  assert.equal((await send({operation:"SHOP-REQUEST",order_id:target})).status,422);
+});
+
+test("balance is owner only and debit responses must match order and price",async()=>{
+  const body={operation:"SHOP-BALANCE"};
+  const data={balance:4500,entries:[{invoice_number:"ONG-E3-20261231000000000-ABCDEF01",amount:4500,at:sent.paid_at,kind:"refund"}]};
+  assert.deepEqual((await send(body,{...data,actor})).result.data,data);
+  assert.equal((await send({...body,user:actor})).status,422);
+  assert.equal((await send(body,{...data,balance:-1})).status,503);
+  const debit={operation:"SHOP-PAY-BALANCE",order_id:target,total:4500};
+  const paid={order_id:target,total:4500,status:"processing"};
+  assert.deepEqual((await send(debit,paid)).result.data,paid);
+  for(const extra of [{total:0},{total:4.5},{owner:actor}]) assert.equal((await send({...debit,...extra})).status,422);
+  for(const extra of [{total:200},{status:"paid"},{order_id:actor}]) assert.equal((await send(debit,{...paid,...extra})).status,503);
 });

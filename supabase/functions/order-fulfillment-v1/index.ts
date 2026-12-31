@@ -11,5 +11,7 @@ Deno.serve(request => handleFulfillment(request, {
   enabled: service !== null, url, issuer,
   getUser: (token: string) => service!.auth.getUser(token),
   execute: (params: Record<string,unknown>) => service!.rpc(
+    "p_payload" in params ? "review_store_v1" :
+    "p_action" in params ? "review_support_v1" :
     "p_kind" in params ? "review_inbox_v1" : "review_dispatch_v1", params),
 }));
