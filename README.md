@@ -9,7 +9,7 @@ Kalkulator ongkos kirim domestik Indonesia berbasis Flutter, RajaOngkir, Leaflet
 
 > 🚚 **Cek cepat. Bandingkan jelas. Pilih layanan yang paling masuk akal.**
 
-## Review panel Admin di komputer lokal
+## Jalankan toko dan Admin di komputer lokal
 
 Aktifkan Docker Desktop dengan Linux containers. Dari root repo jalankan
 
@@ -18,6 +18,14 @@ node tool/admin-local.mjs
 ```
 
 Chrome membuka [panel lokal](http://127.0.0.1:5194/) sebagai operator demo.
+Pilih **Lihat toko** untuk membuka [aplikasi pembeli](http://127.0.0.1:5194/?shop=1)
+di tab terpisah. Di **Akun**, daftar dengan email uji dan kata sandi khusus.
+Sesi pembeli dan operator berbeda. Katalog bersumber dari database lokal yang
+sama. Gunakan **Perbarui katalog** setelah stok diubah dari Admin.
+Data disimpan di volume Docker. Jangan masukkan identitas atau kata sandi asli.
+Checkout dan pembayaran tidak diaktifkan oleh runner ini.
+Lihat [panduan penggunaan dan audit UI](supabase/verification/shop_admin_ux.md).
+
 Gunakan komputer pribadi karena pengguna lain di komputer yang sama juga
 bisa membuka sesi demo selama server berjalan. Hentikan dengan
 `node tool/admin-local.mjs --stop`. Lihat [prasyarat dan daftar uji A5](supabase/verification/ad05_a5_local_review.md).
