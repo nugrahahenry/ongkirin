@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {setTimeout as sleep} from "node:timers/promises";
 import {api,site,sql,run} from "../admin-local-stack.mjs";
+import {smokeSeller} from "./seller-smoke.mjs";
 
 const capabilities = [
   "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
@@ -196,6 +197,7 @@ export async function prepareOperator(key) {
         select :'actor',unnest(array['${capabilities.join("','")}']);
       commit;`,"Operator A5",actor);
     await checkVisit(403);
+    const checkRevokedReviewer=await smokeSeller({key,admin,buyer:await register(key),submit});
     sql(readFileSync(new URL("./marketing-scenario.sql",import.meta.url),"utf8"),
       "Skenario kunjungan dan atribusi A5");
     sql(readFileSync(new URL("./commerce-scenario.sql",import.meta.url),"utf8"),
@@ -214,6 +216,7 @@ export async function prepareOperator(key) {
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-SYSTEM",{window_days:7},401);
     await check(key,admin.token,"analytics-v1","ADM-ANALYTICS-MARKETING",{window_days:7},401);
     await checkVisit(401);
+    await checkRevokedReviewer();
     console.log("PASS event pengunjung 200, operator 403, sesi dicabut 401, deduplikasi dan atribusi v2.");
     console.log("PASS tanpa sesi 401, user 403, operator 200, sesi dicabut 401.");
     return {

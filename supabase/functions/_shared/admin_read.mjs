@@ -6,6 +6,7 @@ export function isLocalAdminTarget(url, issuer) {
 }
 
 const errors = {
+  SELLER_CONFLICT: [409, "Status pengajuan sudah berubah. Muat ulang untuk melanjutkan."],
   CATALOG_CONFLICT: [409, "Periksa kembali versi produk."],
   IDENTITY_CONFLICT: [409, "SKU atau slug tidak tersedia."],
   DEPENDENCY_CONFLICT: [409, "Produk masih dipakai dalam reservasi atau bundel aktif."],
@@ -160,6 +161,7 @@ export async function handleAdminOperation(
     if (snapshot.outcome === "auth_required") return fail("AUTH_REQUIRED");
     if (snapshot.outcome === "forbidden") return fail("OPERATION_NOT_ALLOWED");
     if (snapshot.outcome === "not_found") return fail("NOT_FOUND");
+    if (snapshot.outcome === "seller_conflict") return fail("SELLER_CONFLICT");
     if (snapshot.outcome === "catalog_conflict") return fail("CATALOG_CONFLICT");
     if (snapshot.outcome === "identity_conflict") return fail("IDENTITY_CONFLICT");
     if (snapshot.outcome === "dependency_conflict") return fail("DEPENDENCY_CONFLICT");
