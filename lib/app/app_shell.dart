@@ -102,6 +102,7 @@ class _AppShellState extends State<AppShell> {
 
   void _selectRoot(int index) {
     if (!mounted) return;
+    if (index == 1) widget.commerceController.visits?.openCatalog();
     if (index == 3 && !widget.service.isSignedIn) {
       _openAuthPage(returnToAccount: true);
       return;
@@ -159,6 +160,9 @@ class _AppShellState extends State<AppShell> {
 
   void _openCommerce(String? contextId) {
     final isCollection = EditorialCollections.byId(contextId) != null;
+    if (isCollection) {
+      widget.commerceController.visits?.openCollection(contextId);
+    }
     widget.catalogController.load(
       nextQuery: widget.catalogController.query.copyWith(
         categorySlug: isCollection ? null : contextId,

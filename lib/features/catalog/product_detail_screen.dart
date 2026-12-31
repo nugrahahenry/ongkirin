@@ -33,6 +33,7 @@ class ProductDetailScreen extends StatefulWidget {
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   late final ProductDetailController _controller;
   int _quantity = 1;
+  bool _viewed = false;
   bool _adding = false;
 
   @override
@@ -41,11 +42,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _controller = ProductDetailController(
       service: widget.service,
       productId: widget.productId,
-    )..load();
+    )..addListener(_recordDetail);
+    _controller.load();
+  }
+
+  void _recordDetail() {
+    if (_viewed ||
+        _controller.isLoading ||
+        _controller.product?.id != widget.productId) {
+      return;
+    }
+    _viewed = true;
+    widget.commerceController.visits?.openDetail(widget.productId);
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_recordDetail);
     _controller.dispose();
     super.dispose();
   }

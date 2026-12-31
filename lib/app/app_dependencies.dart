@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/services/supabase_rest_service.dart';
+import '../data/services/marketing_visits.dart';
 import '../data/repositories/address_repository.dart';
 import '../data/repositories/catalog_repository.dart';
 import '../data/repositories/orders_repository.dart';
@@ -58,7 +59,19 @@ class AppDependencies {
       supabase: service,
       calculator: CalculatorController(),
       catalog: CatalogController(repository: catalogRepository),
-      commerce: CommerceController(service: service),
+      commerce: CommerceController(
+        service: service,
+        visits:
+            const bool.fromEnvironment('ONGKIRIN_MARKETING_LOCAL') &&
+                SupabaseConfig.projectUrl == MarketingVisits.localOrigin
+            ? MarketingVisits(
+                enabled: true,
+                origin: SupabaseConfig.projectUrl,
+                client: service.client,
+                accessToken: () => service.session?.accessToken,
+              )
+            : null,
+      ),
       orders: orders,
       addresses: addresses,
       account: AccountController(service: service),
@@ -73,6 +86,7 @@ class AppDependencies {
   void dispose() {
     calculator.dispose();
     catalog.dispose();
+    commerce.visits?.reset();
     commerce.dispose();
     orders.dispose();
     addresses.dispose();

@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {setTimeout as sleep} from "node:timers/promises";
-import {api,site,sql} from "../admin-local-stack.mjs";
+import {api,site,sql,run} from "../admin-local-stack.mjs";
 
 const capabilities = [
   "ADM-CAP","ADM-STORES","ADM-PROFILE","ADM-METRICS-P","ADM-CATALOG-L",
@@ -62,12 +62,17 @@ async function smokeVisits(key, actor, token) {
   await Promise.all([checkVisit(catalog,200),checkVisit(catalog,200)]);
   await checkVisit(collection,200);
   await checkVisit(collection,200);
+  const product=sql("select id from public.products where is_active and is_demo order by id limit 1;","SKU lokal");
+  const windows=process.platform==="win32";
+  const args=["--packages=.dart_tool/package_config.json","tool/admin-review/visit_probe.dart"];
+  run(windows?"cmd.exe":"dart",windows?["/d","/c","dart.bat",...args]:args,
+    "Probe Dart ke Edge A5",{input:JSON.stringify({token,product}),timeout:30000});
   // Remove only this fresh smoke session's visits before linking the operator.
   const counts=sql(`with removed as (
     delete from review_local.visits v using review_local.visit_keys k,auth.sessions s
     where v.id=k.visit and s.id=k.session_id and s.user_id=:'actor'
-    returning v.catalog,v.collections)
-    select count(*)=1 and bool_and(catalog and collections=array['seller-essentials']) from removed;`,
+    returning v.catalog,v.detail,v.added,v.collections)
+    select count(*)=1 and bool_and(catalog and detail and not added and cardinality(collections)=4) from removed;`,
     "Dedup sesi A5",actor);
   if(counts!=="t") throw new Error("Duplikasi kunjungan");
   return expected=>checkVisit(catalog,expected);

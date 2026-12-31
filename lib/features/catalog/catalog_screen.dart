@@ -1472,6 +1472,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   void _selectCollection(String? collectionId) {
+    commerce.visits?.openCollection(collectionId);
     setState(() => _showAll = true);
     catalog.load(
       nextQuery: catalog.query.copyWith(

@@ -6,11 +6,14 @@ import '../../data/models/order_summary.dart';
 import '../../data/models/product.dart';
 import '../../data/models/user_address.dart';
 import '../../data/services/supabase_rest_service.dart';
+import '../../data/services/marketing_visits.dart';
 
 class CommerceController extends ChangeNotifier {
   final SupabaseRestService service;
 
-  CommerceController({required this.service});
+  final MarketingVisits? visits;
+
+  CommerceController({required this.service, this.visits});
 
   List<Product> products = const [];
   List<UserAddress> addresses = const [];
@@ -45,8 +48,10 @@ class CommerceController extends ChangeNotifier {
     required String productId,
     int quantity = 1,
   }) async {
+    final record = visits?.afterAdd(productId);
     await _run(() async {
       await service.addToCart(productId: productId, quantity: quantity);
+      record?.call();
       cartItems = await service.fetchCart();
     });
   }
@@ -77,6 +82,7 @@ class CommerceController extends ChangeNotifier {
   }
 
   void clearAccountData() {
+    visits?.reset();
     addresses = const [];
     cartItems = const [];
     orders = const [];
