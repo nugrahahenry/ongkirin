@@ -5,7 +5,8 @@ import 'dart:html' as html;
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// Decode locally and send canvas pixels only, without original file name or EXIF.
+import 'claim_jpeg.dart';
+
 Future<Uint8List?> pickClaimPhoto() async {
   final input = html.FileUploadInputElement()..accept = 'image/jpeg,image/png';
   final chosen = Future.any([input.onChange.first, input.on['cancel'].first]);
@@ -13,6 +14,11 @@ Future<Uint8List?> pickClaimPhoto() async {
   await chosen.timeout(const Duration(minutes: 3));
   final file = input.files?.firstOrNull;
   if (file == null) return null;
+  return encodeClaimPhoto(file);
+}
+
+/// Decode locally and send canvas pixels only, without original file name or EXIF.
+Future<Uint8List> encodeClaimPhoto(html.File file) async {
   if (!['image/jpeg', 'image/png'].contains(file.type) ||
       file.size > 4 * 1024 * 1024) {
     throw const FormatException();
@@ -44,7 +50,7 @@ Future<Uint8List?> pickClaimPhoto() async {
       if (!src.startsWith('data:image/jpeg;base64,')) {
         throw const FormatException();
       }
-      final bytes = base64Decode(src.split(',').last);
+      final bytes = stripClaimMetadata(base64Decode(src.split(',').last));
       if (bytes.length <= 384 * 1024) return bytes;
     }
     throw const FormatException();
