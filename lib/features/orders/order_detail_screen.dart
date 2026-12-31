@@ -15,6 +15,7 @@ import 'fulfillment_panel.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
 import '../payment/payment_screen.dart';
+import '../payment/store_balance.dart';
 import '../tools/tools_availability_panel.dart';
 import 'orders_controller.dart';
 
@@ -589,25 +590,44 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   Widget _buildPaymentAction(OrderDetail detail) {
     return PrimaryAction(
-      label: 'Lanjutkan pembayaran Sandbox',
+      label: _fulfillment == null
+          ? 'Lanjutkan pembayaran Sandbox'
+          : 'Lanjutkan pembayaran',
       icon: Icons.payment_rounded,
       onPressed: () async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => PaymentScreen(
-              orderId: detail.id,
-              invoiceNumber: detail.invoiceNumber,
-              controller: widget.paymentController,
-              total: detail.total,
-            ),
+            builder: (ctx) {
+              final sandbox = PaymentScreen(
+                orderId: detail.id,
+                invoiceNumber: detail.invoiceNumber,
+                controller: widget.paymentController,
+                total: detail.total,
+              );
+              if (_fulfillment == null ||
+                  detail.statusKind != OrderStatusKind.pending) {
+                return sandbox;
+              }
+              return BalanceCheckout(
+                repository: _fulfillment!,
+                id: detail.id,
+                invoice: detail.invoiceNumber,
+                total: detail.total,
+                sandbox: sandbox,
+                onOrder: () => Navigator.pop(ctx),
+                onPaid: () => widget.commerceController.loadAccountData(),
+              );
+            },
           ),
         );
-        if (mounted && widget.paymentController.orderId == detail.id) {
+        if (mounted &&
+            (_fulfillment != null ||
+                widget.paymentController.orderId == detail.id)) {
+          widget.controller.load(refresh: true);
           await widget.controller.loadDetail(detail.id);
         }
       },
-      disabledReason:
-          'Pembayaran hanya memakai endpoint Sandbox terverifikasi.',
+      disabledReason: 'Metode pembayaran belum tersedia.',
     );
   }
 }

@@ -7,6 +7,7 @@ import '../../../data/models/order_detail.dart';
 import '../../../data/repositories/admin_read_repository.dart';
 import '../../../data/repositories/fulfillment_repository.dart';
 import '../../orders/fulfillment_panel.dart';
+import '../../orders/after_sales_panel.dart';
 import '../../orders/order_notification_bell.dart';
 import 'admin_order_detail_drawer.dart';
 import 'admin_preview_state.dart';
@@ -27,7 +28,7 @@ String _courier(AdminOrder row) {
 }
 
 String _payment(AdminOrder row) => switch (row.payment) {
-  'paid' when row.kind == OrderStatusKind.cancelled => 'Lunas · Tindak lanjuti pengembalian dana',
+  'paid' when row.kind == OrderStatusKind.cancelled => 'Lunas · Lihat riwayat pengembalian',
   'pending' when row.kind == OrderStatusKind.cancelled => 'Belum dibayar',
   'paid' => 'Lunas',
   'failed' => 'Percobaan gagal',
@@ -85,7 +86,10 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
   late final AppLifecycleListener _listener;
 
   void _refresh() {
-    if (mounted) setState(() => _result = _fetch());
+    if (!mounted) return;
+    setState(() {
+      _result = _fetch();
+    });
   }
 
   @override
@@ -141,11 +145,9 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
                       kind: row.kind,
                       onChanged: () {
                         if (!mounted || !context.mounted) return;
-                        updateDrawer(
-                          () => result = widget.repository.fetchOrderDetail(
-                            row.id,
-                          ),
-                        );
+                        updateDrawer(() {
+                          result = widget.repository.fetchOrderDetail(row.id);
+                        });
                         _refresh();
                       },
                     )
@@ -198,6 +200,22 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
                     onOrder: _detail,
                   ),
                 ],
+              ),
+            ),
+          if (widget.canReadDetail && widget.repository.fulfillment != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final id = await Navigator.of(context).push<String>(
+                    MaterialPageRoute(
+                      builder: (_) => CaseQueueScreen(widget.repository.fulfillment!),
+                    ),
+                  );
+                  if (mounted && id != null) _detail(id);
+                },
+                icon: const Icon(Icons.support_agent),
+                label: const Text('Komplain dan refund'),
               ),
             ),
           if (page.items.isEmpty)

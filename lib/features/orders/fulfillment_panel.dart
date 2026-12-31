@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/models/after_sales.dart';
 import '../../data/models/order_detail.dart';
+import 'claim_form.dart';
+import 'after_sales_panel.dart';
 import '../../data/repositories/fulfillment_repository.dart';
 
 extension on CancellationAction {
@@ -25,9 +28,9 @@ extension on CancellationAction {
     CancellationAction.approve => (
       title: 'Setujui pembatalan?',
       message:
-          'Pastikan paket belum diserahkan ke kurir. Stok akan dikembalikan. Dana tidak otomatis kembali. Tindak lanjuti pengembalian dana secara terpisah.',
+          'Pastikan paket belum diserahkan ke kurir. Stok akan dikembalikan. Seluruh tagihan termasuk ongkir langsung masuk ke Saldo Ongkirin pembeli.',
       confirm: 'Ya, setujui',
-      result: 'Pesanan dibatalkan. Pengembalian dana perlu ditindaklanjuti.',
+      result: 'Pesanan dibatalkan. Periksa riwayat Saldo Ongkirin.',
     ),
     CancellationAction.decline => (
       title: 'Tolak pembatalan?',
@@ -47,6 +50,7 @@ class FulfillmentPanel extends StatefulWidget {
     required this.invoice,
     required this.kind,
     required this.onChanged,
+    this.pickPhoto,
   });
 
   final FulfillmentRepository repository;
@@ -54,6 +58,7 @@ class FulfillmentPanel extends StatefulWidget {
   final String invoice;
   final OrderStatusKind kind;
   final VoidCallback onChanged;
+  final PhotoPicker? pickPhoto;
 
   @override
   State<FulfillmentPanel> createState() => _FulfillmentPanelState();
@@ -91,10 +96,26 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
     final dispatch = repository.operator;
     final adding = dispatch && _data?.shippedAt != null;
     String? awb;
+    ClaimEvidence? proof;
     final form = GlobalKey<FormState>();
     try {
-      if (action != null) {
+      if (action == CancellationAction.request) {
         _confirming = true;
+        proof = await showClaimForm(
+          context,
+          invoice: widget.invoice,
+          cancellation: true,
+          picker: widget.pickPhoto,
+        );
+        if (!mounted || order != widget.orderId || proof == null) return;
+      } else if (action != null) {
+        _confirming = true;
+        if (dispatch &&
+            (action == CancellationAction.approve ||
+                action == CancellationAction.decline)) {
+          proof = await repository.proof(order);
+          if (!mounted || order != widget.orderId) return;
+        }
         final copy = action.copy;
         final confirmed = await showDialog<bool>(
           context: context,
@@ -109,6 +130,7 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 12),
+                if (proof != null) EvidenceView(proof),
                 Text(copy.message),
               ],
             ),
@@ -215,7 +237,11 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
       }
       setState(() => _busy = true);
       final result = action != null
-          ? await repository.cancel(order, action)
+          ? await repository.cancel(
+              order,
+              action,
+              proof: action == CancellationAction.request ? proof : null,
+            )
           : write
           ? adding
                 ? await repository.addWaybill(order, awb!)
@@ -242,8 +268,10 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
       if (result.kind != widget.kind || action != null) widget.onChanged();
     } on FulfillmentFailure catch (failure) {
       if (!mounted || order != widget.orderId) return;
-      _data = null;
-      _error = failure;
+      setState(() {
+        _data = null;
+        _error = failure;
+      });
     } finally {
       _confirming = false;
       if (mounted && _busy) setState(() => _busy = false);
@@ -321,18 +349,25 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
     final state = row?.cancellation;
     final awaiting = state == CancellationState.requested;
     final restored = state == CancellationState.restocked;
-    final warning = _error != null || awaiting || restored;
+    final credited = row?.support?.creditedAt != null;
+    final blocked = row?.support?.blocksReceipt == true;
+    final warning = _error != null || awaiting || (restored && !credited);
     final addWaybill =
         dispatch && sent != null && received == null && row?.awb == null;
     final canAct =
         row != null &&
         !awaiting &&
+        !blocked &&
         (row.kind == OrderStatusKind.paid ||
             row.kind == OrderStatusKind.shipped) &&
         (dispatch
             ? sent == null || addWaybill
             : sent != null && received == null);
-    final shippingTitle = _error != null
+    final shippingTitle = credited
+        ? 'Pengembalian dana selesai'
+        : blocked
+        ? 'Komplain pesanan'
+        : _error != null
         ? 'Periksa pengiriman'
         : received != null
         ? 'Pesanan diterima'
@@ -341,7 +376,11 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
         : 'Persiapan pengiriman';
     final shippingHint =
         _error?.message ??
-        (received != null
+        (credited
+            ? 'Lihat riwayat pengembalian di bawah.'
+            : blocked
+            ? 'Konfirmasi penerimaan ditahan selama komplain ditinjau.'
+            : received != null
             ? 'Penerimaan sudah dikonfirmasi oleh pembeli.'
             : sent != null
             ? dispatch
@@ -360,9 +399,9 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
       ),
       CancellationState.restocked => (
         'Pesanan dibatalkan',
-        dispatch
-            ? 'Stok sudah kembali. Tindak lanjuti pengembalian dana. Pembayaran tetap tercatat lunas.'
-            : 'Pembatalan disetujui. Pengembalian dana belum terkonfirmasi.',
+        credited
+            ? 'Stok sudah kembali dan saldo pembeli sudah dikreditkan.'
+            : 'Stok sudah kembali. Kredit saldo belum terkonfirmasi.',
         Icons.assignment_return_outlined,
       ),
       CancellationState.released => (
@@ -478,6 +517,16 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
               color: warning ? AppColors.warning : AppColors.navy900,
             ),
           ),
+          if (row?.support != null)
+            AfterSalesPanel(
+              repository: widget.repository,
+              support: row!.support!,
+              id: widget.orderId,
+              invoice: widget.invoice,
+              received: received != null,
+              refresh: _refresh,
+              pickPhoto: widget.pickPhoto,
+            ),
           if (canAct) ...[
             const SizedBox(height: 14),
             FilledButton(

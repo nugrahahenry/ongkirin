@@ -105,6 +105,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       OrderEvent.shipped => ('Pesanan dikirim', Icons.local_shipping_outlined),
       OrderEvent.requested => ('Pembatalan diajukan', Icons.pending_actions_outlined),
       OrderEvent.declined => ('Pembatalan ditolak', Icons.undo_rounded),
+      OrderEvent.support => ('Perkembangan komplain', Icons.support_agent),
       OrderEvent.cancelled => ('Pesanan dibatalkan', Icons.cancel_outlined),
       OrderEvent.waybill => (
         'Nomor resi ditambahkan',

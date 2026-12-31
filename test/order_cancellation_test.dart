@@ -11,6 +11,10 @@ import 'package:ongkirin/data/models/supabase_session.dart';
 import 'package:ongkirin/data/repositories/fulfillment_repository.dart';
 import 'package:ongkirin/features/orders/fulfillment_panel.dart';
 
+const jpeg =
+    '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==';
+const description =
+    'Saya salah memilih varian dan ingin menggantinya sebelum pesanan ini dikirim';
 const id = '00000000-0000-4000-8000-000000000004';
 const account = SupabaseSession(userId: 'owner', accessToken: 'fixture');
 const created = '2026-12-31T00:00:00Z';
@@ -45,7 +49,15 @@ FulfillmentRepository repo(
   client: MockClient((request) async {
     final body = jsonDecode(request.body);
     final op = body['operation'] as String;
-    expect(body, {'operation': op, 'order_id': id});
+    expect(body, {
+      'operation': op,
+      'order_id': id,
+      if (op == 'SHOP-REQUEST') ...{
+        'reason': 'duplicate',
+        'description': description,
+        'photo': jpeg,
+      },
+    });
     return http.Response(
       jsonEncode({
         'operation': op,
@@ -77,6 +89,14 @@ Future<void> show(
   addTearDown(tester.view.resetDevicePixelRatio);
   final service = repo(admin, (op) {
     calls.add(op);
+    if (op == 'ADM-PROOF') {
+      return {
+        'order_id': id,
+        'photo': jpeg,
+        'reason': 'duplicate',
+        'description': description,
+      };
+    }
     return data(switch (op) {
       'SHOP-REQUEST' => 'requested',
       'ADM-APPROVE' => 'restocked',
@@ -98,6 +118,7 @@ Future<void> show(
         body: SingleChildScrollView(
           child: FulfillmentPanel(
             repository: service,
+            pickPhoto: () async => base64Decode(jpeg),
             orderId: id,
             invoice: 'ONG-E3-20261231000000000-ABCD12AB',
             kind: ['protected', 'available'].contains(stage)
@@ -137,7 +158,7 @@ void main() {
     expect(OrderDetail.fromJson(row).statusKind, OrderStatusKind.cancelled);
     expect(
       InvoiceDocument.html(OrderDetail.fromJson(row)),
-      contains('Pengembalian dana belum terkonfirmasi'),
+      contains('Cek riwayat pengembalian di detail pesanan'),
     );
     for (final override in [
       {'checkout_version': 1},
@@ -242,10 +263,32 @@ void main() {
       expect(find.text('Tandai dikirim'), findsNothing);
       await click(tester, action);
       await click(tester, 'Kembali');
-      expect(calls, hasLength(1));
+      final proofRequired = admin && stage == 'requested';
+      expect(calls, hasLength(proofRequired ? 2 : 1));
       await click(tester, action);
+      if (op == 'SHOP-REQUEST') {
+        await click(tester, 'Pesanan tercatat dua kali');
+        await tester.enterText(
+          find.byType(TextField),
+          'satu dua tiga empat lima enam tujuh delapan sembilan',
+        );
+        await tester.pump();
+        await click(tester, 'Pilih foto');
+        expect(
+          tester
+              .widget<FilledButton>(find.widgetWithText(FilledButton, confirm))
+              .onPressed,
+          isNull,
+        );
+        await tester.enterText(find.byType(TextField), description);
+        await tester.pump();
+      }
       await click(tester, confirm);
-      expect(calls, [admin ? 'ADM-FULFILLMENT' : 'SHOP-FULFILLMENT', op]);
+      expect(calls, [
+        admin ? 'ADM-FULFILLMENT' : 'SHOP-FULFILLMENT',
+        if (proofRequired) ...['ADM-PROOF', 'ADM-PROOF'],
+        op,
+      ]);
       expect(find.text(finalLabel), findsWidgets);
       expect(find.text(action), findsNothing);
       expect(updates, 1);

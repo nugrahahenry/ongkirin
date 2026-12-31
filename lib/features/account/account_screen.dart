@@ -11,6 +11,8 @@ import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../../data/repositories/seller_repository.dart';
+import '../../data/repositories/fulfillment_repository.dart';
+import '../payment/store_balance.dart';
 import '../addresses/address_screen.dart';
 import '../addresses/address_controller.dart';
 import '../auth/auth_screen.dart';
@@ -434,6 +436,35 @@ class _AccountScreenState extends State<AccountScreen> {
             onTap: widget.onOpenOrders,
           ),
           const Divider(height: 1, indent: 68),
+          if (SupabaseConfig.localShop &&
+              FulfillmentRepository.featureEnabled &&
+              widget.controller.profile?.isAdmin != true) ...[
+            ListTile(
+              leading: _menuIcon(
+                Icons.account_balance_wallet_outlined,
+                tint: AppColors.mint,
+                fg: AppColors.teal700,
+              ),
+              title: const Text(
+                'Saldo Ongkirin',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              subtitle: const Text('Riwayat refund dan pembayaran'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                final repo = FulfillmentRepository(
+                  client: widget.service.client,
+                  origin: SupabaseConfig.projectUrl,
+                  readSession: () => mounted ? widget.service.session : null,
+                  operator: false,
+                );
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => BalanceScreen(repo)),
+                );
+              },
+            ),
+            const Divider(height: 1, indent: 68),
+          ],
           ListTile(
             leading: _menuIcon(
               Icons.notifications_none_rounded,

@@ -73,9 +73,9 @@ class InvoiceDocument {
   </table>
   <h2>Pembayaran</h2>
   <p>Status ${_escape(order.statusKind == OrderStatusKind.cancelled && order.localCancelledAt != null
-    ? order.paymentStatus == 'paid' ? 'Lunas · Pengembalian dana belum terkonfirmasi' : 'Belum dibayar · Pesanan dibatalkan'
+    ? order.paymentStatus == 'paid' ? 'Lunas · Pesanan dibatalkan · Cek riwayat pengembalian di detail pesanan' : 'Belum dibayar · Pesanan dibatalkan'
     : payment?.status ?? order.paymentStatus)}</p>
-  ${payment?.provider == null ? '' : '<p class="muted">Provider ${_escape(payment!.provider)}</p>'}
+  ${payment?.provider == null ? '' : '<p class="muted">Provider ${_escape(payment!.provider == 'ongkirin_balance' ? 'Saldo Ongkirin' : payment.provider)}</p>'}
   <div class="note">Nominal dan status pada nota berasal dari snapshot order server Ongkirin.</div>
 </main>
 </body>

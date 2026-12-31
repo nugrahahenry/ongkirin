@@ -7,6 +7,7 @@ import '../../core/widgets/ongkirin_components.dart';
 
 class PaymentSuccessScreen extends StatelessWidget {
   final int total;
+  final bool storeCredit;
   final String? invoiceNumber;
   final VoidCallback onBackToOrder;
   final VoidCallback onBackToHome;
@@ -14,6 +15,7 @@ class PaymentSuccessScreen extends StatelessWidget {
   const PaymentSuccessScreen({
     super.key,
     required this.total,
+    this.storeCredit = false,
     this.invoiceNumber,
     required this.onBackToOrder,
     required this.onBackToHome,
@@ -74,10 +76,12 @@ class PaymentSuccessScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.sm),
-                        const Text(
-                          'Pembayaranmu sudah dikonfirmasi melalui Midtrans Sandbox. Lihat perkembangan pesanan di halaman detail.',
+                        Text(
+                          storeCredit
+                              ? 'Saldo Ongkirin sudah digunakan. Pesananmu sedang diproses.'
+                              : 'Pembayaranmu sudah dikonfirmasi melalui Midtrans Sandbox. Lihat perkembangan pesanan di halaman detail.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: AppColors.slate500,
                             height: 1.5,
                           ),

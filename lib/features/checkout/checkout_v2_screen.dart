@@ -15,6 +15,8 @@ import '../../data/services/supabase_rest_service.dart';
 import '../commerce/commerce_controller.dart';
 import '../payment/payment_controller.dart';
 import '../payment/payment_screen.dart';
+import '../../data/repositories/fulfillment_repository.dart';
+import '../payment/store_balance.dart';
 import '../tools/tools_availability_panel.dart';
 import 'active_cart_checkout_panel.dart';
 import 'checkout_v2_controller.dart';
@@ -185,7 +187,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
     if (order != null &&
         service.isSignedIn &&
         SupabaseConfig.e7PaymentSandboxEnabled) {
-      return PaymentScreen(
+      final sandbox = PaymentScreen(
         orderId: order.orderId,
         invoiceNumber: order.invoiceNumber,
         total: order.total,
@@ -194,6 +196,33 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
             ? null
             : () => widget.onOpenDetail!(order.orderId),
         onBackToHome: widget.onOpenHome,
+      );
+      if (!SupabaseConfig.localShop || !FulfillmentRepository.featureEnabled) {
+        return sandbox;
+      }
+      return BalanceCheckout(
+        key: ValueKey((order.orderId, service.session?.userId)),
+        repository: FulfillmentRepository(
+          client: service.client,
+          origin: SupabaseConfig.projectUrl,
+          readSession: () => mounted ? service.session : null,
+          operator: false,
+        ),
+        id: order.orderId,
+        invoice: order.invoiceNumber,
+        total: order.total,
+        sandbox: sandbox,
+        onOrder: () {
+          if (widget.onOpenDetail != null) {
+            widget.onOpenDetail!(order.orderId);
+          } else if (widget.onOpenOrders != null) {
+            widget.onOpenOrders!();
+          } else {
+            Navigator.of(context).maybePop();
+          }
+        },
+        onHome: widget.onOpenHome,
+        onPaid: () => commerce.loadAccountData(),
       );
     }
     return Scaffold(
