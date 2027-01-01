@@ -534,7 +534,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ),
                       if (detail.courierEtd != null)
                         Text(
-                          'ETD ${detail.courierEtd}',
+                          'ETD ${OngkirinFormatters.eta(detail.courierEtd)}',
                           style: const TextStyle(
                             color: AppColors.slate500,
                             fontSize: 12,
@@ -548,7 +548,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ] else if (detail.courierEtd != null) ...[
             const SizedBox(height: 4),
             Text(
-              'ETD ${detail.courierEtd}',
+              'ETD ${OngkirinFormatters.eta(detail.courierEtd)}',
               style: const TextStyle(color: AppColors.slate500),
             ),
           ],

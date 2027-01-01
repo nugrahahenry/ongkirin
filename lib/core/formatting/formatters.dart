@@ -26,4 +26,22 @@ abstract final class OngkirinFormatters {
     }
     return '$quantity $unit';
   }
+
+  /// Localizes common English provider ETD strings (e.g. `2-3 day`, `1-2 hours`)
+  /// into natural Indonesian (`2–3 hari`, `1–2 jam`) while preserving already
+  /// localized or custom values.
+  static String eta(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return '—';
+    return trimmed
+        .replaceAllMapped(
+          RegExp(r'(\d+)\s*-\s*(\d+)'),
+          (m) => '${m.group(1)}–${m.group(2)}',
+        )
+        .replaceAll(RegExp(r'\bdays?\b', caseSensitive: false), 'hari')
+        .replaceAll(RegExp(r'\bhours?\b', caseSensitive: false), 'jam')
+        .replaceAll(RegExp(r'\bminutes?\b', caseSensitive: false), 'menit')
+        .replaceAll(RegExp(r'\bmins?\b', caseSensitive: false), 'menit')
+        .replaceAll(RegExp(r'\bweeks?\b', caseSensitive: false), 'minggu');
+  }
 }

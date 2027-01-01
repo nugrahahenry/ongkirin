@@ -5,7 +5,10 @@ class InvoiceDocument {
   const InvoiceDocument._();
 
   static String fileName(OrderDetail order) {
-    final safeNumber = order.invoiceNumber.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final safeNumber = order.invoiceNumber.replaceAll(
+      RegExp(r'[^A-Za-z0-9_-]'),
+      '_',
+    );
     return '${safeNumber.isEmpty ? 'ongkirin-nota' : safeNumber}.html';
   }
 
@@ -20,10 +23,10 @@ class InvoiceDocument {
                 '<td class="number">${_escape(OngkirinFormatters.idr(line.subtotal))}</td>'
                 '</tr>';
           }).join();
-    final courier = [order.courierName, order.courierService]
-        .whereType<String>()
-        .where((value) => value.trim().isNotEmpty)
-        .join(' · ');
+    final courier = [
+      order.courierName,
+      order.courierService,
+    ].whereType<String>().where((value) => value.trim().isNotEmpty).join(' · ');
     final payment = order.payment;
     return '''<!doctype html>
 <html lang="id">
@@ -62,7 +65,7 @@ class InvoiceDocument {
   <p>${_escape(order.shippingAddress)}</p>
   <h2>Pengiriman</h2>
   <p>${_escape(courier.isEmpty ? 'Kurir belum tersedia' : courier)}</p>
-  ${order.courierEtd == null ? '' : '<p class="muted">ETD ${_escape(order.courierEtd!)}</p>'}
+  ${order.courierEtd == null ? '' : '<p class="muted">ETD ${_escape(OngkirinFormatters.eta(order.courierEtd))}</p>'}
   ${order.weightGrams == null ? '' : '<p class="muted">Berat ${_escape(OngkirinFormatters.grams(order.weightGrams!))}</p>'}
   <h2>Rincian pesanan</h2>
   <table><thead><tr><th>Item</th><th class="number">Qty</th><th class="number">Harga</th><th class="number">Jumlah</th></tr></thead><tbody>$itemRows</tbody></table>
@@ -73,8 +76,10 @@ class InvoiceDocument {
   </table>
   <h2>Pembayaran</h2>
   <p>Status ${_escape(order.statusKind == OrderStatusKind.cancelled && order.localCancelledAt != null
-    ? order.paymentStatus == 'paid' ? 'Lunas · Pesanan dibatalkan · Cek riwayat pengembalian di detail pesanan' : 'Belum dibayar · Pesanan dibatalkan'
-    : payment?.status ?? order.paymentStatus)}</p>
+        ? order.paymentStatus == 'paid'
+              ? 'Lunas · Pesanan dibatalkan · Cek riwayat pengembalian di detail pesanan'
+              : 'Belum dibayar · Pesanan dibatalkan'
+        : payment?.status ?? order.paymentStatus)}</p>
   ${payment?.provider == null ? '' : '<p class="muted">Provider ${_escape(payment!.provider == 'ongkirin_balance' ? 'Saldo Ongkirin' : payment.provider)}</p>'}
   <div class="note">Nominal dan status pada nota berasal dari snapshot order server Ongkirin.</div>
 </main>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/formatters.dart';
+import '../../../core/widgets/studio_hero_banner.dart';
 import '../../../data/models/admin_read.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -68,11 +69,35 @@ class AdminAnalyticsView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AdminPageHeading(
-          eyebrow: 'Kinerja toko',
+        StudioHeroBanner(
+          key: const ValueKey('admin-analytics-studio-hero'),
+          eyebrow: 'Kinerja Toko',
+          eyebrowIcon: Icons.insights_rounded,
           title: 'Analitik',
-          subtitle: _range(end, days),
-          icon: Icons.insights_rounded,
+          subtitle:
+              'Ringkasan penjualan, konversi checkout, dan kesehatan layanan toko.',
+          smallBackgroundAsset:
+              'assets/hero_studio_preview/bg-admin-analytics-landscape-768.webp',
+          largeBackgroundAsset:
+              'assets/hero_studio_preview/bg-admin-analytics-landscape-1536.webp',
+          backgroundAlignment: const Alignment(0.85, 0.0),
+          typography: StudioHeroTypography.frostedPlate,
+          contentMinHeightCompact: 148,
+          contentMinHeightTablet: 176,
+          contentMinHeightDesktop: 196,
+          copyWidthFraction: 0.56,
+          metaChips: [
+            StudioHeroMetaChip(
+              icon: Icons.calendar_today_outlined,
+              label: _range(end, days),
+            ),
+            if (sales != null)
+              StudioHeroMetaChip(
+                icon: Icons.receipt_long_outlined,
+                label: '${sales.paidOrders} pesanan lunas',
+                emphasized: true,
+              ),
+          ],
         ),
         const SizedBox(height: 12),
         Row(

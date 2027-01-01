@@ -7,7 +7,7 @@ import 'package:ongkirin/core/theme/app_theme.dart';
 import 'package:ongkirin/features/hero_preview/spr06_all_preview_screen.dart';
 
 void main() {
-  test('All 12 newly staged WebPs match manifest sizes; B05 NOT staged', () {
+  test('All 14 staged SPR-06 WebPs match manifest sizes', () {
     final checks = <String, int>{
       'assets/hero_studio_preview/bg-hero-orders-landscape-768.webp': 20572,
       'assets/hero_studio_preview/bg-hero-orders-landscape-1536.webp': 56376,
@@ -23,25 +23,15 @@ void main() {
       'assets/hero_studio_preview/bg-admin-orders-landscape-1536.webp': 84242,
       'assets/hero_studio_preview/bg-admin-stores-landscape-768.webp': 33132,
       'assets/hero_studio_preview/bg-admin-stores-landscape-1536.webp': 83060,
+      'assets/hero_studio_preview/bg-admin-analytics-landscape-768.webp': 32934,
+      'assets/hero_studio_preview/bg-admin-analytics-landscape-1536.webp':
+          84728,
     };
     for (final entry in checks.entries) {
       final f = File(entry.key);
       expect(f.existsSync(), isTrue, reason: 'Missing ${entry.key}');
       expect(f.lengthSync(), entry.value, reason: 'Size mismatch ${entry.key}');
     }
-    // B05 Analytics must stay unstaged and capability gated.
-    expect(
-      File(
-        'assets/hero_studio_preview/bg-admin-analytics-landscape-768.webp',
-      ).existsSync(),
-      isFalse,
-    );
-    expect(
-      File(
-        'assets/hero_studio_preview/bg-admin-analytics-landscape-1536.webp',
-      ).existsSync(),
-      isFalse,
-    );
     // Feature gates stay default false.
     expect(SupabaseConfig.e3TransactionsEnabled, isFalse);
     expect(SupabaseConfig.e7OrdersEnabled, isFalse);

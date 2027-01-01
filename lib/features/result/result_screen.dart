@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/config/supabase_config.dart';
+import '../../core/formatting/formatters.dart';
 import '../../core/maps/route_map_preview.dart';
 import '../../core/navigation/route_launcher.dart';
 import '../../core/theme/app_colors.dart';
@@ -553,7 +554,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     priceLabel: formatter.format(cheapestOption.cost),
                     etaLabel: cheapestOption.etd.trim().isEmpty
                         ? 'Estimasi belum tersedia'
-                        : cheapestOption.etd,
+                        : OngkirinFormatters.eta(cheapestOption.etd),
                     accent: const Color(0xFFB45309),
                     gradient: const LinearGradient(
                       colors: [Color(0xFFFFF8E6), Color(0xFFFFF0C7)],
@@ -572,7 +573,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     priceLabel: formatter.format(fastestOption.cost),
                     etaLabel: fastestOption.etd.trim().isEmpty
                         ? 'Estimasi belum tersedia'
-                        : fastestOption.etd,
+                        : OngkirinFormatters.eta(fastestOption.etd),
                     accent: AppColors.teal700,
                     gradient: const LinearGradient(
                       colors: [Color(0xFFE5FAF3), Color(0xFFCDEEE3)],
@@ -766,7 +767,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   ],
                   const SizedBox(height: 4),
                   Text(
-                    'Estimasi kirim ${option.etd}',
+                    'Estimasi kirim ${OngkirinFormatters.eta(option.etd)}',
                     style: const TextStyle(color: Color(0xFF64748B)),
                   ),
                   if (option.description.trim().isNotEmpty) ...[
@@ -840,7 +841,7 @@ class _ResultScreenState extends State<ResultScreen> {
   ) async {
     final eta = option.etd.trim().isEmpty
         ? 'Estimasi belum tersedia'
-        : option.etd.trim();
+        : OngkirinFormatters.eta(option.etd);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,

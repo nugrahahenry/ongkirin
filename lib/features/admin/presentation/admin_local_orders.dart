@@ -28,7 +28,8 @@ String _courier(AdminOrder row) {
 }
 
 String _payment(AdminOrder row) => switch (row.payment) {
-  'paid' when row.kind == OrderStatusKind.cancelled => 'Lunas · Lihat riwayat pengembalian',
+  'paid' when row.kind == OrderStatusKind.cancelled =>
+    'Lunas · Lihat riwayat pengembalian',
   'pending' when row.kind == OrderStatusKind.cancelled => 'Belum dibayar',
   'paid' => 'Lunas',
   'failed' => 'Percobaan gagal',
@@ -209,7 +210,8 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
                 onPressed: () async {
                   final id = await Navigator.of(context).push<String>(
                     MaterialPageRoute(
-                      builder: (_) => CaseQueueScreen(widget.repository.fulfillment!),
+                      builder: (_) =>
+                          CaseQueueScreen(widget.repository.fulfillment!),
                     ),
                   );
                   if (mounted && id != null) _detail(id);
@@ -404,7 +406,8 @@ class _OrderDetails extends StatelessWidget {
         if (details.expiresAt != null)
           _fact('Batas pembayaran', _date(details.expiresAt!)),
         _fact('Layanan', _courier(row)),
-        if (details.etd != null) _fact('Estimasi pengiriman', details.etd!),
+        if (details.etd != null)
+          _fact('Estimasi pengiriman', OngkirinFormatters.eta(details.etd)),
         const Divider(),
         _fact('Subtotal', OngkirinFormatters.idr(details.subtotal)),
         _fact('Ongkos kirim', OngkirinFormatters.idr(details.shipping)),
