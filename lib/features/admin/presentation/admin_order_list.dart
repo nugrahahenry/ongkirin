@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/studio_hero_banner.dart';
 import '../../../data/models/order_detail.dart';
 import '../../../data/repositories/admin_read_repository.dart';
 import '../../../data/repositories/fulfillment_repository.dart';
@@ -83,10 +84,9 @@ class _AdminOrderListState extends State<AdminOrderList> {
         if (phase == AdminReadPhase.denied)
           const AdminStatePanel(
             phase: AdminReadPhase.denied,
-            badgeLabel: '403 · preview',
-            title: 'Contoh akses ditolak',
-            message:
-                'Akses ditolak oleh kontrak server. Tidak ada data pesanan pelanggan yang dibuka.',
+            badgeLabel: 'Akses dibatasi',
+            title: 'Akses tidak diizinkan',
+            message: 'Akun ini belum memiliki izin untuk melihat data pesanan.',
           )
         else ...[
           _buildOrdersCard(phase),
@@ -102,52 +102,44 @@ class _AdminOrderListState extends State<AdminOrderList> {
   }
 
   Widget _buildHeading() {
-    return AdminPageHeading(
-      eyebrow: 'Operasional Ongkirin',
+    return StudioHeroBanner(
+      key: const ValueKey('admin-orders-studio-hero'),
+      eyebrow: 'Pemrosesan Pesanan',
+      eyebrowIcon: Icons.receipt_long_outlined,
       title: 'Pesanan',
       subtitle:
-          'Pantau alur pesanan, status pembayaran, dan tinjauan pengiriman dengan aman.',
-      icon: Icons.receipt_long_rounded,
-      gradient: const LinearGradient(
-        colors: [Color(0xFFD3ECE8), Color(0xFFECF8F6), Color(0xFFFFF1D6)],
-        stops: [0.0, 0.58, 1.0],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderColor: const Color(0xFFBCE0DA),
-      trailing: local
-          ? OutlinedButton.icon(
-              onPressed: () => setState(() => _refresh++),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Muat ulang'),
-            )
-          : ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AdminTokens.minTouch,
-              ),
-              child: OutlinedButton.icon(
-                focusNode: _drawerTriggerFocus,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: AdminTokens.surface,
-                  foregroundColor: AdminTokens.ink,
-                  side: const BorderSide(color: AdminTokens.borderStrong),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      AdminTokens.controlRadius,
-                    ),
-                  ),
-                ),
-                onPressed: widget.phase == AdminReadPhase.denied
-                    ? null
-                    : () => showAdminOrderDetailDrawer(
-                        context: context,
-                        scenario: _selectedScenario,
-                        returnFocusNode: _drawerTriggerFocus,
-                      ),
-                icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                label: const Text('Preview drawer detail'),
-              ),
+          'Pantau pembayaran, status kirim, dan verifikasi setiap transaksi.',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-orders-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-orders-landscape-1536.webp',
+      contentMinHeightCompact: 148,
+      contentMinHeightTablet: 174,
+      contentMinHeightDesktop: 192,
+      copyWidthFraction: 0.60,
+      metaChips: [
+        const StudioHeroMetaChip(
+          icon: Icons.privacy_tip_outlined,
+          label: 'Privasi penerima terjaga',
+        ),
+        if (local)
+          StudioHeroMetaChip(
+            icon: Icons.refresh_rounded,
+            label: 'Muat ulang',
+            emphasized: true,
+            onTap: () => setState(() => _refresh++),
+          )
+        else if (widget.phase != AdminReadPhase.denied)
+          StudioHeroMetaChip(
+            icon: Icons.visibility_outlined,
+            label: 'Lihat contoh rincian',
+            onTap: () => showAdminOrderDetailDrawer(
+              context: context,
+              scenario: _selectedScenario,
+              returnFocusNode: _drawerTriggerFocus,
             ),
+          ),
+      ],
     );
   }
 
@@ -257,7 +249,7 @@ class _AdminOrderListState extends State<AdminOrderList> {
                 ),
                 AdminReadPhase.error => AdminStatePanel(
                   phase: AdminReadPhase.error,
-                  badgeLabel: '503 · preview',
+                  badgeLabel: 'Gangguan layanan',
                   title: 'Daftar pesanan belum dapat dimuat',
                   message:
                       'Tidak dapat menghubungi layanan pesanan admin. Coba muat ulang.',
@@ -399,7 +391,7 @@ class _AdminOrderListState extends State<AdminOrderList> {
           ),
           const SizedBox(height: 6),
           Text(
-            'fulfillment_review: ${s.fulfillmentReview} · verified (input skenario): ${s.verified} · canResumePayment: ${s.canResumePayment} · cancellationConfirmed: ${s.cancellationConfirmed}\nResumability/verification memerlukan kontrak server; bukan field baru OrderSummary.',
+            'Status pesanan: ${s.orderStatus} · Status bayar: ${s.paymentStatus}',
             style: const TextStyle(
               color: AdminTokens.muted,
               fontSize: 12,

@@ -72,14 +72,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         if (mode == AdminPreviewMode.denied) {
-          expect(find.text('Contoh akses ditolak'), findsOneWidget);
+          expect(find.text('Akses tidak diizinkan'), findsOneWidget);
           expect(find.text('Kardus S'), findsNothing);
         } else if (mode == AdminPreviewMode.empty) {
           expect(find.text('Belum ada produk'), findsOneWidget);
         } else if (mode == AdminPreviewMode.error) {
           expect(find.text('Katalog admin belum dapat dimuat'), findsOneWidget);
         } else if (mode == AdminPreviewMode.unavailable) {
-          expect(find.text('Kontrak katalog belum aktif'), findsOneWidget);
+          expect(find.text('Layanan katalog belum aktif'), findsOneWidget);
         } else if (mode == AdminPreviewMode.reference) {
           expect(find.text('Kardus S'), findsOneWidget);
         }
@@ -141,7 +141,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Tambah produk (preview)'));
+      await tester.tap(find.text('Tambah produk'));
       await tester.pumpAndSettle();
 
       expect(find.text('Tambah produk · preview'), findsOneWidget);
@@ -202,7 +202,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    await tester.tap(find.text('Preview drawer detail'));
+    await tester.tap(find.text('Lihat contoh rincian'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Detail pesanan'), findsOneWidget);
@@ -260,7 +260,7 @@ void main() {
 
     await tester.tap(find.text('Stock'));
     await tester.pumpAndSettle();
-    expect(find.text('Reserved stock terlindungi'), findsOneWidget);
+    expect(find.text('Stok dipesan terlindungi'), findsOneWidget);
     await tester.enterText(
       find.byKey(const ValueKey('admin-stock-target')),
       '2',
@@ -269,7 +269,7 @@ void main() {
     await tester.tap(find.text('Periksa batas lokal'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('tidak boleh di bawah reserved_stock'),
+      find.textContaining('tidak boleh di bawah stok dipesan'),
       findsOneWidget,
     );
     expect(

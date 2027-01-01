@@ -443,21 +443,19 @@ class _AdminProductEditorBodyState extends State<_AdminProductEditorBody> {
             const SizedBox(height: 18),
             const AdminSectionHeader(
               icon: Icons.lock_outline_rounded,
-              title: 'Stok & status (read-only)',
+              title: 'Stok & status',
               subtitle:
-                  'Nilai stok dan flag status hanya berubah lewat operasi server.',
+                  'Nilai stok dan status tayang hanya berubah melalui alur pengelolaan terpisah.',
               tint: AdminTokens.neutralBg,
               iconColor: AdminTokens.muted,
             ),
             const SizedBox(height: 14),
-            _fieldLabel('Stock'),
+            _fieldLabel('Stok fisik'),
             const SizedBox(height: 6),
             TextField(
               readOnly: true,
               decoration: InputDecoration(
-                hintText:
-                    existing?.stock?.toString() ??
-                    'Server-only · perlu kontrak',
+                hintText: existing?.stock?.toString() ?? 'Belum tersedia',
                 prefixIcon: const Icon(
                   Icons.inventory_2_outlined,
                   size: 18,

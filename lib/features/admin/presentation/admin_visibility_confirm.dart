@@ -37,7 +37,7 @@ Future<void> showAdminVisibilityConfirmDialog({
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              '$actionWord ${product.name}? (preview)',
+              '$actionWord ${product.name}?',
               style: const TextStyle(
                 color: AdminTokens.ink,
                 fontSize: 17,

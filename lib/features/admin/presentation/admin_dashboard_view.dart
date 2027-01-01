@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/studio_hero_banner.dart';
 import 'admin_preview_shell.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -68,281 +69,76 @@ class AdminDashboardView extends StatelessWidget {
     );
   }
 
-  Widget _shopHeader() => LayoutBuilder(
-    builder: (context, box) {
-      final roomy =
-          box.maxWidth >= 650 &&
-          MediaQuery.textScalerOf(context).scale(14) <= 20;
-      return Container(
-        padding: EdgeInsets.all(roomy ? 20 : 14),
-        decoration: BoxDecoration(
-          color: AdminTokens.mintSoft,
-          border: Border.all(color: AdminTokens.mintBorder),
-          borderRadius: BorderRadius.circular(20),
-          image: const DecorationImage(
-            image: AssetImage(
-              'assets/brand/motifs/brand-bg-header-wave-mint.png',
-            ),
-            fit: BoxFit.cover,
-            opacity: .34,
-          ),
+  Widget _shopHeader() => StudioHeroBanner(
+    key: const ValueKey('admin-dashboard-studio-hero'),
+    eyebrow: canManage ? 'Akses Kelola' : 'Akses Baca',
+    eyebrowIcon: Icons.shield_outlined,
+    title: 'Ringkasan operasional',
+    subtitle:
+        'Pantau katalog, stok tersedia, dan status pesanan dalam satu layar.',
+    smallBackgroundAsset:
+        'assets/hero_studio_preview/bg-admin-dashboard-landscape-768.webp',
+    largeBackgroundAsset:
+        'assets/hero_studio_preview/bg-admin-dashboard-landscape-1536.webp',
+    backgroundAlignment: const Alignment(1.0, -0.25),
+    isDarkHero: true,
+    typography: StudioHeroTypography.frostedPlate,
+    contentMinHeightCompact: 162,
+    contentMinHeightTablet: 204,
+    contentMinHeightDesktop: 236,
+    copyWidthFraction: 0.58,
+    metaChips: [
+      StudioHeroMetaChip(
+        icon: Icons.inventory_2_outlined,
+        label: 'Buka katalog',
+        emphasized: true,
+        onTap: () => onNavigate(AdminPreviewPage.products),
+      ),
+      if (onShop != null)
+        StudioHeroMetaChip(
+          icon: Icons.open_in_new_rounded,
+          label: 'Lihat toko',
+          onTap: onShop,
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: const Text(
-                      'Ringkasan operasional',
-                      style: TextStyle(
-                        fontSize: 23,
-                        height: 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: AdminTokens.ink,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.shield_outlined,
-                        size: 16,
-                        color: AdminTokens.tealDark,
-                      ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'Katalog',
-                        style: TextStyle(
-                          color: AdminTokens.muted,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          canManage ? 'Akses kelola' : 'Akses baca saja',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AdminTokens.tealDark,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (roomy || onShop == null)
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AdminTokens.teal,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(44, 48),
-                          ),
-                          onPressed: () =>
-                              onNavigate(AdminPreviewPage.products),
-                          icon: const Icon(
-                            Icons.inventory_2_outlined,
-                            size: 19,
-                          ),
-                          label: const Text('Buka katalog'),
-                        ),
-                      if (onShop != null)
-                        OutlinedButton.icon(
-                          onPressed: onShop,
-                          icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                          label: const Text('Lihat toko'),
-                        ),
-                      TextButton.icon(
-                        onPressed: onRefreshPreview,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Muat ulang'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (roomy) const _FloatingMascotBadge(size: 104),
-          ],
-        ),
-      );
-    },
+      StudioHeroMetaChip(
+        icon: Icons.refresh_rounded,
+        label: 'Muat ulang',
+        onTap: onRefreshPreview,
+      ),
+    ],
   );
 
   Widget _buildHeroBanner(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final showMascot = constraints.maxWidth >= 500 && scale < 1.6;
-        final compact = constraints.maxWidth < 460;
-
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF0F766E),
-                  Color(0xFF0D5C56),
-                  Color(0xFF0F172A),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x1F0F766E),
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Stack(
-              children: [
-                // Subtle existing mint wave motif layer
-                Positioned.fill(
-                  child: Opacity(
-                    opacity: 0.14,
-                    child: Image.asset(
-                      'assets/brand/motifs/brand-bg-header-wave-mint.png',
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(compact ? 18 : 24),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withAlpha(32),
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(
-                                  color: Colors.white.withAlpha(55),
-                                ),
-                              ),
-                              child: const Text(
-                                'OPERASIONAL ONGKIRIN',
-                                style: TextStyle(
-                                  color: Color(0xFFD8F2E8),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.7,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Ringkasan operasional',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: compact ? 22 : 27,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.4,
-                                height: 1.15,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Kemas. Kirim. Tenang. · Pantau katalog, stok, dan pesanan dalam satu ruang kerja ramah.',
-                              style: TextStyle(
-                                color: Color(0xFFE2F5EE),
-                                fontSize: 13.5,
-                                height: 1.45,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Wrap(
-                              spacing: 10,
-                              runSpacing: 8,
-                              children: [
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: AdminTokens.minTouch,
-                                  ),
-                                  child: FilledButton.icon(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: AdminTokens.tealDark,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          AdminTokens.controlRadius,
-                                        ),
-                                      ),
-                                    ),
-                                    onPressed: () =>
-                                        onNavigate(AdminPreviewPage.products),
-                                    icon: const Icon(
-                                      Icons.inventory_2_outlined,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Buka katalog'),
-                                  ),
-                                ),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: AdminTokens.minTouch,
-                                  ),
-                                  child: OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      side: BorderSide(
-                                        color: Colors.white.withAlpha(110),
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          AdminTokens.controlRadius,
-                                        ),
-                                      ),
-                                    ),
-                                    onPressed: onRefreshPreview,
-                                    icon: const Icon(
-                                      Icons.refresh_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Muat ulang'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (showMascot) ...[
-                        const SizedBox(width: 20),
-                        _FloatingMascotBadge(
-                          size: constraints.maxWidth >= 780 ? 148 : 112,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    return StudioHeroBanner(
+      key: const ValueKey('admin-dashboard-studio-hero'),
+      eyebrow: 'Operasional Ongkirin',
+      eyebrowIcon: Icons.dashboard_outlined,
+      title: 'Ringkasan operasional',
+      subtitle: 'Kemas. Kirim. Tenang. Pantau katalog, stok, dan pesanan.',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-dashboard-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-dashboard-landscape-1536.webp',
+      backgroundAlignment: const Alignment(1.0, -0.25),
+      isDarkHero: true,
+      typography: StudioHeroTypography.frostedPlate,
+      contentMinHeightCompact: 162,
+      contentMinHeightTablet: 204,
+      contentMinHeightDesktop: 236,
+      copyWidthFraction: 0.58,
+      metaChips: [
+        StudioHeroMetaChip(
+          icon: Icons.inventory_2_outlined,
+          label: 'Buka katalog',
+          emphasized: true,
+          onTap: () => onNavigate(AdminPreviewPage.products),
+        ),
+        StudioHeroMetaChip(
+          icon: Icons.refresh_rounded,
+          label: 'Muat ulang',
+          onTap: onRefreshPreview,
+        ),
+      ],
     );
   }
 

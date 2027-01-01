@@ -198,7 +198,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Akses baca saja'), findsOneWidget);
+      expect(find.text('Akses Baca'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
       expect(find.text('Stok tersedia ≤ 7 unit.'), findsOneWidget);
 

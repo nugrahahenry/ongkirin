@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/studio_hero_banner.dart';
 import '../../../data/models/checkout_store.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -25,20 +26,30 @@ class AdminStoreList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AdminPageHeading(
-          eyebrow: 'Operasional Ongkirin',
+        StudioHeroBanner(
+          key: const ValueKey('admin-stores-studio-hero'),
+          eyebrow: 'Titik Kirim',
+          eyebrowIcon: Icons.storefront_outlined,
           title: 'Toko pengiriman',
           subtitle:
-              'Kelola titik asal pengiriman untuk perhitungan ongkos kirim dan pemenuhan pesanan.',
-          icon: Icons.storefront_rounded,
-          gradient: LinearGradient(
-            colors: [Color(0xFFD9F2E8), Color(0xFFEEF8F4), Color(0xFFFFF7E8)],
-            stops: [0.0, 0.6, 1.0],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderColor: Color(0xFFBCE2D5),
-          motifAsset: 'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
+              'Lokasi asal pengiriman untuk perhitungan ongkir dan pemenuhan pesanan.',
+          smallBackgroundAsset:
+              'assets/hero_studio_preview/bg-admin-stores-landscape-768.webp',
+          largeBackgroundAsset:
+              'assets/hero_studio_preview/bg-admin-stores-landscape-1536.webp',
+          backgroundAlignment: const Alignment(1.0, -0.55),
+          contentMinHeightCompact: 148,
+          contentMinHeightTablet: 184,
+          contentMinHeightDesktop: 236,
+          copyWidthFraction: 0.56,
+          metaChips: [
+            if (stores != null)
+              StudioHeroMetaChip(
+                icon: Icons.location_on_outlined,
+                label: '${stores!.length} titik aktif',
+                emphasized: true,
+              ),
+          ],
         ),
         const SizedBox(height: 16),
         AdminNoticeBanner(
@@ -131,15 +142,16 @@ class AdminStoreList extends StatelessWidget {
           ),
           AdminReadPhase.denied => const AdminStatePanel(
             phase: AdminReadPhase.denied,
-            badgeLabel: '403 · preview',
-            title: 'Contoh akses ditolak',
-            message: 'Akses daftar toko ditolak oleh kontrak server.',
+            badgeLabel: 'Akses dibatasi',
+            title: 'Akses tidak diizinkan',
+            message: 'Akun ini belum memiliki izin untuk membuka daftar toko.',
           ),
           AdminReadPhase.error => AdminStatePanel(
             phase: AdminReadPhase.error,
-            badgeLabel: '503 · preview',
+            badgeLabel: 'Gangguan layanan',
             title: 'Data toko belum dapat dimuat',
-            message: 'Layanan node toko tidak merespons. Coba muat ulang.',
+            message:
+                'Layanan data toko sedang tidak merespons. Coba muat ulang.',
             actionLabel: 'Coba lagi',
             onAction: onRetryPreview,
           ),

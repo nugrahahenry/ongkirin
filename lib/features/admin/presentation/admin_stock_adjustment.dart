@@ -91,7 +91,7 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
       setState(() {
         _validationOk = false;
         _validationMessage =
-            'Nilai stock dan reserved_stock belum diketahui dari server. Validasi batas reservasi tidak dapat disimpulkan.';
+            'Nilai stok fisik dan stok dipesan belum tersedia dari server.';
       });
       return;
     }
@@ -104,14 +104,14 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
       setState(() {
         _validationOk = false;
         _validationMessage =
-            'Target stok tidak boleh di bawah reserved_stock (${widget.product.reservedStock}).';
+            'Target stok tidak boleh di bawah stok dipesan (${widget.product.reservedStock}).';
       });
       return;
     }
     setState(() {
       _validationOk = true;
       _validationMessage =
-          'Format lokal valid. Server tetap wajib memverifikasi row lock, expected_revision, dan idempotency_key.';
+          'Format lokal valid. Perubahan akhir tetap diverifikasi ulang oleh sistem saat disimpan.';
     });
   }
 
@@ -122,9 +122,9 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const AdminNoticeBanner(
-          title: 'Reserved stock terlindungi',
+          title: 'Stok dipesan terlindungi',
           message:
-              'Penyesuaian stok hanya boleh menargetkan total fisik (stock) melalui transaksi terkunci di server. reserved_stock bersifat read-only.',
+              'Penyesuaian stok hanya mengubah total stok fisik. Jumlah yang sedang dipesan pelanggan tidak dapat diubah dari form ini.',
           icon: Icons.lock_outline_rounded,
           tone: AdminPillTone.teal,
         ),
@@ -140,14 +140,14 @@ class _AdminStockAdjustmentBodyState extends State<_AdminStockAdjustmentBody> {
           runSpacing: 10,
           children: [
             _metricTile(
-              'Stock saat ini',
+              'Stok fisik',
               p.stock?.toString() ?? '—',
               icon: Icons.inventory_2_outlined,
               tint: AdminTokens.mintSoft,
               iconColor: AdminTokens.teal,
             ),
             _metricTile(
-              'Reserved (read-only)',
+              'Stok dipesan',
               p.reservedStock?.toString() ?? '—',
               icon: Icons.lock_outline_rounded,
               tint: AdminTokens.warningBg,

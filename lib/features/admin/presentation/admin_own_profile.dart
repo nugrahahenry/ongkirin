@@ -52,9 +52,9 @@ class AdminOwnProfile extends StatelessWidget {
         else if (phase == AdminReadPhase.denied)
           const AdminStatePanel(
             phase: AdminReadPhase.denied,
-            badgeLabel: '403 · preview',
-            title: 'Contoh akses ditolak',
-            message: 'Sesi tidak terverifikasi sebagai admin oleh server.',
+            badgeLabel: 'Akses dibatasi',
+            title: 'Akses tidak diizinkan',
+            message: 'Sesi ini tidak memiliki izin sebagai admin toko.',
           )
         else
           AdminCard(

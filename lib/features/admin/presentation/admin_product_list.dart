@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/studio_hero_banner.dart';
 import 'admin_catalog_filter_bar.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -120,10 +121,10 @@ class _AdminProductListState extends State<AdminProductList> {
         AdminNoticeBanner(
           title: 'Aturan stok',
           message: widget.onStock != null
-              ? 'Stok tersedia = stok fisik − reservasi. Stok fisik tidak boleh lebih kecil dari reservasi.'
+              ? 'Stok tersedia = stok fisik − stok dipesan. Stok fisik tidak boleh lebih kecil dari stok yang sedang dipesan.'
               : widget.local
-              ? 'Stok tersedia = stok total − stok dalam reservasi. Izin mengubah stok diperlukan untuk penyesuaian.'
-              : 'Stok tersedia = stock − reserved_stock jika kedua nilai valid. Reserved stock tidak dapat diubah dari form. Harga, berat, dan arsip memerlukan validasi server.',
+              ? 'Stok tersedia = stok fisik − stok dipesan. Izin pengelola diperlukan untuk penyesuaian.'
+              : 'Stok tersedia = stok fisik − stok dipesan. Stok yang sedang dipesan pelanggan tidak dapat diubah dari form ini.',
           icon: Icons.verified_user_outlined,
         ),
       ],
@@ -131,23 +132,35 @@ class _AdminProductListState extends State<AdminProductList> {
   }
 
   Widget _buildHeading() {
-    return AdminPageHeading(
-      eyebrow: 'Operasional Ongkirin',
+    final total = widget.state.phase == AdminReadPhase.ready
+        ? (widget.state.value?.length ?? 0)
+        : null;
+    final canAdd = !(widget.local && widget.onCreate == null);
+    return StudioHeroBanner(
+      key: const ValueKey('admin-products-studio-hero'),
+      eyebrow: 'Katalog & Stok',
+      eyebrowIcon: Icons.inventory_2_outlined,
       title: 'Produk',
       subtitle: widget.local
           ? 'Kelola harga, persediaan, dan status tayang produk.'
-          : 'Kelola katalog kemasan, pantau stok tersedia, dan atur status tayang produk.',
-      icon: Icons.inventory_2_rounded,
-      gradient: const LinearGradient(
-        colors: [Color(0xFFD9F2E8), Color(0xFFF3FAF7), Color(0xFFFFF5DF)],
-        stops: [0.0, 0.56, 1.0],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderColor: const Color(0xFFC2E3D7),
-      trailing: widget.local && widget.onCreate == null
-          ? null
-          : ConstrainedBox(
+          : 'Pantau katalog kemasan, stok tersedia, dan status tayang SKU.',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-products-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-products-landscape-1536.webp',
+      contentMinHeightCompact: 148,
+      contentMinHeightTablet: 174,
+      contentMinHeightDesktop: 192,
+      copyWidthFraction: 0.60,
+      metaChips: [
+        if (total != null)
+          StudioHeroMetaChip(
+            icon: Icons.layers_outlined,
+            label: '$total produk',
+          ),
+      ],
+      bottomSlot: canAdd
+          ? ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: AdminTokens.minTouch,
               ),
@@ -156,6 +169,7 @@ class _AdminProductListState extends State<AdminProductList> {
                 style: FilledButton.styleFrom(
                   backgroundColor: AdminTokens.teal,
                   foregroundColor: Colors.white,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       AdminTokens.controlRadius,
@@ -171,11 +185,10 @@ class _AdminProductListState extends State<AdminProductList> {
                         returnFocusNode: _createFocusNode,
                       ),
                 icon: const Icon(Icons.add_rounded, size: 19),
-                label: Text(
-                  widget.local ? 'Tambah produk' : 'Tambah produk (preview)',
-                ),
+                label: const Text('Tambah produk'),
               ),
-            ),
+            )
+          : null,
     );
   }
 
@@ -188,14 +201,13 @@ class _AdminProductListState extends State<AdminProductList> {
       ),
       AdminReadPhase.denied => const AdminStatePanel(
         phase: AdminReadPhase.denied,
-        badgeLabel: '403 · preview',
-        title: 'Contoh akses ditolak',
-        message:
-            'Akses ditolak oleh kontrak server. Tidak ada data katalog internal yang dibuka.',
+        badgeLabel: 'Akses dibatasi',
+        title: 'Akses tidak diizinkan',
+        message: 'Akun ini belum memiliki izin untuk membuka katalog internal.',
       ),
       AdminReadPhase.error => AdminStatePanel(
         phase: AdminReadPhase.error,
-        badgeLabel: '503 · preview',
+        badgeLabel: 'Gangguan layanan',
         title: 'Katalog admin belum dapat dimuat',
         message:
             'Layanan katalog sedang tidak merespons. Coba muat ulang setelah koneksi pulih.',
@@ -207,13 +219,13 @@ class _AdminProductListState extends State<AdminProductList> {
         title: 'Belum ada produk',
         message: widget.local
             ? 'Belum ada produk pada katalog yang dapat diakses.'
-            : 'Dataset terotorisasi kosong. Gunakan tombol Tambah produk (preview) untuk meninjau draft lokal.',
+            : 'Katalog masih kosong. Gunakan tombol Tambah produk untuk menyiapkan draft baru.',
       ),
       _ => const AdminStatePanel(
         phase: AdminReadPhase.unavailable,
-        title: 'Kontrak katalog belum aktif',
+        title: 'Layanan katalog belum aktif',
         message:
-            'Endpoint ADM-CATALOG-L menunggu review kontrak dan persetujuan server-side.',
+            'Daftar produk akan tampil begitu layanan backend selesai terhubung.',
       ),
     };
   }
@@ -726,7 +738,7 @@ class _AdminProductListState extends State<AdminProductList> {
             children: [
               Icon(Icons.tune_rounded, size: 18),
               SizedBox(width: 8),
-              Text('Sesuaikan stok (preview)'),
+              Text('Sesuaikan stok'),
             ],
           ),
         ),
@@ -736,7 +748,7 @@ class _AdminProductListState extends State<AdminProductList> {
             children: [
               Icon(Icons.archive_outlined, size: 18),
               SizedBox(width: 8),
-              Text('Arsip / aktifkan (preview)'),
+              Text('Arsip / aktifkan'),
             ],
           ),
         ),

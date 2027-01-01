@@ -57,12 +57,12 @@ class AdminAboutView extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         AdminStatusPill(
-                          label: 'Tahap A0 · Isolated UI',
+                          label: 'Ruang Kerja Operasional',
                           tone: AdminPillTone.teal,
                           compact: true,
                         ),
                         AdminStatusPill(
-                          label: 'AD-03 v0.3 Light Workspace',
+                          label: 'Tampilan Terang',
                           tone: AdminPillTone.neutral,
                           compact: true,
                         ),
