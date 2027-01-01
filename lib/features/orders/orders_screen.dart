@@ -363,30 +363,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ? orders.length
         : orders.where((o) => o.statusGroup == group).length;
 
-    final filters = <(String, OrderStatusGroup?)>[
-      ('Semua', null),
-      ('Menunggu pembayaran', OrderStatusGroup.pending),
+    final filters = <(String, OrderStatusGroup?, IconData, Color)>[
+      ('Semua', null, Icons.apps_rounded, AppColors.teal700),
       (
-        FulfillmentRepository.featureEnabled
-            ? 'Diproses & dikirim'
-            : 'Diproses',
-        OrderStatusGroup.processing,
+        'Menunggu bayar',
+        OrderStatusGroup.pending,
+        Icons.schedule_rounded,
+        const Color(0xFFD97706),
       ),
-      ('Selesai', OrderStatusGroup.completed),
-      ('Dibatalkan', OrderStatusGroup.cancelled),
+      (
+        FulfillmentRepository.featureEnabled ? 'Diproses & kirim' : 'Diproses',
+        OrderStatusGroup.processing,
+        Icons.local_shipping_outlined,
+        const Color(0xFF0284C7),
+      ),
+      (
+        'Selesai',
+        OrderStatusGroup.completed,
+        Icons.check_circle_outline_rounded,
+        const Color(0xFF059669),
+      ),
+      (
+        'Dibatalkan',
+        OrderStatusGroup.cancelled,
+        Icons.cancel_outlined,
+        AppColors.slate500,
+      ),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: filters.map((entry) {
+          final selected = _filter == entry.$2;
           final count = countFor(entry.$2);
-          final label = orders.isEmpty ? entry.$1 : '${entry.$1} ($count)';
           return Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
-            child: FilterChip(
-              label: Text(label),
-              selected: _filter == entry.$2,
-              onSelected: (_) => setState(() => _filter = entry.$2),
+            child: _ConsumerOrderFilterCard(
+              label: entry.$1,
+              icon: entry.$3,
+              accent: entry.$4,
+              count: count,
+              selected: selected,
+              onTap: () => setState(() => _filter = entry.$2),
             ),
           );
         }).toList(),
@@ -596,6 +614,128 @@ class _StatusLabel extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConsumerOrderFilterCard extends StatelessWidget {
+  const _ConsumerOrderFilterCard({
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: AnimatedContainer(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        constraints: const BoxConstraints(minWidth: 118),
+        decoration: BoxDecoration(
+          gradient: selected
+              ? LinearGradient(
+                  colors: [
+                    Color.alphaBlend(accent.withAlpha(30), Colors.white),
+                    Colors.white,
+                  ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          color: selected ? null : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? accent : const Color(0xFFDCEBE5),
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: accent.withAlpha(34),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : [
+                  BoxShadow(
+                    color: AppColors.navy900.withAlpha(8),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: selected ? accent : accent.withAlpha(24),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          icon,
+                          size: 15,
+                          color: selected ? Colors.white : accent,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '$count',
+                        style: const TextStyle(
+                          color: AppColors.navy900,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected ? AppColors.navy900 : AppColors.slate500,
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

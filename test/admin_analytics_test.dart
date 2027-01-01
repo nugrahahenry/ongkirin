@@ -170,12 +170,13 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(find.textContaining('60 kunjungan sintetis'), findsNothing);
-        expect(
-          tester
-              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Data toko'))
-              .selected,
-          isTrue,
+        final dataTokoSemantics = find.ancestor(
+          of: find.text('Data toko'),
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.selected == true,
+          ),
         );
+        expect(dataTokoSemantics, findsOneWidget);
         await tester.ensureVisible(find.text('Skenario'));
         await tester.tap(find.text('Skenario'));
         await tester.pumpAndSettle();

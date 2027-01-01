@@ -55,12 +55,17 @@ class AdminLocalOrders extends StatefulWidget {
     required this.group,
     required this.canReadDetail,
     this.onSignOut,
+    this.onFullCounts,
   });
 
   final AdminReadRepository repository;
   final OrderStatusGroup? group;
   final bool canReadDetail;
   final VoidCallback? onSignOut;
+
+  /// Invoked with exact counts across all groups when the entire unfiltered
+  /// order set fits on a single page (`group == null && nextCursor == null`).
+  final ValueChanged<Map<OrderStatusGroup?, int>>? onFullCounts;
 
   @override
   State<AdminLocalOrders> createState() => _AdminLocalOrdersState();
@@ -86,8 +91,33 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
     _result = _fetch();
   }
 
+  String? _lastCountsSignature;
+
   Future<AdminSnapshot<AdminOrderPage>> _fetch() => widget.repository
       .fetchOrders(group: widget.group, cursor: _pages.last, limit: 10);
+
+  void _reportFullCountsIfComplete(AdminOrderPage page) {
+    final callback = widget.onFullCounts;
+    if (callback == null || widget.group != null || page.nextCursor != null) {
+      return;
+    }
+    final counts = <OrderStatusGroup?, int>{
+      null: page.items.length,
+      for (final group in OrderStatusGroup.values) group: 0,
+    };
+    for (final order in page.items) {
+      final group = orderStatusGroup(order.kind);
+      counts[group] = (counts[group] ?? 0) + 1;
+    }
+    final sig = counts.entries
+        .map((e) => '${e.key?.name}:${e.value}')
+        .join(',');
+    if (sig == _lastCountsSignature) return;
+    _lastCountsSignature = sig;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) callback(counts);
+    });
+  }
 
   late final AppLifecycleListener _listener;
 
@@ -232,6 +262,7 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
         );
       }
       final page = snapshot.requireData.data;
+      _reportFullCountsIfComplete(page);
       final visible = _applyQuery(page.items);
       final flaggedCount = page.items.where((o) => o.flagged).length;
       final paidCount = page.items.where((o) => o.payment == 'paid').length;

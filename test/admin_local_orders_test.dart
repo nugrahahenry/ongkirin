@@ -145,14 +145,14 @@ void main() {
       await api.mount(tester, width: width);
       expect(find.text(_invoice), findsOneWidget);
       expect(find.textContaining('Preview drawer'), findsNothing);
-      await tap(tester, find.widgetWithText(ChoiceChip, 'Perlu Review'));
+      await tap(tester, find.text('Perlu Review'));
       expect(api.calls.last['status_group'], 'review');
       expect(find.text('Belum ada pesanan pada tab ini'), findsOneWidget);
       expect(
         find.text('Tidak ada pesanan yang cocok dengan filter.'),
         findsOneWidget,
       );
-      await tap(tester, find.widgetWithText(ChoiceChip, 'Diproses'));
+      await tap(tester, find.text('Diproses'));
       await tap(tester, find.text('Lihat detail'));
       expect(api.calls.last, {'operation': 'ADM-ORDER-D', 'id': _id});
       expect(find.text('Ongkos kirim'), findsOneWidget);

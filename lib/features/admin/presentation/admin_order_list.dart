@@ -21,11 +21,15 @@ class AdminOrderList extends StatefulWidget {
     this.onRetryPreview,
     this.repository,
     this.canReadDetail = false,
+    this.pendingMetric,
+    this.reviewMetric,
     this.onSignOut,
   });
 
   final AdminReadRepository? repository;
   final bool canReadDetail;
+  final int? pendingMetric;
+  final int? reviewMetric;
   final VoidCallback? onSignOut;
   final AdminReadPhase phase;
   final VoidCallback? onRetryPreview;
@@ -38,23 +42,51 @@ class _AdminOrderListState extends State<AdminOrderList> {
   int _refresh = 0;
   bool get local => widget.repository != null;
   OrderStatusGroup? _selectedTab; // null = Semua
+  Map<OrderStatusGroup?, int>? _fullCounts;
 
-  static final _tabs = <(OrderStatusGroup?, String, IconData)>[
-    (null, 'Semua', Icons.apps_rounded),
-    (OrderStatusGroup.pending, 'Menunggu Pembayaran', Icons.schedule_rounded),
+  static final _tabs = <(OrderStatusGroup?, String, IconData, Color)>[
+    (null, 'Semua', Icons.apps_rounded, AdminTokens.teal),
+    (
+      OrderStatusGroup.pending,
+      'Menunggu Pembayaran',
+      Icons.schedule_rounded,
+      AdminTokens.warningDot,
+    ),
     (
       OrderStatusGroup.processing,
       FulfillmentRepository.featureEnabled ? 'Diproses & dikirim' : 'Diproses',
       Icons.local_shipping_outlined,
+      AdminTokens.infoDot,
     ),
-    (OrderStatusGroup.completed, 'Selesai', Icons.check_circle_outline_rounded),
+    (
+      OrderStatusGroup.completed,
+      'Selesai',
+      Icons.check_circle_outline_rounded,
+      AdminTokens.successDot,
+    ),
     (
       OrderStatusGroup.cancelled,
       'Dibatalkan/Kedaluwarsa',
       Icons.cancel_outlined,
+      AdminTokens.neutralDot,
     ),
-    (OrderStatusGroup.review, 'Perlu Review', Icons.report_problem_outlined),
+    (
+      OrderStatusGroup.review,
+      'Perlu Review',
+      Icons.report_problem_outlined,
+      AdminTokens.dangerDot,
+    ),
   ];
+
+  int? _countFor(OrderStatusGroup? group) {
+    final full = _fullCounts;
+    if (full != null) return full[group] ?? 0;
+    return switch (group) {
+      OrderStatusGroup.pending => widget.pendingMetric,
+      OrderStatusGroup.review => widget.reviewMetric,
+      _ => null,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,43 +186,37 @@ class _AdminOrderListState extends State<AdminOrderList> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < _tabs.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        ChoiceChip(
-                          avatar: Icon(
-                            _tabs[i].$3,
-                            size: 16,
-                            color: _selectedTab == _tabs[i].$1
-                                ? AdminTokens.tealDark
-                                : AdminTokens.muted,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final scale =
+                        MediaQuery.textScalerOf(context).scale(14) / 14;
+                    final w = constraints.maxWidth;
+                    final cols = w >= 920 && scale < 1.35
+                        ? 6
+                        : (w >= 620 && scale < 1.5 ? 3 : (w >= 300 ? 2 : 1));
+                    const gap = 10.0;
+                    final cardWidth = (w - gap * (cols - 1)) / cols;
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final tab in _tabs)
+                          SizedBox(
+                            width: cardWidth,
+                            child: _OrderFilterCard(
+                              label: tab.$2,
+                              icon: tab.$3,
+                              accent: tab.$4,
+                              count: _countFor(tab.$1),
+                              selected: _selectedTab == tab.$1,
+                              onTap: () => setState(() {
+                                _selectedTab = tab.$1;
+                              }),
+                            ),
                           ),
-                          label: Text(_tabs[i].$2),
-                          selected: _selectedTab == _tabs[i].$1,
-                          selectedColor: AdminTokens.mintSoft,
-                          side: BorderSide(
-                            color: _selectedTab == _tabs[i].$1
-                                ? AdminTokens.mintBorder
-                                : AdminTokens.border,
-                          ),
-                          labelStyle: TextStyle(
-                            color: _selectedTab == _tabs[i].$1
-                                ? AdminTokens.tealDark
-                                : AdminTokens.inkSecondary,
-                            fontSize: 12.5,
-                            fontWeight: _selectedTab == _tabs[i].$1
-                                ? FontWeight.w700
-                                : FontWeight.w600,
-                          ),
-                          onSelected: (_) =>
-                              setState(() => _selectedTab = _tabs[i].$1),
-                        ),
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -206,6 +232,7 @@ class _AdminOrderListState extends State<AdminOrderList> {
                 group: _selectedTab,
                 canReadDetail: widget.canReadDetail,
                 onSignOut: widget.onSignOut,
+                onFullCounts: (counts) => setState(() => _fullCounts = counts),
               ),
             )
           else ...[
@@ -278,6 +305,155 @@ class _AdminOrderListState extends State<AdminOrderList> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _OrderFilterCard extends StatefulWidget {
+  const _OrderFilterCard({
+    required this.label,
+    required this.icon,
+    required this.accent,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color accent;
+  final int? count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_OrderFilterCard> createState() => _OrderFilterCardState();
+}
+
+class _OrderFilterCardState extends State<_OrderFilterCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final selected = widget.selected;
+    final accent = widget.accent;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedContainer(
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          transform: (!reduced && _hovered && !selected)
+              ? Matrix4.translationValues(0, -1.5, 0)
+              : Matrix4.identity(),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? LinearGradient(
+                    colors: [
+                      Color.alphaBlend(accent.withAlpha(32), Colors.white),
+                      Colors.white,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            color: selected
+                ? null
+                : (_hovered ? AdminTokens.surfaceMuted : Colors.white),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? accent
+                  : (_hovered ? accent.withAlpha(110) : AdminTokens.border),
+              width: selected ? 1.5 : 1,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: accent.withAlpha(30),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: widget.onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: selected ? accent : accent.withAlpha(24),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            widget.icon,
+                            size: 16,
+                            color: selected ? Colors.white : accent,
+                          ),
+                        ),
+                        if (selected)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 17,
+                            color: accent,
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      widget.count == null ? '—' : '${widget.count}',
+                      style: TextStyle(
+                        color: selected ? AdminTokens.ink : AdminTokens.ink,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        height: 1.05,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected
+                            ? AdminTokens.ink
+                            : AdminTokens.inkSecondary,
+                        fontSize: 11.5,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

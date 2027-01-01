@@ -232,10 +232,15 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
                 'Izin ringkasan dan detail pesanan diberikan secara terpisah.',
           );
         }
+        final metrics = widget.capabilities.contains('ADM-METRICS-O')
+            ? await _metrics(widget.repository.fetchOrderMetrics)
+            : null;
         return AdminOrderList(
           phase: AdminReadPhase.ready,
           repository: widget.repository,
           canReadDetail: widget.capabilities.contains('ADM-ORDER-D'),
+          pendingMetric: metrics?.pending,
+          reviewMetric: metrics?.flagged,
           onSignOut: widget.onSignOut,
         );
       case AdminPreviewPage.analytics:

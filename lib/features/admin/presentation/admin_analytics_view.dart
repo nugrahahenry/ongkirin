@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/formatters.dart';
-import '../../../core/widgets/ongkirin_refresh.dart';
 import '../../../core/widgets/studio_hero_banner.dart';
 import '../../../data/models/admin_read.dart';
 import 'admin_preview_state.dart';
@@ -72,97 +71,37 @@ class AdminAnalyticsView extends StatelessWidget {
       children: [
         StudioHeroBanner(
           key: const ValueKey('admin-analytics-studio-hero'),
-          eyebrow: 'Kinerja Toko · $days Hari',
+          eyebrow: 'Kinerja Toko',
           eyebrowIcon: Icons.insights_rounded,
           title: 'Analitik',
           subtitle:
-              'Ringkasan penjualan, konversi checkout, dan kesehatan layanan toko.',
+              'Pantau tren penjualan, konversi belanja, dan kesehatan layanan toko.',
           smallBackgroundAsset:
               'assets/hero_studio_preview/bg-admin-analytics-landscape-768.webp',
           largeBackgroundAsset:
               'assets/hero_studio_preview/bg-admin-analytics-landscape-1536.webp',
           backgroundAlignment: const Alignment(0.85, 0.0),
           typography: StudioHeroTypography.frostedPlate,
-          contentMinHeightCompact: 148,
-          contentMinHeightTablet: 176,
-          contentMinHeightDesktop: 196,
-          copyWidthFraction: 0.56,
+          contentMinHeightCompact: 136,
+          contentMinHeightTablet: 162,
+          contentMinHeightDesktop: 184,
+          copyWidthFraction: 0.46,
           hugCopyWidth: true,
           metaChips: [
-            StudioHeroMetaChip(
-              icon: Icons.calendar_today_outlined,
-              label: _range(end, days),
-            ),
-            if (sales != null)
-              StudioHeroMetaChip(
-                icon: Icons.receipt_long_outlined,
-                label: '${sales.paidOrders} lunas',
-                emphasized: true,
-              ),
-            if (health != null)
-              StudioHeroMetaChip(
-                icon: Icons.speed_rounded,
-                label: '${health.requests} sampel layanan',
-              ),
             if (onRetryPreview != null)
               StudioHeroMetaChip(
                 icon: Icons.refresh_rounded,
                 label: 'Muat ulang',
+                emphasized: true,
                 onTap: onRetryPreview,
               ),
           ],
-          bottomSlot: (sales != null || health != null)
-              ? Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (sales != null)
-                      _HeroStatBadge(
-                        label: 'Checkout tercatat',
-                        value: '${sales.checkouts} sesi',
-                        icon: Icons.shopping_cart_checkout_rounded,
-                      ),
-                    if (health != null)
-                      _HeroStatBadge(
-                        label: 'Status antrean',
-                        value: health.review > 0
-                            ? '${health.review} perlu tinjau'
-                            : 'Semua terkendali',
-                        icon: health.review > 0
-                            ? Icons.flag_outlined
-                            : Icons.verified_outlined,
-                        warning: health.review > 0,
-                      ),
-                  ],
-                )
-              : null,
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final n in const [7, 30, 90])
-                    ChoiceChip(
-                      label: Text('$n hari'),
-                      selected: days == n,
-                      onSelected: (_) {
-                        if (days != n) onDaysChanged?.call(n);
-                      },
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            AnimatedRefreshIconButton(
-              tooltip: 'Muat ulang analitik',
-              filledTonal: true,
-              onPressed: onRetryPreview,
-            ),
-          ],
+        const SizedBox(height: 14),
+        _AnalyticsToolbar(
+          days: days,
+          rangeLabel: _range(end, days),
+          onDaysChanged: onDaysChanged,
         ),
         const SizedBox(height: 12),
         if ((canReadSystem && health == null) ||
@@ -328,38 +267,74 @@ class _ShoppingReportState extends State<_ShoppingReport> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (example != null) ...[
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              const Text(
-                'Aktivitas belanja',
-                style: AdminTokens.sectionTitleStyle,
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final option in [false, true])
-                    ChoiceChip(
-                      label: Text(option ? 'Skenario' : 'Data toko'),
-                      selected: scenario == option,
-                      onSelected: (_) => setState(() => _useScenario = option),
+          AdminCard(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: AdminTokens.mintSoft,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AdminTokens.mintBorder),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.query_stats_rounded,
+                            size: 18,
+                            color: AdminTokens.tealDark,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Flexible(
+                          child: Text(
+                            'Aktivitas belanja',
+                            style: AdminTokens.sectionTitleStyle,
+                          ),
+                        ),
+                      ],
                     ),
-                ],
-              ),
-            ],
+                    _SegmentedToggle<bool>(
+                      value: scenario,
+                      items: const [
+                        _SegmentOption(
+                          value: false,
+                          label: 'Data toko',
+                          icon: Icons.storefront_rounded,
+                        ),
+                        _SegmentOption(
+                          value: true,
+                          label: 'Skenario',
+                          icon: Icons.science_outlined,
+                        ),
+                      ],
+                      onChanged: (option) =>
+                          setState(() => _useScenario = option),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  scenario
+                      ? 'Contoh dengan ${example.funnel.first} kunjungan sintetis. Angka contoh terpisah dari penjualan dan filter tanggal.'
+                      : 'Setiap kunjungan dihitung sekali per sesi per hari. Kelompok kecil disembunyikan untuk menjaga privasi.',
+                  style: AdminTokens.sectionSubtitleStyle,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            scenario
-                ? 'Contoh dengan ${example.funnel.first} kunjungan sintetis. Angka contoh terpisah dari penjualan dan filter tanggal.'
-                : 'Setiap kunjungan dihitung sekali per sesi per hari. Kelompok kecil disembunyikan untuk menjaga privasi.',
-            style: AdminTokens.sectionSubtitleStyle,
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
         ],
         _Grid(
           maxColumns: 2,
@@ -673,31 +648,140 @@ class _Grid extends StatelessWidget {
   );
 }
 
-class _Metric extends StatelessWidget {
+class _Metric extends StatefulWidget {
   const _Metric(this.label, this.value, this.hint, this.icon, this.color);
   final String label, value, hint;
   final IconData icon;
   final Color color;
 
   @override
-  Widget build(BuildContext context) => AdminCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, color: color, size: 20),
-            const SizedBox(width: 8),
-            Expanded(child: Text(label, style: AdminTokens.cardTitleStyle)),
+  State<_Metric> createState() => _MetricState();
+}
+
+class _MetricState extends State<_Metric> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final color = widget.color;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 170),
+        curve: Curves.easeOutCubic,
+        transform: (!reduced && _hovered)
+            ? Matrix4.translationValues(0, -2, 0)
+            : Matrix4.identity(),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Colors.white,
+              Color.alphaBlend(
+                color.withAlpha(_hovered ? 26 : 14),
+                Colors.white,
+              ),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(AdminTokens.cardRadius),
+          border: Border.all(
+            color: _hovered ? color.withAlpha(110) : AdminTokens.border,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: color.withAlpha(_hovered ? 26 : 10),
+              blurRadius: _hovered ? 16 : 10,
+              offset: Offset(0, _hovered ? 6 : 3),
+            ),
           ],
         ),
-        const SizedBox(height: 12),
-        Text(value, style: AdminTokens.pageTitleStyle),
-        const SizedBox(height: 6),
-        Text(hint, style: AdminTokens.sectionSubtitleStyle),
-      ],
-    ),
-  );
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AdminTokens.cardRadius),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 3.5,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [color, color.withAlpha(110)],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: color.withAlpha(26),
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: color.withAlpha(42)),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(widget.icon, color: color, size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            widget.label,
+                            style: const TextStyle(
+                              color: AdminTokens.inkSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      widget.value,
+                      style: AdminTokens.pageTitleStyle.copyWith(
+                        fontSize: 25,
+                        letterSpacing: -0.6,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AdminTokens.surfaceMuted,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: AdminTokens.border.withAlpha(180),
+                        ),
+                      ),
+                      child: Text(
+                        widget.hint,
+                        style: AdminTokens.sectionSubtitleStyle.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _Panel extends StatelessWidget {
@@ -713,12 +797,22 @@ class _Panel extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, color: AdminTokens.teal, size: 21),
-            const SizedBox(width: 9),
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AdminTokens.mintSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AdminTokens.mintBorder),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, color: AdminTokens.tealDark, size: 18),
+            ),
+            const SizedBox(width: 10),
             Expanded(child: Text(title, style: AdminTokens.sectionTitleStyle)),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(description, style: AdminTokens.sectionSubtitleStyle),
         for (final child in children) ...[const SizedBox(height: 14), child],
       ],
@@ -754,12 +848,14 @@ class _Bar extends StatelessWidget {
       _Fact(label, value ?? '$count'),
       const SizedBox(height: 6),
       ExcludeSemantics(
-        child: LinearProgressIndicator(
-          value: total == 0 ? 0 : count / total,
-          color: color,
-          backgroundColor: AdminTokens.neutralBg,
-          borderRadius: BorderRadius.circular(4),
-          minHeight: 8,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : count / total,
+            color: color,
+            backgroundColor: AdminTokens.neutralBg,
+            minHeight: 10,
+          ),
         ),
       ),
     ],
@@ -774,74 +870,193 @@ class _Empty extends StatelessWidget {
       Text('—  $text', style: AdminTokens.sectionSubtitleStyle);
 }
 
-class _HeroStatBadge extends StatelessWidget {
-  const _HeroStatBadge({
-    required this.label,
+class _SegmentOption<T> {
+  const _SegmentOption({required this.value, required this.label, this.icon});
+
+  final T value;
+  final String label;
+  final IconData? icon;
+}
+
+class _SegmentedToggle<T> extends StatelessWidget {
+  const _SegmentedToggle({
     required this.value,
-    required this.icon,
-    this.warning = false,
+    required this.items,
+    required this.onChanged,
   });
 
-  final String label;
-  final String value;
-  final IconData icon;
-  final bool warning;
+  final T value;
+  final List<_SegmentOption<T>> items;
+  final ValueChanged<T> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final accent = warning ? AdminTokens.warningFg : AdminTokens.tealDark;
-    final tint = warning ? AdminTokens.warningBg : AdminTokens.mintSoft;
-    final border = warning ? const Color(0xFFFCD34D) : AdminTokens.mintBorder;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white.withAlpha(232),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: border),
+        color: AdminTokens.surfaceMuted,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AdminTokens.border),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: tint,
-              borderRadius: BorderRadius.circular(8),
+          for (final item in items)
+            Semantics(
+              button: true,
+              selected: item.value == value,
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: () => onChanged(item.value),
+                  child: AnimatedContainer(
+                    duration: reduced
+                        ? Duration.zero
+                        : const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: item.value == value
+                          ? const LinearGradient(
+                              colors: [AdminTokens.tealDark, AdminTokens.teal],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            )
+                          : null,
+                      color: item.value == value ? null : Colors.transparent,
+                      borderRadius: BorderRadius.circular(9),
+                      boxShadow: item.value == value
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x260F766E),
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ]
+                          : const [],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (item.icon != null) ...[
+                          Icon(
+                            item.icon,
+                            size: 15,
+                            color: item.value == value
+                                ? Colors.white
+                                : AdminTokens.muted,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            item.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: item.value == value
+                                  ? Colors.white
+                                  : AdminTokens.inkSecondary,
+                              fontSize: 12.5,
+                              fontWeight: item.value == value
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 15, color: accent),
+        ],
+      ),
+    );
+  }
+}
+
+class _AnalyticsToolbar extends StatelessWidget {
+  const _AnalyticsToolbar({
+    required this.days,
+    required this.rangeLabel,
+    required this.onDaysChanged,
+  });
+
+  final int days;
+  final String rangeLabel;
+  final ValueChanged<int>? onDaysChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return AdminCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 10,
+        children: [
+          _SegmentedToggle<int>(
+            value: days,
+            items: const [
+              _SegmentOption(
+                value: 7,
+                label: '7 hari',
+                icon: Icons.today_rounded,
+              ),
+              _SegmentOption(
+                value: 30,
+                label: '30 hari',
+                icon: Icons.calendar_view_month_rounded,
+              ),
+              _SegmentOption(
+                value: 90,
+                label: '90 hari',
+                icon: Icons.date_range_rounded,
+              ),
+            ],
+            onChanged: (n) {
+              if (days != n) onDaysChanged?.call(n);
+            },
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AdminTokens.muted,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    height: 1.1,
+          Tooltip(
+            message: 'Jendela tanggal laporan dihitung dalam zona waktu UTC',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                color: AdminTokens.mintSoft,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AdminTokens.mintBorder),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: AdminTokens.tealDark,
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: warning ? AdminTokens.warningFg : AdminTokens.ink,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      rangeLabel,
+                      style: const TextStyle(
+                        color: AdminTokens.tealDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
