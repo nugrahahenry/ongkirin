@@ -41,6 +41,8 @@ begin
     -- never represent real RajaOngkir IDs and only exist until rollback.
     update review_local.store_scope set batch=test_batch where store_id=depot.id;
     if not found then raise exception 'A5 enrollment missing'; end if;
+    -- Keep unrelated sandbox stores (e.g. ONG-GAMBIR) out of this rolled-back test window.
+    delete from review_local.store_scope where store_id<>depot.id;
     update public.stores set rajaongkir_location_id=2000000001 where id=depot.id;
     perform review_local.register_city(2000000001,'3171');
     perform review_local.register_city(2000000002,'3273');

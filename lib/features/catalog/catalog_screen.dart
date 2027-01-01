@@ -662,6 +662,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 constraints.maxWidth / textScale >= 320 &&
                 cards.length > 1) {
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
                     height: 116 * textScale.clamp(1.0, 1.35),
@@ -1230,6 +1231,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
 
     return Container(
+      width: double.infinity,
       constraints: BoxConstraints(minHeight: compactCard ? 112 : 104),
       decoration: BoxDecoration(
         color: baseColor,
