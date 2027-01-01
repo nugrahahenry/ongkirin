@@ -1,8 +1,9 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
-import '../theme/ui_palette.dart';
 import 'asset_artwork.dart';
 
 /// Authorization state mirroring `manifests/integration-mapping.csv` in
@@ -14,8 +15,34 @@ enum StudioBgGate {
   capabilityGatedNoRuntime,
 }
 
+/// Adaptive typography treatment layered directly over natural, unscrimmed
+/// Signature Studio artwork.
+enum StudioHeroTypography {
+  /// Pure image + crisp text halo shadows (no backdrop plate or scrim).
+  naturalHalo,
+
+  /// Pure image + compact frosted-glass plate tightly hugging the copy block.
+  frostedPlate,
+}
+
+/// Lightweight contextual pill displayed inside a [StudioHeroBanner] instead
+/// of repeating generic CTA buttons on every page.
+class StudioHeroMetaChip {
+  const StudioHeroMetaChip({
+    required this.label,
+    this.icon,
+    this.onTap,
+    this.emphasized = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final bool emphasized;
+}
+
 /// Complete read-only mapping record for all nine approved Signature Studio
-/// background assets. Does NOT authorize production writes or feature gates.
+/// background assets. Does NOT authorize backend mutations or feature gates.
 class StudioBackgroundMapping {
   const StudioBackgroundMapping({
     required this.id,
@@ -53,17 +80,13 @@ class StudioBackgroundMapping {
 
   String get gateLabel => switch (gate) {
     StudioBgGate.pilotPreviewIsolated => 'PILOT PREVIEW (BG-01)',
-    StudioBgGate.mappedNotImplemented => 'MAPPED · BELUM DIIMPLEMENTASI',
+    StudioBgGate.mappedNotImplemented => 'TERINTEGRASI DI APLIKASI',
     StudioBgGate.pendingSeparateApproval => 'PENDING APPROVAL TERPISAH',
-    StudioBgGate.capabilityGatedNoRuntime => 'CAPABILITY GATED · REVIEW ONLY',
+    StudioBgGate.capabilityGatedNoRuntime => 'MENUNGGU DATA BACKEND',
   };
 }
 
 /// Authoritative mapping table for A01–A04 and B01–B05 (SPR-06 RC1).
-///
-/// Only A01 and A03 pilot WebP candidates are staged under
-/// `assets/hero_bg01_preview/`. All remaining assets remain unstaged until
-/// separate authorization is granted.
 const List<StudioBackgroundMapping> kSignatureStudioMappings = [
   StudioBackgroundMapping(
     id: 'A01',
@@ -81,7 +104,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     existingForegroundAsset: 'assets/hero/rin-calculator-branded-512.webp',
     recommendedScrimOpacity: 0.78,
     gate: StudioBgGate.pilotPreviewIsolated,
-    notes: 'E04 quiet-zone provisional; scrim 0.78 -> secondary >=5.43:1.',
+    notes: 'Natural unscrimmed background + adaptive navy typography halo.',
   ),
   StudioBackgroundMapping(
     id: 'A02',
@@ -98,8 +121,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         '3254e6d8db324c53773ade7ff60c98eb441e273ca83f14bf0e34f468047152ee',
     recommendedScrimOpacity: 0.78,
     gate: StudioBgGate.mappedNotImplemented,
-    notes:
-        'E04 quiet-zone provisional; staged in isolated preview; scrim 0.78 -> secondary >=5.19:1.',
+    notes: 'Natural unscrimmed background + adaptive navy typography halo.',
   ),
   StudioBackgroundMapping(
     id: 'A03',
@@ -117,8 +139,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     existingForegroundAsset: 'assets/hero/rin-auth-branded-512.webp',
     recommendedScrimOpacity: 0.85,
     gate: StudioBgGate.pilotPreviewIsolated,
-    notes:
-        'E03 open (plant/window on left edge); scrim 0.85 -> secondary >=5.36:1.',
+    notes: 'Natural background + adaptive typography.',
   ),
   StudioBackgroundMapping(
     id: 'A04',
@@ -135,8 +156,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         '68a0aeca6ed08c5126fc25b5f6e429690c092befc6482fbc3467839b827cb954',
     recommendedScrimOpacity: 0.85,
     gate: StudioBgGate.mappedNotImplemented,
-    notes:
-        'E03 open; staged in isolated preview; scrim 0.85 -> secondary >=5.32:1. Notifications reuse remains separate (PENDING_PLACEMENT_APPROVAL).',
+    notes: 'Notifications reuse remains separate (PENDING_PLACEMENT_APPROVAL).',
   ),
   StudioBackgroundMapping(
     id: 'A04',
@@ -151,9 +171,9 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     largeBytes: 87600,
     largeSha256:
         '68a0aeca6ed08c5126fc25b5f6e429690c092befc6482fbc3467839b827cb954',
-    recommendedScrimOpacity: 0.82,
+    recommendedScrimOpacity: 0.85,
     gate: StudioBgGate.pendingSeparateApproval,
-    notes: 'E10: requires separate owner placement approval before mapping.',
+    notes: 'Menunggu persetujuan penempatan terpisah.',
   ),
   StudioBackgroundMapping(
     id: 'B01',
@@ -171,8 +191,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     recommendedScrimOpacity: 0.78,
     isDarkHero: true,
     gate: StudioBgGate.mappedNotImplemented,
-    notes:
-        'E01 owner budget exception (+8,404 B; Q85 optimized 98,404 B). Local dark hero only; scrim 0.78 -> title 8.47:1 / sec 5.97:1. E03/E14 open.',
+    notes: 'E01 owner budget exception (+8,404 B; Q85 optimized 98,404 B).',
   ),
   StudioBackgroundMapping(
     id: 'B02',
@@ -189,8 +208,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         'f43969cbdf00aa886f398413c24e9e439535362684f002b2f8350112a3e9553c',
     recommendedScrimOpacity: 0.78,
     gate: StudioBgGate.mappedNotImplemented,
-    notes:
-        'E04 quiet-zone provisional; staged in isolated preview; scrim 0.78 -> secondary >=5.23:1.',
+    notes: 'Natural background + adaptive typography.',
   ),
   StudioBackgroundMapping(
     id: 'B03',
@@ -207,8 +225,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         '65b137a5d471cd5cfd3cc85abda45a5fde2e67a452a015a45ef2d0981eaa4a4d',
     recommendedScrimOpacity: 0.82,
     gate: StudioBgGate.mappedNotImplemented,
-    notes:
-        'E03 quiet-zone open; staged in isolated preview; scrim 0.82 -> secondary >=5.12:1.',
+    notes: 'Natural background + adaptive typography.',
   ),
   StudioBackgroundMapping(
     id: 'B04',
@@ -225,8 +242,7 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         '3885feaebc083174d7e4ce1b81fb828b471612779ce6ef0fa041af088c4e7876',
     recommendedScrimOpacity: 0.85,
     gate: StudioBgGate.mappedNotImplemented,
-    notes:
-        'E03/E08 open (pin & truck crop; 340dp center vs centerRight study included). Scrim 0.85 -> secondary >=5.34:1.',
+    notes: 'topRight framing preserves pin & truck on landscape viewports.',
   ),
   StudioBackgroundMapping(
     id: 'B05',
@@ -243,58 +259,84 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         '41f3f1b62d4f5b259051a92bc9b0be5c7df0383710427fb24307b8ca77701f33',
     recommendedScrimOpacity: 0.80,
     gate: StudioBgGate.capabilityGatedNoRuntime,
-    notes: 'E09: capability gated; no runtime binding, route, or KPI data.',
+    notes: 'Unstaged until analytics backend contract is ready.',
   ),
 ];
 
-/// Layered Signature Studio hero banner implementing the SPR-05/SPR-06
-/// proposed placement standard for isolated review:
+/// Layered Signature Studio hero banner with **natural, unscrimmed** artwork
+/// by default and **adaptive typography** for legibility:
 ///
-/// 1. Background WebP (`BoxFit.cover`, `Alignment.center`, DPR-aware `768w`/`1536w`)
-/// 2. Adaptive localized scrim (`0–55%` constant, linear fade to `0%` by `75%`)
-/// 3. Existing foreground artwork (`AssetArtwork`, `BoxFit.contain`, grounded bottom-right)
-/// 4. Live text + optional CTA (content-driven height, wraps cleanly)
+/// 1. Background WebP (`BoxFit.cover`, DPR-aware `768w`/`1536w`, full color)
+/// 2. Optional localized scrim (defaults to `false` so images stay crisp)
+/// 3. Existing foreground artwork (`AssetArtwork`, `BoxFit.contain`, bottom-right)
+/// 4. Adaptive typography block (halo shadows or tight frosted-glass plate)
+///    with composable [metaChips], [bottomSlot], [headerWidget], and strictly
+///    optional CTA button.
 ///
 /// At narrow width (`<= 320dp`) or high text scale (`>= 1.6x`, incl. `200%`),
-/// decorative background/foreground layers are hidden cleanly so copy and
-/// actions stay unobstructed and overflow-free.
+/// decorative layers hide cleanly so live copy and controls stay unobstructed.
 class StudioHeroBanner extends StatelessWidget {
   const StudioHeroBanner({
     super.key,
     required this.title,
     required this.subtitle,
     this.eyebrow,
+    this.eyebrowIcon,
+    this.headerWidget,
+    this.metaChips = const [],
+    this.bottomSlot,
     this.ctaLabel,
+    this.ctaIcon = Icons.arrow_forward_rounded,
     this.onCtaPressed,
     this.smallBackgroundAsset,
     this.largeBackgroundAsset,
     this.backgroundAlignment = Alignment.center,
     this.foregroundAsset,
     this.foregroundSemanticLabel,
+    this.foregroundKey,
     this.scrimOpacity = 0.78,
-    this.applyScrim = true,
+    this.applyScrim = false,
     this.isDarkHero = false,
-    this.contentMinHeightCompact = 156,
-    this.contentMinHeightTablet = 196,
+    this.typography = StudioHeroTypography.naturalHalo,
+    this.centered = false,
+    this.contentMinHeightCompact = 148,
+    this.contentMinHeightTablet = 188,
     this.contentMinHeightDesktop = 216,
+    this.copyWidthFraction = 0.56,
   });
 
   final String title;
   final String subtitle;
   final String? eyebrow;
+  final IconData? eyebrowIcon;
+
+  /// Optional widget rendered above [title] (e.g. official [BrandLogo]).
+  final Widget? headerWidget;
+
+  /// Contextual status or shortcut chips replacing repetitive hero buttons.
+  final List<StudioHeroMetaChip> metaChips;
+
+  /// Optional inline control row (e.g. action chips, route badge, compact button).
+  final Widget? bottomSlot;
+
   final String? ctaLabel;
+  final IconData ctaIcon;
   final VoidCallback? onCtaPressed;
   final String? smallBackgroundAsset;
   final String? largeBackgroundAsset;
   final AlignmentGeometry backgroundAlignment;
   final String? foregroundAsset;
   final String? foregroundSemanticLabel;
+  final Key? foregroundKey;
   final double scrimOpacity;
   final bool applyScrim;
   final bool isDarkHero;
+  final StudioHeroTypography typography;
+  final bool centered;
   final double contentMinHeightCompact;
   final double contentMinHeightTablet;
   final double contentMinHeightDesktop;
+  final double copyWidthFraction;
 
   /// Chooses `768w` or `1536w` based on rendered physical pixel width.
   static String? selectBackgroundVariant({
@@ -314,10 +356,10 @@ class StudioHeroBanner extends StatelessWidget {
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final titleColor = isDarkHero ? Colors.white : AppColors.navy900;
     final subtitleColor = isDarkHero
-        ? const Color(0xFFD9F2E8)
-        : UiPalette.textSecondary;
+        ? const Color(0xFFEAFBF4)
+        : const Color(0xFF1E293B);
     final eyebrowColor = isDarkHero
-        ? const Color(0xFF9CE3CE)
+        ? const Color(0xFFCCFAEC)
         : AppColors.teal700;
     final scrimColor = isDarkHero
         ? const Color(0xFF0F172A)
@@ -325,6 +367,64 @@ class StudioHeroBanner extends StatelessWidget {
     final borderColor = isDarkHero
         ? const Color(0xFF1E3A46)
         : const Color(0xFFC2E3D7);
+
+    // Crisp adaptive shadows so text stays sharp over natural photos with no scrim.
+    final titleShadows = isDarkHero
+        ? const [
+            Shadow(
+              color: Color(0xE605161E),
+              blurRadius: 16,
+              offset: Offset(0, 2),
+            ),
+            Shadow(
+              color: Color(0xD905161E),
+              blurRadius: 6,
+              offset: Offset(0, 1),
+            ),
+            Shadow(
+              color: Color(0x9905161E),
+              blurRadius: 2,
+              offset: Offset(0, 0),
+            ),
+          ]
+        : const [
+            Shadow(
+              color: Color(0xF5FFFFFF),
+              blurRadius: 14,
+              offset: Offset(0, 1),
+            ),
+            Shadow(
+              color: Color(0xE6FFFFFF),
+              blurRadius: 5,
+              offset: Offset(0, 0),
+            ),
+          ];
+
+    final subtitleShadows = isDarkHero
+        ? const [
+            Shadow(
+              color: Color(0xE605161E),
+              blurRadius: 14,
+              offset: Offset(0, 1),
+            ),
+            Shadow(
+              color: Color(0xCC05161E),
+              blurRadius: 4,
+              offset: Offset(0, 1),
+            ),
+          ]
+        : const [
+            Shadow(
+              color: Color(0xF5FFFFFF),
+              blurRadius: 12,
+              offset: Offset(0, 1),
+            ),
+            Shadow(
+              color: Color(0xE0FFFFFF),
+              blurRadius: 4,
+              offset: Offset(0, 0),
+            ),
+          ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -334,6 +434,10 @@ class StudioHeroBanner extends StatelessWidget {
         final hideDecorations = w <= 320 || textScale >= 1.6;
         final isDesktop = w >= 900;
         final isTablet = w >= 560 && !isDesktop;
+        final useFrosted =
+            !hideDecorations &&
+            !applyScrim &&
+            typography == StudioHeroTypography.frostedPlate;
         final minHeight = hideDecorations
             ? 0.0
             : isDesktop
@@ -354,15 +458,15 @@ class StudioHeroBanner extends StatelessWidget {
             foregroundAsset != null &&
             foregroundAsset!.trim().isNotEmpty;
         final foregroundBoxHeight = isDesktop
-            ? 196.0
+            ? 192.0
             : isTablet
-            ? 172.0
-            : 132.0;
+            ? 168.0
+            : 126.0;
         final foregroundBoxWidth = isDesktop
-            ? 220.0
+            ? 216.0
             : isTablet
-            ? 190.0
-            : 134.0;
+            ? 186.0
+            : 128.0;
         final baseGradient = isDarkHero
             ? const LinearGradient(
                 colors: [
@@ -375,47 +479,108 @@ class StudioHeroBanner extends StatelessWidget {
               )
             : AppGradients.signatureMint;
 
-        final copyBlock = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        final textAlign = centered ? TextAlign.center : TextAlign.start;
+        final crossAlign = centered
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.start;
+
+        final rawCopyBlock = Column(
+          crossAxisAlignment: crossAlign,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (headerWidget != null) ...[
+              headerWidget!,
+              const SizedBox(height: 10),
+            ],
             if (eyebrow != null && eyebrow!.trim().isNotEmpty) ...[
-              Text(
-                eyebrow!.toUpperCase(),
-                style: TextStyle(
-                  color: eyebrowColor,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.75,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: isDarkHero
+                      ? const Color(0x990F172A)
+                      : const Color(0xD8FFFFFF),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isDarkHero
+                        ? Colors.white.withAlpha(64)
+                        : const Color(0xFFB6DDD0),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (eyebrowIcon != null) ...[
+                      Icon(eyebrowIcon, size: 13, color: eyebrowColor),
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                        eyebrow!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: eyebrowColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.25,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
             ],
             Semantics(
               header: true,
               child: Text(
                 title,
+                textAlign: textAlign,
                 style: TextStyle(
                   color: titleColor,
                   fontSize: isDesktop
                       ? 28
-                      : (isTablet ? 24 : (w <= 380 ? 18.5 : 21)),
+                      : (isTablet ? 24 : (w <= 380 ? 19 : 21.5)),
                   fontWeight: FontWeight.w800,
                   height: 1.14,
-                  letterSpacing: -0.4,
+                  letterSpacing: -0.45,
+                  shadows: hideDecorations || useFrosted ? null : titleShadows,
                 ),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               subtitle,
+              textAlign: textAlign,
               style: TextStyle(
                 color: subtitleColor,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
+                fontSize: isDesktop ? 14 : 13,
+                fontWeight: FontWeight.w600,
                 height: 1.4,
+                shadows: hideDecorations || useFrosted ? null : subtitleShadows,
               ),
             ),
+            if (metaChips.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: centered
+                    ? WrapAlignment.center
+                    : WrapAlignment.start,
+                children: [
+                  for (final chip in metaChips)
+                    _HeroPillChip(chip: chip, isDarkHero: isDarkHero),
+                ],
+              ),
+            ],
+            if (bottomSlot != null) ...[
+              const SizedBox(height: 12),
+              bottomSlot!,
+            ],
             if (ctaLabel != null && onCtaPressed != null) ...[
               const SizedBox(height: 12),
               ConstrainedBox(
@@ -428,13 +593,14 @@ class StudioHeroBanner extends StatelessWidget {
                     foregroundColor: isDarkHero
                         ? AppColors.navy900
                         : Colors.white,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 10,
                     ),
                   ),
                   onPressed: onCtaPressed,
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                  icon: Icon(ctaIcon, size: 17),
                   label: Text(ctaLabel!),
                 ),
               ),
@@ -442,9 +608,39 @@ class StudioHeroBanner extends StatelessWidget {
           ],
         );
 
+        final copyBlock = useFrosted
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 18 : 14,
+                      vertical: isDesktop ? 16 : 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDarkHero
+                          ? const Color(0x880B1A26)
+                          : const Color(0xBAFFFFFF),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: isDarkHero
+                            ? Colors.white.withAlpha(48)
+                            : Colors.white.withAlpha(210),
+                      ),
+                    ),
+                    child: rawCopyBlock,
+                  ),
+                ),
+              )
+            : rawCopyBlock;
+
         final effectiveScrimAlpha = applyScrim
             ? (scrimOpacity.clamp(0.0, 1.0) * 255).round()
             : 0;
+        final widthFactor = w <= 380
+            ? 0.64
+            : copyWidthFraction.clamp(0.45, 0.72);
 
         return Container(
           constraints: BoxConstraints(minHeight: minHeight),
@@ -464,7 +660,7 @@ class StudioHeroBanner extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppRadii.card + 4),
             child: Stack(
               children: [
-                // Layer 1: Background WebP (center cover, no stretch)
+                // Layer 1: Natural background WebP (full brightness, no scrim by default)
                 if (selectedBg != null)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -482,7 +678,7 @@ class StudioHeroBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                // Layer 2: Adaptive localized scrim (constant over copy zone, fade out smoothly)
+                // Layer 2: Optional localized scrim (OFF by default)
                 if (!hideDecorations && effectiveScrimAlpha > 0)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -505,16 +701,23 @@ class StudioHeroBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                // Layer 3 & 4: Foreground (bottom-right, contain) + Live copy inside scrim zone
+                // Layer 3 & 4: Foreground (bottom-right, contain) + Adaptive copy
                 if (!hasForeground)
                   Padding(
                     padding: EdgeInsets.all(
-                      isDesktop ? AppSpacing.xl : AppSpacing.lg,
+                      isDesktop
+                          ? AppSpacing.lg + 4
+                          : (isTablet ? AppSpacing.lg : AppSpacing.md + 2),
                     ),
-                    child: hideDecorations
-                        ? copyBlock
+                    child: hideDecorations || centered
+                        ? Align(
+                            alignment: centered
+                                ? Alignment.center
+                                : Alignment.centerLeft,
+                            child: copyBlock,
+                          )
                         : FractionallySizedBox(
-                            widthFactor: w <= 380 ? 0.62 : 0.55,
+                            widthFactor: widthFactor,
                             alignment: Alignment.centerLeft,
                             child: copyBlock,
                           ),
@@ -526,22 +729,24 @@ class StudioHeroBanner extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
-                          flex: 55,
+                          flex: w <= 420 ? 58 : 56,
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: Padding(
                               padding: EdgeInsets.fromLTRB(
-                                isDesktop ? AppSpacing.xl : AppSpacing.lg,
-                                isDesktop ? AppSpacing.lg : AppSpacing.md + 2,
-                                AppSpacing.sm,
-                                isDesktop ? AppSpacing.lg : AppSpacing.md + 2,
+                                isDesktop
+                                    ? AppSpacing.lg + 4
+                                    : AppSpacing.md + 2,
+                                isDesktop ? AppSpacing.lg : AppSpacing.md,
+                                AppSpacing.xs + 2,
+                                isDesktop ? AppSpacing.lg : AppSpacing.md,
                               ),
                               child: copyBlock,
                             ),
                           ),
                         ),
                         Expanded(
-                          flex: 45,
+                          flex: w <= 420 ? 42 : 44,
                           child: Padding(
                             padding: EdgeInsets.only(
                               top: 8,
@@ -553,7 +758,9 @@ class StudioHeroBanner extends StatelessWidget {
                                 width: foregroundBoxWidth,
                                 height: foregroundBoxHeight,
                                 child: AssetArtwork(
-                                  key: ValueKey('studio-fg-$foregroundAsset'),
+                                  key:
+                                      foregroundKey ??
+                                      ValueKey('studio-fg-$foregroundAsset'),
                                   assetPath: foregroundAsset,
                                   semanticLabel: foregroundSemanticLabel,
                                   fit: BoxFit.contain,
@@ -577,6 +784,70 @@ class StudioHeroBanner extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _HeroPillChip extends StatelessWidget {
+  const _HeroPillChip({required this.chip, required this.isDarkHero});
+
+  final StudioHeroMetaChip chip;
+  final bool isDarkHero;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = chip.emphasized
+        ? (isDarkHero ? Colors.white : AppColors.teal700)
+        : (isDarkHero ? const Color(0xAA0F172A) : const Color(0xDBFFFFFF));
+    final fg = chip.emphasized
+        ? (isDarkHero ? AppColors.navy900 : Colors.white)
+        : (isDarkHero ? const Color(0xFFE6F7F1) : AppColors.navy900);
+    final border = chip.emphasized
+        ? Colors.transparent
+        : (isDarkHero ? Colors.white.withAlpha(64) : const Color(0xFFC2E3D7));
+
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (chip.icon != null) ...[
+            Icon(chip.icon, size: 13.5, color: fg),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              chip.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: fg,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (chip.onTap == null) return pill;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: chip.onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Center(widthFactor: 1, child: pill),
+        ),
+      ),
     );
   }
 }
