@@ -232,6 +232,8 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Checkout',
+        subtitle: 'Pilih asal toko, alamat & layanan kurir',
+        leadingIcon: Icons.local_shipping_rounded,
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),

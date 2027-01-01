@@ -153,6 +153,9 @@ class InfoHelpScreen extends StatelessWidget {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Info & Bantuan',
+        subtitle: 'Panduan cepat & tanya jawab umum',
+        leadingIcon: Icons.support_agent_rounded,
+        leadingIconColor: const Color(0xFF0284C7),
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),

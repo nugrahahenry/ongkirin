@@ -318,7 +318,7 @@ void main() {
       expect(find.text('State preview'), findsNothing);
 
       // Clicking Profil footer opens Ke akun / Keluar popup menu.
-      await tester.tap(find.text('Profil'));
+      await tester.tap(find.byTooltip('Menu profil'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.text('Ke akun'), findsOneWidget);
@@ -330,7 +330,7 @@ void main() {
       expect(find.text('Profil admin'), findsOneWidget);
 
       // Re-open menu and verify Keluar dialog keeps auth disabled.
-      await tester.tap(find.text('Profil'));
+      await tester.tap(find.byTooltip('Menu profil'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       await tester.tap(find.text('Keluar'));

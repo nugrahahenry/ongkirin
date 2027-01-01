@@ -7,6 +7,9 @@ import 'brand_logo.dart';
 
 class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   final String title;
+  final String? subtitle;
+  final IconData? leadingIcon;
+  final Color? leadingIconColor;
   final Widget? titleWidget;
   final List<Widget> actions;
   final VoidCallback? onBack;
@@ -16,6 +19,9 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   const OngkirinHeader({
     super.key,
     required this.title,
+    this.subtitle,
+    this.leadingIcon,
+    this.leadingIconColor,
     this.titleWidget,
     this.actions = const [],
     this.onBack,
@@ -24,14 +30,100 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 4);
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 6);
+
+  Widget _buildDefaultTitle() {
+    if (leadingIcon == null && subtitle == null) {
+      return Text(
+        title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: light ? AppColors.navy900 : Colors.white,
+          fontSize: 17.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.25,
+        ),
+      );
+    }
+    final accent = leadingIconColor ?? AppColors.teal700;
+    return Row(
+      children: [
+        if (leadingIcon != null) ...[
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: light
+                  ? Colors.white.withAlpha(235)
+                  : Colors.white.withAlpha(32),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: light
+                    ? const Color(0xFFC8E7DC)
+                    : Colors.white.withAlpha(56),
+              ),
+              boxShadow: light
+                  ? [
+                      BoxShadow(
+                        color: AppColors.teal700.withAlpha(18),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : const [],
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              leadingIcon,
+              size: 19,
+              color: light ? accent : Colors.white,
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: light ? AppColors.navy900 : Colors.white,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  height: 1.12,
+                  letterSpacing: -0.25,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: light ? AppColors.slate500 : const Color(0xFFD5F1E7),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.18,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final motif = backgroundAsset;
     return AppBar(
       toolbarHeight: preferredSize.height,
-      title: titleWidget ?? Text(title),
+      title: titleWidget ?? _buildDefaultTitle(),
       leading: onBack == null
           ? null
           : IconButton(

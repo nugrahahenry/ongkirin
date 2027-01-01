@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/brand_logo.dart';
 import 'admin_preview_state.dart';
-import 'admin_preview_widgets.dart';
 import 'admin_tokens.dart';
 
 enum AdminPreviewPage {
@@ -514,11 +513,25 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
   Widget _buildDesktopHeader({required double horizontalPadding}) {
     return Container(
       width: double.infinity,
-      color: AdminTokens.surface,
       constraints: const BoxConstraints(minHeight: AdminTokens.headerMinHeight),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [Color(0xFFD5F1E7), Color(0xFFEAF7F2), Color(0xFFF6FCFA)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        image: DecorationImage(
+          image: AssetImage(
+            'assets/brand/motifs/brand-bg-header-wave-mint.png',
+          ),
+          fit: BoxFit.cover,
+          alignment: Alignment.topRight,
+          opacity: 0.34,
+        ),
+      ),
       padding: EdgeInsets.symmetric(
         horizontal: horizontalPadding,
-        vertical: 12,
+        vertical: 11,
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -526,29 +539,88 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
         spacing: 12,
         runSpacing: 8,
         children: [
-          RichText(
-            text: TextSpan(
-              style: const TextStyle(
-                fontSize: 14,
-                color: AdminTokens.muted,
-                fontWeight: FontWeight.w500,
-              ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const TextSpan(text: 'Ongkirin Admin  /  '),
-                TextSpan(
-                  text: page.label,
-                  style: const TextStyle(
-                    color: AdminTokens.ink,
-                    fontWeight: FontWeight.w700,
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(235),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: const Color(0xFFC8E7DC)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AdminTokens.teal.withAlpha(20),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    page.selectedIcon,
+                    color: AdminTokens.tealDark,
+                    size: 19,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        page.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AdminTokens.ink,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.12,
+                        ),
+                      ),
+                      const Text(
+                        'Ongkirin Admin · Panel Operasional',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AdminTokens.muted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          const AdminStatusPill(
-            label: 'Ruang kerja internal',
-            tone: AdminPillTone.teal,
-            compact: true,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white.withAlpha(225),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: const Color(0xFFC8E7DC)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BrandLogo(variant: BrandLogoVariant.mark, width: 18),
+                SizedBox(width: 6),
+                Text(
+                  'Ongkirin Admin',
+                  style: TextStyle(
+                    color: AdminTokens.tealDark,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -713,8 +785,22 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
       builder: (headerContext) {
         final profileSelected = page == AdminPreviewPage.profile;
         return Container(
-          color: AdminTokens.surface,
-          constraints: const BoxConstraints(minHeight: 58),
+          constraints: const BoxConstraints(minHeight: 62),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFFD5F1E7), Color(0xFFEAF7F2), Color(0xFFF6FCFA)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            image: DecorationImage(
+              image: AssetImage(
+                'assets/brand/motifs/brand-bg-header-wave-mint.png',
+              ),
+              fit: BoxFit.cover,
+              alignment: Alignment.topRight,
+              opacity: 0.34,
+            ),
+          ),
           padding: EdgeInsets.symmetric(
             horizontal: horizontalPadding,
             vertical: 8,
@@ -724,15 +810,32 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
               const BrandLogo(variant: BrandLogoVariant.mark, width: 32),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  page.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AdminTokens.ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      page.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AdminTokens.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        height: 1.1,
+                      ),
+                    ),
+                    const Text(
+                      'Ongkirin Admin',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AdminTokens.tealDark,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),

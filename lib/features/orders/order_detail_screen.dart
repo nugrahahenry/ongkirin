@@ -65,7 +65,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   void initState() {
     super.initState();
     final service = widget.commerceController.service;
-    if (SupabaseConfig.orderOperations && FulfillmentRepository.featureEnabled) {
+    if (SupabaseConfig.orderOperations &&
+        FulfillmentRepository.featureEnabled) {
       _fulfillment = FulfillmentRepository(
         client: service.client,
         origin: SupabaseConfig.projectUrl,
@@ -84,6 +85,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         return Scaffold(
           appBar: OngkirinHeader(
             title: 'Detail Pesanan',
+            subtitle: 'Rincian item, invoice & status kirim',
+            leadingIcon: Icons.receipt_long_rounded,
+            leadingIconColor: const Color(0xFFD97706),
             light: true,
             backgroundAsset:
                 'assets/brand/motifs/brand-bg-header-wave-mint.png',

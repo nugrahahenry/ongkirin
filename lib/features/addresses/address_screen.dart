@@ -41,6 +41,8 @@ class _AddressScreenState extends State<AddressScreen> {
         return Scaffold(
           appBar: OngkirinHeader(
             title: 'Alamat Saya',
+            subtitle: 'Kelola tujuan pengiriman tersimpan',
+            leadingIcon: Icons.location_on_rounded,
             light: true,
             backgroundAsset:
                 'assets/brand/motifs/brand-bg-header-wave-mint.png',
@@ -376,6 +378,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     return Scaffold(
       appBar: OngkirinHeader(
         title: widget.initial == null ? 'Tambah Alamat' : 'Edit Alamat',
+        subtitle: 'Detail penerima & kecamatan tujuan',
+        leadingIcon: Icons.edit_location_alt_rounded,
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),

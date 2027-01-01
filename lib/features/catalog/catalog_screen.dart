@@ -678,32 +678,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   ),
                   if (restock) ...[
                     SizedBox(height: gap),
-                    Material(
-                      color: AppColors.mint,
-                      borderRadius: BorderRadius.circular(AppRadii.input),
-                      child: ListTile(
-                        leading: Image.asset(
-                          _campaignAssets.last,
-                          width: 60,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) =>
-                              const Icon(Icons.inventory_2_outlined),
-                        ),
-                        title: const Text(
-                          'Saatnya restock',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        trailing: const Icon(
-                          Icons.arrow_forward_rounded,
-                          color: AppColors.teal700,
-                        ),
-                        onTap: () => _selectCollection('saatnya-restock'),
-                      ),
-                    ),
+                    _buildRestockBanner(heavyScrim: false, compactCard: true),
                   ],
                 ],
               );

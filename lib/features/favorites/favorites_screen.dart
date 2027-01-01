@@ -17,6 +17,9 @@ class FavoritesScreen extends StatelessWidget {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Favorit Saya',
+        subtitle: 'Produk pilihan yang kamu simpan',
+        leadingIcon: Icons.favorite_rounded,
+        leadingIconColor: const Color(0xFFE11D48),
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),

@@ -103,7 +103,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         Icons.inventory_2_outlined,
       ),
       OrderEvent.shipped => ('Pesanan dikirim', Icons.local_shipping_outlined),
-      OrderEvent.requested => ('Pembatalan diajukan', Icons.pending_actions_outlined),
+      OrderEvent.requested => (
+        'Pembatalan diajukan',
+        Icons.pending_actions_outlined,
+      ),
       OrderEvent.declined => ('Pembatalan ditolak', Icons.undo_rounded),
       OrderEvent.support => ('Perkembangan komplain', Icons.support_agent),
       OrderEvent.cancelled => ('Pesanan dibatalkan', Icons.cancel_outlined),
@@ -198,6 +201,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Notifikasi',
+        subtitle: 'Pembaruan pesanan & informasi akun',
+        leadingIcon: Icons.notifications_rounded,
+        leadingIconColor: const Color(0xFF0284C7),
         actions: [
           if (widget.repository != null)
             HeaderPillAction(

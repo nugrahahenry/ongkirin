@@ -17,6 +17,9 @@ class AboutOngkirinScreen extends StatelessWidget {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Tentang Ongkirin',
+        subtitle: 'Cerita brand, karakter & lisensi',
+        leadingIcon: Icons.auto_awesome_rounded,
+        leadingIconColor: const Color(0xFF7C3AED),
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: () => Navigator.of(context).pop(),

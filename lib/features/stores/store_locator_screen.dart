@@ -127,6 +127,8 @@ class _StoreLocatorScreenState extends State<StoreLocatorScreen> {
     return Scaffold(
       appBar: OngkirinHeader(
         title: 'Lokasi Toko',
+        subtitle: 'Hub resmi Ongkirin & hitung jarak',
+        leadingIcon: Icons.storefront_rounded,
         light: true,
         backgroundAsset: 'assets/brand/motifs/brand-bg-header-wave-mint.png',
         onBack: widget.onBack,

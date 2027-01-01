@@ -63,6 +63,8 @@ class _CartScreenState extends State<CartScreen> {
           return Scaffold(
             appBar: OngkirinHeader(
               title: 'Keranjang',
+              subtitle: 'Cek jumlah barang sebelum lanjut checkout',
+              leadingIcon: Icons.shopping_bag_rounded,
               light: true,
               backgroundAsset:
                   'assets/brand/motifs/brand-bg-header-wave-mint.png',
@@ -86,6 +88,8 @@ class _CartScreenState extends State<CartScreen> {
         return Scaffold(
           appBar: OngkirinHeader(
             title: 'Keranjang',
+            subtitle: 'Cek jumlah barang sebelum lanjut checkout',
+            leadingIcon: Icons.shopping_bag_rounded,
             light: true,
             backgroundAsset:
                 'assets/brand/motifs/brand-bg-header-wave-mint.png',
