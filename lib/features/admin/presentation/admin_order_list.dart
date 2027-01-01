@@ -5,7 +5,6 @@ import '../../../data/models/order_detail.dart';
 import '../../../data/repositories/admin_read_repository.dart';
 import '../../../data/repositories/fulfillment_repository.dart';
 import 'admin_local_orders.dart';
-import 'admin_order_detail_drawer.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
 import 'admin_tokens.dart';
@@ -38,15 +37,7 @@ class AdminOrderList extends StatefulWidget {
 class _AdminOrderListState extends State<AdminOrderList> {
   int _refresh = 0;
   bool get local => widget.repository != null;
-  final FocusNode _drawerTriggerFocus = FocusNode();
   OrderStatusGroup? _selectedTab; // null = Semua
-  AdminOrderScenario _selectedScenario = kAdminOrderScenarios.first;
-
-  @override
-  void dispose() {
-    _drawerTriggerFocus.dispose();
-    super.dispose();
-  }
 
   static final _tabs = <(OrderStatusGroup?, String, IconData)>[
     (null, 'Semua', Icons.apps_rounded),
@@ -90,12 +81,6 @@ class _AdminOrderListState extends State<AdminOrderList> {
           )
         else ...[
           _buildOrdersCard(phase),
-          if (!local) ...[
-            const SizedBox(height: 16),
-            _buildLegendCard(),
-            const SizedBox(height: 16),
-            _buildScenarioReviewer(),
-          ],
         ],
       ],
     );
@@ -129,15 +114,11 @@ class _AdminOrderListState extends State<AdminOrderList> {
             emphasized: true,
             onTap: () => setState(() => _refresh++),
           )
-        else if (widget.phase != AdminReadPhase.denied)
+        else
           StudioHeroMetaChip(
-            icon: Icons.visibility_outlined,
-            label: 'Lihat contoh rincian',
-            onTap: () => showAdminOrderDetailDrawer(
-              context: context,
-              scenario: _selectedScenario,
-              returnFocusNode: _drawerTriggerFocus,
-            ),
+            icon: Icons.refresh_rounded,
+            label: 'Muat ulang',
+            onTap: widget.onRetryPreview,
           ),
       ],
     );
@@ -262,160 +243,20 @@ class _AdminOrderListState extends State<AdminOrderList> {
                   message:
                       'Dataset terotorisasi kosong untuk filter status yang dipilih.',
                 ),
-                _ => const AdminStatePanel(
-                  phase: AdminReadPhase.unavailable,
+                _ => AdminStatePanel(
+                  phase: AdminReadPhase.empty,
                   icon: Icons.receipt_long_outlined,
-                  badgeLabel: 'Menunggu sinkronisasi',
-                  title: 'Data belum tersedia',
+                  title: 'Belum ada pesanan tersinkron',
                   message:
-                      'Daftar transaksi pelanggan akan tampil di sini setelah akses pesanan server aktif dan terverifikasi.',
+                      'Pesanan pelanggan akan muncul otomatis di sini saat sesi admin terhubung ke server.',
+                  actionLabel: widget.onRetryPreview == null
+                      ? null
+                      : 'Muat ulang',
+                  onAction: widget.onRetryPreview,
                 ),
               },
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLegendCard() {
-    return AdminCard(
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AdminSectionHeader(
-            icon: Icons.palette_outlined,
-            title: 'Legenda status',
-            subtitle: 'Arti warna dan label pada daftar pesanan.',
-            tint: Color(0xFFE8F4FC),
-            iconColor: Color(0xFF0369A1),
-          ),
-          SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AdminStatusPill(
-                label: 'Menunggu pembayaran',
-                tone: AdminPillTone.warning,
-                compact: true,
-              ),
-              AdminStatusPill(
-                label: 'Diproses',
-                tone: AdminPillTone.info,
-                compact: true,
-              ),
-              AdminStatusPill(
-                label: 'Selesai',
-                tone: AdminPillTone.success,
-                compact: true,
-              ),
-              AdminStatusPill(
-                label: 'Dibatalkan / kedaluwarsa',
-                tone: AdminPillTone.neutral,
-                compact: true,
-              ),
-              AdminStatusPill(
-                label: 'Perlu review',
-                tone: AdminPillTone.danger,
-                compact: true,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildScenarioReviewer() {
-    final s = _selectedScenario;
-    return AdminCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const AdminSectionHeader(
-            icon: Icons.rule_rounded,
-            title: 'Simulasi aturan status pesanan',
-            subtitle:
-                'Uji kombinasi status pembayaran dan pengiriman menggunakan aturan klasifikasi resmi.',
-            tint: Color(0xFFF3EEFE),
-            iconColor: Color(0xFF6D28D9),
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'Contoh kombinasi status',
-            style: TextStyle(
-              color: AdminTokens.ink,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String>(
-            key: const ValueKey('admin-order-scenario-dropdown'),
-            initialValue: s.id,
-            isExpanded: true,
-            items: [
-              for (final item in kAdminOrderScenarios)
-                DropdownMenuItem(
-                  value: item.id,
-                  child: Text(item.title, overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (id) {
-              final next = kAdminOrderScenarios
-                  .where((item) => item.id == id)
-                  .firstOrNull;
-              if (next != null) setState(() => _selectedScenario = next);
-            },
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              AdminStatusPill(
-                label: s.displayLabel,
-                tone: adminOrderTone(s.statusGroup),
-                compact: true,
-              ),
-              Text(
-                'order: ${s.orderStatus} · payment: ${s.paymentStatus}',
-                style: const TextStyle(
-                  color: AdminTokens.inkSecondary,
-                  fontSize: 12.5,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Status pesanan: ${s.orderStatus} · Status bayar: ${s.paymentStatus}',
-            style: const TextStyle(
-              color: AdminTokens.muted,
-              fontSize: 12,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 14),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AdminTokens.ink,
-                side: const BorderSide(color: AdminTokens.borderStrong),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(
-                    AdminTokens.controlRadius,
-                  ),
-                ),
-              ),
-              onPressed: () =>
-                  showAdminOrderDetailDrawer(context: context, scenario: s),
-              child: const Text('Preview detail skenario'),
-            ),
-          ),
         ],
       ),
     );

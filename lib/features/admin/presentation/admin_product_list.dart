@@ -118,14 +118,12 @@ class _AdminProductListState extends State<AdminProductList> {
         else
           _buildCatalogPanel(widget.state.value ?? const []),
         const SizedBox(height: 16),
-        AdminNoticeBanner(
-          title: 'Aturan stok',
-          message: widget.onStock != null
-              ? 'Stok tersedia = stok fisik − stok dipesan. Stok fisik tidak boleh lebih kecil dari stok yang sedang dipesan.'
-              : widget.local
-              ? 'Stok tersedia = stok fisik − stok dipesan. Izin pengelola diperlukan untuk penyesuaian.'
-              : 'Stok tersedia = stok fisik − stok dipesan. Stok yang sedang dipesan pelanggan tidak dapat diubah dari form ini.',
-          icon: Icons.verified_user_outlined,
+        const AdminNoticeBanner(
+          title: 'Tips pengelolaan cepat',
+          message:
+              'Gunakan pencarian nama/SKU dan filter status untuk mempercepat pengecekan katalog. Penjelasan lengkap aturan stok tersedia di halaman Tentang.',
+          icon: Icons.lightbulb_outline_rounded,
+          tone: AdminPillTone.teal,
         ),
       ],
     );
@@ -241,11 +239,7 @@ class _AdminProductListState extends State<AdminProductList> {
     final rowRange = items.isEmpty
         ? '0 dari ${allItems.length}'
         : '${start + 1}–${start + pageItems.length} dari ${items.length}';
-    final rowLabel = widget.local
-        ? 'produk'
-        : items.isEmpty
-        ? 'referensi'
-        : 'referensi · bukan inventaris aktif';
+    const rowLabel = 'produk';
 
     return AdminCard(
       padding: EdgeInsets.zero,

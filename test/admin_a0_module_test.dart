@@ -187,33 +187,30 @@ void main() {
     },
   );
 
-  testWidgets('Orders detail drawer closes on Escape with PII hidden', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1440, 900));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'Orders screen shows clean ready-to-use state without demo reviewer',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: const AdminPreviewWorkspace(initialPage: AdminPreviewPage.orders),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const AdminPreviewWorkspace(
+            initialPage: AdminPreviewPage.orders,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
 
-    await tester.tap(find.text('Lihat contoh rincian'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Detail pesanan'), findsOneWidget);
-    expect(find.text('Data penerima disembunyikan'), findsOneWidget);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Detail pesanan'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Daftar pesanan'), findsOneWidget);
+      expect(find.text('Belum ada pesanan tersinkron'), findsOneWidget);
+      expect(find.textContaining('Simulasi aturan status'), findsNothing);
+      expect(find.textContaining('Preview detail skenario'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Stock adjustment drawer and visibility dialog keep A3 locked', (
     tester,

@@ -189,6 +189,17 @@ class AdminAboutView extends StatelessWidget {
             },
           ),
         ),
+        const SizedBox(height: 16),
+        const AdminEntrance(
+          delayMs: 180,
+          child: AdminNoticeBanner(
+            title: 'Aturan stok & reservasi',
+            message:
+                'Stok tersedia dihitung dari stok fisik dikurangi stok yang sedang dipesan pelanggan. Stok fisik tidak boleh diturunkan di bawah jumlah reservasi aktif, dan setiap perubahan harga, berat, maupun status tayang diverifikasi oleh server.',
+            icon: Icons.inventory_2_outlined,
+            tone: AdminPillTone.teal,
+          ),
+        ),
       ],
     );
   }

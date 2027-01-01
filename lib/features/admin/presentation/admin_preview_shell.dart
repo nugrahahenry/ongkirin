@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/brand_logo.dart';
@@ -83,7 +84,7 @@ const List<AdminPreviewPage> _mobileNavPages = [
 ///
 /// Preview toolbar is intentionally omitted from the production-style layout;
 /// tests and QA can still inject [mode] directly or pass `?state=...`.
-class AdminPreviewShell extends StatelessWidget {
+class AdminPreviewShell extends StatefulWidget {
   const AdminPreviewShell({
     super.key,
     required this.page,
@@ -100,42 +101,156 @@ class AdminPreviewShell extends StatelessWidget {
   final VoidCallback? onSignOut;
 
   @override
+  State<AdminPreviewShell> createState() => _AdminPreviewShellState();
+}
+
+class _AdminPreviewShellState extends State<AdminPreviewShell>
+    with SingleTickerProviderStateMixin {
+  bool _sidebarCollapsed = false;
+  late AdminPreviewPage _displayedPage = widget.page;
+  late AdminPreviewMode _displayedMode = widget.mode;
+  late Widget _displayedBody = widget.body;
+  bool _isForward = true;
+
+  late final AnimationController _pageController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+    value: 1,
+  );
+
+  late final Animation<double> _pageOpacity = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: Curves.easeInCubic)),
+      weight: 36,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.0,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutQuart)),
+      weight: 64,
+    ),
+  ]).animate(_pageController);
+
+  late final Animation<double> _pageScale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 0.98,
+      ).chain(CurveTween(curve: Curves.easeInCubic)),
+      weight: 36,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.984,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutQuart)),
+      weight: 64,
+    ),
+  ]).animate(_pageController);
+
+  AdminPreviewPage get page => widget.page;
+  ValueChanged<AdminPreviewPage> get onPageChanged => widget.onPageChanged;
+  VoidCallback? get onSignOut => widget.onSignOut;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController.addListener(_swapAtMidpoint);
+  }
+
+  void _swapAtMidpoint() {
+    if (_pageController.value >= 0.36 &&
+        (_displayedPage != widget.page || _displayedMode != widget.mode)) {
+      setState(() {
+        _displayedPage = widget.page;
+        _displayedMode = widget.mode;
+        _displayedBody = widget.body;
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminPreviewShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final pageChanged =
+        oldWidget.page != widget.page || oldWidget.mode != widget.mode;
+    if (pageChanged) {
+      _isForward = widget.page.index >= oldWidget.page.index;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _displayedPage = widget.page;
+        _displayedMode = widget.mode;
+        _displayedBody = widget.body;
+        _pageController.value = 1;
+      } else {
+        _pageController.forward(from: 0);
+      }
+    } else {
+      _displayedBody = widget.body;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.removeListener(_swapAtMidpoint);
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  double _currentOffsetY(double t) {
+    if (t >= 1.0) return 0.0;
+    if (t < 0.36) {
+      final outT = Curves.easeInCubic.transform(t / 0.36);
+      return (_isForward ? -0.046 : 0.046) * outT;
+    }
+    final inT = Curves.easeOutQuart.transform((t - 0.36) / 0.64);
+    return (_isForward ? -0.042 : 0.042) * (1 - inT);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, bounds) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final isMobile = bounds.maxWidth < 640;
-        final expanded = bounds.maxWidth >= 1024 && scale < 1.7;
-        final railWidth = expanded
-            ? AdminTokens.expandedRailWidth
-            : AdminTokens.compactRailWidth;
+        final canExpand = bounds.maxWidth >= 1024 && scale < 1.7;
+        final expanded = canExpand && !_sidebarCollapsed;
+        final railWidth = expanded ? 240.0 : AdminTokens.compactRailWidth + 8;
         final horizontalPadding = bounds.maxWidth >= 900
             ? 28.0
             : bounds.maxWidth >= 640
             ? 20.0
             : 14.0;
 
-        final animatedBody = AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 280),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.015, 0.015),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
+        final reduced = MediaQuery.disableAnimationsOf(context);
+        final activeChild = KeyedSubtree(
+          key: ValueKey(
+            'admin-page-${_displayedPage.name}-${_displayedMode.name}',
           ),
-          child: KeyedSubtree(
-            key: ValueKey('admin-page-${page.name}-${mode.name}'),
-            child: body,
-          ),
+          child: reduced ? widget.body : _displayedBody,
         );
+        final animatedBody = reduced
+            ? activeChild
+            : AnimatedBuilder(
+                animation: _pageController,
+                child: activeChild,
+                builder: (context, child) {
+                  final offsetY = _currentOffsetY(_pageController.value);
+                  return Transform.translate(
+                    offset: Offset(
+                      0,
+                      offsetY * MediaQuery.sizeOf(context).height,
+                    ),
+                    child: Transform.scale(
+                      scale: _pageScale.value,
+                      child: Opacity(opacity: _pageOpacity.value, child: child),
+                    ),
+                  );
+                },
+              );
 
         if (isMobile) {
           return Scaffold(
@@ -173,6 +288,7 @@ class AdminPreviewShell extends StatelessWidget {
                   context: context,
                   railWidth: railWidth,
                   expanded: expanded,
+                  canExpand: canExpand,
                 ),
                 const VerticalDivider(
                   width: 1,
@@ -221,70 +337,164 @@ class AdminPreviewShell extends StatelessWidget {
     required BuildContext context,
     required double railWidth,
     required bool expanded,
+    required bool canExpand,
   }) {
-    return SizedBox(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       width: railWidth,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppGradients.sidebarVertical),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                  vertical: 16,
-                  horizontal: expanded ? 14 : 8,
-                ),
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: expanded ? 6 : 0,
-                      vertical: 4,
+      decoration: BoxDecoration(
+        gradient: AppGradients.sidebarVertical,
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withAlpha(10),
+            blurRadius: 18,
+            offset: const Offset(2, 0),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.symmetric(
+                vertical: 16,
+                horizontal: expanded ? 14 : 10,
+              ),
+              children: [
+                if (expanded)
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(left: 4),
+                          child: BrandLogo(
+                            variant: BrandLogoVariant.horizontal,
+                            width: 144,
+                          ),
+                        ),
+                      ),
+                      if (canExpand)
+                        IconButton(
+                          tooltip: 'Ciutkan sidebar',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              setState(() => _sidebarCollapsed = true),
+                          icon: const Icon(
+                            Icons.menu_open_rounded,
+                            color: AdminTokens.muted,
+                            size: 20,
+                          ),
+                        ),
+                    ],
+                  )
+                else
+                  Column(
+                    children: [
+                      const BrandLogo(
+                        variant: BrandLogoVariant.mark,
+                        width: 38,
+                      ),
+                      if (canExpand) ...[
+                        const SizedBox(height: 6),
+                        IconButton(
+                          tooltip: 'Luaskan sidebar',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () =>
+                              setState(() => _sidebarCollapsed = false),
+                          icon: const Icon(
+                            Icons.menu_rounded,
+                            color: AdminTokens.muted,
+                            size: 20,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                const SizedBox(height: 18),
+                if (expanded)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 18),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    child: Align(
-                      alignment: expanded
-                          ? Alignment.centerLeft
-                          : Alignment.center,
-                      child: BrandLogo(
-                        variant: expanded
-                            ? BrandLogoVariant.horizontal
-                            : BrandLogoVariant.mark,
-                        width: expanded ? 160 : 38,
+                    decoration: BoxDecoration(
+                      gradient: AppGradients.premiumTeal,
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AdminTokens.teal.withAlpha(54),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.admin_panel_settings_rounded,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ongkirin Admin',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Panel operasional',
+                                style: TextStyle(
+                                  color: Color(0xFFD9F5EC),
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (expanded)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
+                    child: Text(
+                      'NAVIGASI',
+                      style: TextStyle(
+                        color: AdminTokens.subtle,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  if (expanded)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
-                      child: Text(
-                        'WORKSPACE ADMIN',
-                        style: TextStyle(
-                          color: AdminTokens.subtle,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
-                        ),
-                      ),
-                    ),
-                  for (final item in _primaryNavPages)
-                    _buildNavItem(item: item, expanded: expanded),
-                ],
-              ),
+                for (final item in _primaryNavPages)
+                  _buildNavItem(item: item, expanded: expanded),
+              ],
             ),
-            const Divider(height: 1, color: AdminTokens.border),
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: expanded ? 14 : 8,
-                vertical: 12,
-              ),
-              child: _buildProfileFooterMenu(
-                context: context,
-                expanded: expanded,
-              ),
+          ),
+          const Divider(height: 1, color: AdminTokens.border),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: expanded ? 14 : 10,
+              vertical: 12,
             ),
-          ],
-        ),
+            child: _buildProfileFooterMenu(
+              context: context,
+              expanded: expanded,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -473,7 +683,7 @@ class AdminPreviewShell extends StatelessWidget {
         title: const Text('Keluar dari Ongkirin Admin?'),
         content: Text(
           onSignOut == null
-              ? 'Aksi keluar sesi produksi menunggu integrasi autentikasi server (ADM-AUTH / tahap A1).'
+              ? 'Anda sedang tidak terhubung ke sesi admin aktif.'
               : 'Sesi Anda di perangkat ini akan berakhir.',
         ),
         actions: [
@@ -656,13 +866,19 @@ class AdminPreviewShell extends StatelessWidget {
       button: true,
       selected: selected,
       label: item.label,
-      onTap: () => onPageChanged(item),
+      onTap: () {
+        if (page != item) HapticFeedback.selectionClick();
+        onPageChanged(item);
+      },
       excludeSemantics: true,
       child: Tooltip(
         message: item.label,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => onPageChanged(item),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            if (page != item) HapticFeedback.selectionClick();
+            onPageChanged(item);
+          },
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AdminTokens.minTouch),
             child: Padding(
@@ -671,21 +887,33 @@ class AdminPreviewShell extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  AnimatedScale(
-                    scale: selected ? 1.1 : 1.0,
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutBack,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? AdminTokens.mint : Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 210),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: selected ? 14 : 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: selected ? AppGradients.activeNavPill : null,
+                      borderRadius: BorderRadius.circular(999),
+                      border: selected
+                          ? Border.all(color: const Color(0xFF9DD5C3))
+                          : Border.all(color: Colors.transparent),
+                      boxShadow: selected
+                          ? [
+                              BoxShadow(
+                                color: AdminTokens.teal.withAlpha(32),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : const [],
+                    ),
+                    child: AnimatedScale(
+                      scale: selected ? 1.12 : 1.0,
+                      duration: const Duration(milliseconds: 190),
+                      curve: Curves.easeOutBack,
                       child: Icon(
                         selected ? item.selectedIcon : item.icon,
                         size: 20,
@@ -703,7 +931,7 @@ class AdminPreviewShell extends StatelessWidget {
                         color: fg,
                         fontSize: 10.5,
                         fontWeight: selected
-                            ? FontWeight.w700
+                            ? FontWeight.w800
                             : FontWeight.w600,
                       ),
                     ),
