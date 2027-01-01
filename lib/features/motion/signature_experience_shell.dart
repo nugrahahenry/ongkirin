@@ -755,3 +755,75 @@ class _MotionStatusNote extends StatelessWidget {
     );
   }
 }
+
+/// Presents the [SignatureExperienceShell] as a dismissible, reduced-motion-safe
+/// dialog after a verified login (`welcomeAboard`) or logout (`seeYouAgain`).
+Future<void> showSignatureExperienceDialog({
+  required BuildContext context,
+  required SignatureExperienceKind kind,
+  String? displayName,
+  String? primaryActionLabel,
+}) async {
+  final poster = switch (kind) {
+    SignatureExperienceKind.welcomeAboard =>
+      'assets/hero/rin-auth-branded-512.webp',
+    SignatureExperienceKind.seeYouAgain =>
+      'assets/hero/rin-account-branded-512.webp',
+    SignatureExperienceKind.transactionConfirmed =>
+      'assets/states/state-order-success-512.webp',
+  };
+  final label =
+      primaryActionLabel ??
+      switch (kind) {
+        SignatureExperienceKind.welcomeAboard => 'Mulai gunakan',
+        SignatureExperienceKind.seeYouAgain => 'Selesai',
+        SignatureExperienceKind.transactionConfirmed => 'Lihat pesanan',
+      };
+  final reduced = MediaQuery.disableAnimationsOf(context);
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Tutup',
+    barrierColor: const Color(0x660F172A),
+    transitionDuration: reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 220),
+    pageBuilder: (dialogContext, _, _) => SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Material(
+              color: Colors.transparent,
+              child: SignatureExperienceShell(
+                viewModel: SignatureExperienceViewModel(
+                  kind: kind,
+                  displayName: displayName,
+                  primaryActionLabel: label,
+                  posterAssetPath: poster,
+                  hasApproved3dMedia: false,
+                ),
+                onPrimaryAction: () => Navigator.of(dialogContext).pop(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+    transitionBuilder: (_, animation, _, child) {
+      if (reduced) return child;
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}

@@ -11,6 +11,7 @@ import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/studio_hero_banner.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
+import '../motion/signature_experience_shell.dart';
 import '../../data/models/supabase_session.dart';
 import '../../data/services/supabase_rest_service.dart';
 
@@ -96,7 +97,19 @@ class _AuthScreenState extends State<AuthScreen> {
         _messageTone = OngkirinFeedbackTone.success;
       }
       _clearPasswordFields();
-      if (mounted) OngkirinFeedback.showSuccess(context, _message!);
+      if (mounted && service.isSignedIn) {
+        final rawName = _registerMode ? _nameController.text.trim() : '';
+        final displayName = rawName.isNotEmpty
+            ? rawName.split(RegExp(r'\s+')).first
+            : service.session?.email?.split('@').first;
+        await showSignatureExperienceDialog(
+          context: context,
+          kind: SignatureExperienceKind.welcomeAboard,
+          displayName: displayName,
+        );
+      } else if (mounted) {
+        OngkirinFeedback.showSuccess(context, _message!);
+      }
       if (mounted && service.isSignedIn && widget.onAuthenticated != null) {
         widget.onAuthenticated!();
       }
@@ -128,7 +141,10 @@ class _AuthScreenState extends State<AuthScreen> {
     await service.signOut();
     if (mounted) {
       setState(() {});
-      OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
+      await showSignatureExperienceDialog(
+        context: context,
+        kind: SignatureExperienceKind.seeYouAgain,
+      );
     }
   }
 

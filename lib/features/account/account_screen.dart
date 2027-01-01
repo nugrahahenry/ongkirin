@@ -22,6 +22,7 @@ import '../favorites/favorites_screen.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
 import '../info/notifications_screen.dart';
+import '../motion/signature_experience_shell.dart';
 import '../stores/store_locator_screen.dart';
 import 'account_controller.dart';
 import 'seller_screen.dart';
@@ -609,7 +610,12 @@ class _AccountScreenState extends State<AccountScreen> {
     );
     if (confirmed == true) {
       await widget.service.signOut();
-      if (mounted) OngkirinFeedback.showSuccess(context, 'Logout berhasil.');
+      if (mounted) {
+        await showSignatureExperienceDialog(
+          context: context,
+          kind: SignatureExperienceKind.seeYouAgain,
+        );
+      }
     }
   }
 
