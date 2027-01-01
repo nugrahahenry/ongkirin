@@ -9,6 +9,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 import '../../data/models/calculation_snapshot.dart';
 import '../../data/models/shipping_option.dart';
 import '../../data/models/shipping_result_tools.dart';
@@ -224,113 +225,78 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
+  String _formatEta(ShippingEtaRange eta) {
+    if (eta.upperMinutes >= 1440) {
+      final minD = (eta.lowerMinutes / 1440).round();
+      final maxD = (eta.upperMinutes / 1440).round();
+      return minD == maxD ? '$minD hari' : '$minD–$maxD hari';
+    }
+    if (eta.upperMinutes >= 60) {
+      final minH = (eta.lowerMinutes / 60).round();
+      final maxH = (eta.upperMinutes / 60).round();
+      return minH == maxH ? '$minH jam' : '$minH–$maxH jam';
+    }
+    return eta.lowerMinutes == eta.upperMinutes
+        ? '${eta.lowerMinutes} mnt'
+        : '${eta.lowerMinutes}–${eta.upperMinutes} mnt';
+  }
+
   Widget _buildIntro() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const copy = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Hasil Ongkos Kirim',
-              style: TextStyle(
-                color: AppColors.navy900,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            SizedBox(height: AppSpacing.xs),
-            Text(
-              'Bandingkan layanan berdasarkan tarif dan estimasi provider.',
-              style: TextStyle(color: AppColors.slate500, height: 1.35),
-            ),
-          ],
-        );
-        final largeText =
-            MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
-        final content = constraints.maxWidth < 360 || largeText
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  copy,
-                  const Align(
-                    alignment: Alignment.centerRight,
-                    child: OngkirinParcelIllustration(compact: true),
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  const Expanded(child: copy),
-                  const SizedBox(width: AppSpacing.sm),
-                  const OngkirinParcelIllustration(compact: true),
-                ],
-              );
-        return Container(
-          margin: const EdgeInsets.only(bottom: AppSpacing.md),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(AppRadii.card + 4),
-            border: Border.all(color: const Color(0xFFC8E7DC)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.teal700.withAlpha(18),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.card + 4),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: .20,
-                      child: Image.asset(
-                        'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.bottomRight,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-                ),
-                const Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Color(0xFAD8F2E8),
-                          Color(0xE0EAF6F0),
-                          Color(0x00FFF8EC),
-                        ],
-                        stops: [0, .54, .90],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  child: content,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    final fmt = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    );
+    final cheapest = _cheapestCost;
+    final fastest = _fastestEta;
+    final weight = _weightGrams;
+    final chips = <StudioHeroMetaChip>[
+      if (_originName != null && _destinationName != null)
+        StudioHeroMetaChip(
+          icon: Icons.route_rounded,
+          label: '$_originName → $_destinationName',
+          emphasized: true,
+        ),
+      if (weight != null && weight > 0)
+        StudioHeroMetaChip(
+          icon: Icons.scale_outlined,
+          label: weight >= 1000
+              ? '${(weight / 1000).toStringAsFixed(weight % 1000 == 0 ? 0 : 1)} kg'
+              : '$weight g',
+        ),
+      if (cheapest != null)
+        StudioHeroMetaChip(
+          icon: Icons.savings_outlined,
+          label: 'Mulai ${fmt.format(cheapest)}',
+        ),
+      if (fastest != null)
+        StudioHeroMetaChip(
+          icon: Icons.bolt_rounded,
+          label: 'Tercepat ${_formatEta(fastest)}',
+        ),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: StudioHeroBanner(
+        key: const ValueKey('result-studio-hero'),
+        eyebrow: 'Perbandingan Kurir',
+        eyebrowIcon: Icons.local_shipping_outlined,
+        title: 'Hasil Ongkos Kirim',
+        subtitle: 'Pilih layanan termurah atau tercepat sesuai kebutuhanmu.',
+        smallBackgroundAsset:
+            'assets/hero_bg01_preview/bg-hero-calculator-landscape-768.webp',
+        largeBackgroundAsset:
+            'assets/hero_bg01_preview/bg-hero-calculator-landscape-1536.webp',
+        foregroundAsset: 'assets/hero/rin-calculator-branded-512.webp',
+        foregroundSemanticLabel: 'Ilustrasi Rin menampilkan hasil ongkos kirim',
+        typography: StudioHeroTypography.frostedPlate,
+        metaChips: chips,
+        contentMinHeightCompact: 152,
+        contentMinHeightTablet: 176,
+        contentMinHeightDesktop: 192,
+        copyWidthFraction: 0.60,
+      ),
     );
   }
 

@@ -503,41 +503,26 @@ class _AuthScreenState extends State<AuthScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
         onPressed: _loading ? null : _signInWithGoogle,
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 10,
-          runSpacing: 4,
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
+            SizedBox(
               width: 22,
               height: 22,
               child: CustomPaint(painter: _GoogleGLogoPainter()),
             ),
-            const Text(
-              'Lanjutkan dengan Google',
-              style: TextStyle(
-                color: AppColors.navy900,
-                fontWeight: FontWeight.w700,
+            SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Lanjutkan dengan Google',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: AppColors.navy900,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            if (!googleReady)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.slate50,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.slate200),
-                ),
-                child: const Text(
-                  'UI saja',
-                  style: TextStyle(
-                    color: AppColors.slate500,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -550,57 +535,34 @@ class _AuthScreenState extends State<AuthScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(AppRadii.card + 2),
         border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(8),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          ListTile(
-            leading: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE8F6FC),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.help_outline_rounded,
-                color: Color(0xFF0284C7),
-                size: 20,
-              ),
-            ),
-            title: const Text(
-              'Info & Bantuan',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-            ),
-            subtitle: const Text('Panduan cek ongkir, belanja, dan FAQ'),
-            trailing: const Icon(Icons.chevron_right_rounded),
+          _AuthInfoLinkTile(
+            icon: Icons.help_outline_rounded,
+            iconBg: const Color(0xFFE8F6FC),
+            iconColor: const Color(0xFF0284C7),
+            title: 'Info & Bantuan',
+            subtitle: 'Panduan cek ongkir, belanja, dan FAQ',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const InfoHelpScreen()),
             ),
           ),
           const Divider(height: 1, indent: 64),
-          ListTile(
-            leading: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5ECFF),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                Icons.info_outline_rounded,
-                color: Color(0xFF7C3AED),
-                size: 20,
-              ),
-            ),
-            title: const Text(
-              'Tentang Ongkirin',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-            ),
-            subtitle: const Text('Brand story, karakter, dan lisensi'),
-            trailing: const Icon(Icons.chevron_right_rounded),
+          _AuthInfoLinkTile(
+            icon: Icons.info_outline_rounded,
+            iconBg: const Color(0xFFF5ECFF),
+            iconColor: const Color(0xFF7C3AED),
+            title: 'Tentang Ongkirin',
+            subtitle: 'Brand story, karakter, dan lisensi',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const AboutOngkirinScreen(),
@@ -803,6 +765,119 @@ class _PasswordStrengthMeter extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _AuthInfoLinkTile extends StatefulWidget {
+  const _AuthInfoLinkTile({
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  State<_AuthInfoLinkTile> createState() => _AuthInfoLinkTileState();
+}
+
+class _AuthInfoLinkTileState extends State<_AuthInfoLinkTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final duration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap,
+          hoverColor: Colors.transparent,
+          splashColor: AppColors.mint.withAlpha(140),
+          highlightColor: AppColors.mint.withAlpha(90),
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            color: _hovered ? const Color(0xFFF3FAF7) : Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            child: Row(
+              children: [
+                AnimatedScale(
+                  scale: _hovered ? 1.08 : 1.0,
+                  duration: duration,
+                  curve: Curves.easeOutBack,
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: widget.iconBg,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: _hovered
+                            ? widget.iconColor.withAlpha(90)
+                            : Colors.transparent,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(widget.icon, color: widget.iconColor, size: 20),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AnimatedDefaultTextStyle(
+                        duration: duration,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: _hovered
+                              ? AppColors.teal700
+                              : AppColors.navy900,
+                        ),
+                        child: Text(widget.title),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        widget.subtitle,
+                        style: const TextStyle(
+                          color: AppColors.slate500,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                AnimatedSlide(
+                  offset: _hovered ? const Offset(0.18, 0) : Offset.zero,
+                  duration: duration,
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: _hovered ? AppColors.teal700 : AppColors.slate500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

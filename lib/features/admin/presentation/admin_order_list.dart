@@ -135,58 +135,78 @@ class _AdminOrderListState extends State<AdminOrderList> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AdminSectionHeader(
-                  icon: Icons.filter_list_rounded,
-                  title: 'Daftar pesanan',
-                  subtitle:
-                      'Filter berdasarkan tahap pembayaran dan pemenuhan pesanan.',
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                Row(
                   children: [
-                    for (final tab in _tabs)
-                      ChoiceChip(
-                        avatar: Icon(
-                          tab.$3,
-                          size: 16,
-                          color: _selectedTab == tab.$1
-                              ? AdminTokens.tealDark
-                              : AdminTokens.muted,
-                        ),
-                        label: Text(tab.$2),
-                        selected: _selectedTab == tab.$1,
-                        selectedColor: AdminTokens.mintSoft,
-                        side: BorderSide(
-                          color: _selectedTab == tab.$1
-                              ? AdminTokens.mintBorder
-                              : AdminTokens.border,
-                        ),
-                        labelStyle: TextStyle(
-                          color: _selectedTab == tab.$1
-                              ? AdminTokens.tealDark
-                              : AdminTokens.inkSecondary,
-                          fontSize: 12.5,
-                          fontWeight: _selectedTab == tab.$1
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                        ),
-                        onSelected: (_) =>
-                            setState(() => _selectedTab = tab.$1),
+                    const Expanded(
+                      child: AdminSectionHeader(
+                        icon: Icons.filter_list_rounded,
+                        title: 'Daftar pesanan',
+                        subtitle:
+                            'Filter berdasarkan tahap pembayaran dan pemenuhan pesanan.',
+                      ),
+                    ),
+                    if (_selectedTab != null)
+                      TextButton.icon(
+                        onPressed: () => setState(() => _selectedTab = null),
+                        icon: const Icon(Icons.close_rounded, size: 16),
+                        label: const Text('Reset'),
                       ),
                   ],
+                ),
+                const SizedBox(height: 14),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < _tabs.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        ChoiceChip(
+                          avatar: Icon(
+                            _tabs[i].$3,
+                            size: 16,
+                            color: _selectedTab == _tabs[i].$1
+                                ? AdminTokens.tealDark
+                                : AdminTokens.muted,
+                          ),
+                          label: Text(_tabs[i].$2),
+                          selected: _selectedTab == _tabs[i].$1,
+                          selectedColor: AdminTokens.mintSoft,
+                          side: BorderSide(
+                            color: _selectedTab == _tabs[i].$1
+                                ? AdminTokens.mintBorder
+                                : AdminTokens.border,
+                          ),
+                          labelStyle: TextStyle(
+                            color: _selectedTab == _tabs[i].$1
+                                ? AdminTokens.tealDark
+                                : AdminTokens.inkSecondary,
+                            fontSize: 12.5,
+                            fontWeight: _selectedTab == _tabs[i].$1
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                          ),
+                          onSelected: (_) =>
+                              setState(() => _selectedTab = _tabs[i].$1),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
           if (local)
-            AdminLocalOrders(
-              key: ValueKey((_selectedTab, _refresh)),
-              repository: widget.repository!,
-              group: _selectedTab,
-              canReadDetail: widget.canReadDetail,
-              onSignOut: widget.onSignOut,
+            AnimatedSwitcher(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
+              child: AdminLocalOrders(
+                key: ValueKey((_selectedTab, _refresh)),
+                repository: widget.repository!,
+                group: _selectedTab,
+                canReadDetail: widget.canReadDetail,
+                onSignOut: widget.onSignOut,
+              ),
             )
           else ...[
             LayoutBuilder(

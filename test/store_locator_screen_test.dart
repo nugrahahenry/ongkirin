@@ -12,6 +12,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Lokasi toko sedang disiapkan'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Lokasi toko sedang disiapkan'), findsOneWidget);
       expect(find.text('Titik Referensi Jakarta (Simulasi)'), findsNothing);
 
@@ -50,7 +55,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Cari titik toko terdekat'), findsOneWidget);
+      expect(find.text('Lokasi Toko Ongkirin'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

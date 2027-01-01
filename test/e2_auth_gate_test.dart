@@ -23,7 +23,7 @@ void main() {
 
     expect(find.text('Masuk ke Ongkirin'), findsOneWidget);
     expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
-    expect(find.text('UI saja'), findsOneWidget);
+    expect(find.text('UI saja'), findsNothing);
     expect(find.widgetWithText(FilledButton, 'Masuk'), findsOneWidget);
 
     await tester.tap(find.text('Lanjutkan dengan Google'));

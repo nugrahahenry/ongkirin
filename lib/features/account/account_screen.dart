@@ -22,6 +22,7 @@ import '../favorites/favorites_screen.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
 import '../info/notifications_screen.dart';
+import '../stores/store_locator_screen.dart';
 import 'account_controller.dart';
 import 'seller_screen.dart';
 
@@ -471,6 +472,27 @@ class _AccountScreenState extends State<AccountScreen> {
             subtitle: const Text('Panduan cek ongkir, belanja, dan FAQ'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: _openInfoHelp,
+          ),
+          const Divider(height: 1, indent: 68),
+          ListTile(
+            leading: _menuIcon(
+              Icons.storefront_outlined,
+              tint: AppColors.mint,
+              fg: AppColors.teal700,
+            ),
+            title: const Text(
+              'Lokasi Toko Ongkirin',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text('3 hub DKI Jakarta (Utara, Pusat, Barat)'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => StoreLocatorScreen(
+                  onBack: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
           ),
           const Divider(height: 1, indent: 68),
           ListTile(

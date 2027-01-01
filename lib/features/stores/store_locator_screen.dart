@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 import 'store_recommendation_engine.dart';
 
 /// Isolated presentation shell for the Ongkirin Store Locator (`Lokasi Toko`).
@@ -169,76 +170,31 @@ class _StoreLocatorScreenState extends State<StoreLocatorScreen> {
   }
 
   Widget _buildHero() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    final count = _effectiveCandidates.length;
+    return StudioHeroBanner(
+      key: const ValueKey('store-locator-studio-hero'),
+      eyebrow: 'Jaringan Toko',
+      eyebrowIcon: Icons.storefront_outlined,
+      title: 'Lokasi Toko Ongkirin',
+      subtitle:
+          '3 hub utama di DKI Jakarta (Utara, Pusat, Barat). Bandingkan jarak dari koordinat pilihanmu.',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-stores-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-admin-stores-landscape-1536.webp',
+      backgroundAlignment: const Alignment(1.0, -0.55),
+      typography: StudioHeroTypography.frostedPlate,
+      metaChips: [
+        StudioHeroMetaChip(
+          icon: Icons.location_on_outlined,
+          label: count > 0 ? '$count titik tampil' : '3 hub Jakarta terdaftar',
+          emphasized: count > 0,
         ),
-        borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
-        image: const DecorationImage(
-          image: AssetImage(
-            'assets/brand/motifs/brand-bg-header-wave-mint.png',
-          ),
-          fit: BoxFit.cover,
-          alignment: Alignment.topRight,
-          opacity: .22,
-        ),
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'LOKASI TOKO · PRATINJAU',
-                  style: TextStyle(
-                    color: AppColors.teal700,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .7,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Cari titik toko terdekat',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.35,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'Perhitungan memakai jarak garis lurus dari koordinat yang kamu pilih.',
-                  style: TextStyle(color: AppColors.slate500, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(220),
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFC8E7DC)),
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.storefront_rounded,
-              color: AppColors.teal700,
-              size: 28,
-            ),
-          ),
-        ],
-      ),
+      ],
+      contentMinHeightCompact: 148,
+      contentMinHeightTablet: 176,
+      contentMinHeightDesktop: 204,
+      copyWidthFraction: 0.60,
     );
   }
 

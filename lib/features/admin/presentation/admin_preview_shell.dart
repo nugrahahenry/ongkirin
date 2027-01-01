@@ -936,6 +936,17 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
                       ),
                     ),
                   ],
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 210),
+                    curve: Curves.easeOutCubic,
+                    width: selected ? 4 : 0,
+                    height: selected ? 4 : 0,
+                    margin: const EdgeInsets.only(top: 2),
+                    decoration: const BoxDecoration(
+                      color: AdminTokens.teal,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ],
               ),
             ),
