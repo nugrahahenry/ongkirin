@@ -4,9 +4,9 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
-import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 import '../../data/models/location_reference.dart';
 import '../location_search/location_search_sheet.dart';
 import '../result/result_screen.dart';
@@ -171,12 +171,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 _buildWeightCard(),
                 const SizedBox(height: AppSpacing.md),
                 _buildCourierCard(),
-                if (controller.origin != null ||
-                    controller.destination != null ||
-                    controller.weightText.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  _buildSummaryCard(),
-                ],
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  child:
+                      (controller.origin != null ||
+                          controller.destination != null ||
+                          controller.weightText.isNotEmpty)
+                      ? Padding(
+                          key: const ValueKey('calc-summary-visible'),
+                          padding: const EdgeInsets.only(top: AppSpacing.md),
+                          child: _buildSummaryCard(),
+                        )
+                      : const SizedBox.shrink(
+                          key: ValueKey('calc-summary-empty'),
+                        ),
+                ),
                 if (controller.errorMessage != null &&
                     controller.status == CalculationStatus.failure) ...[
                   const SizedBox(height: AppSpacing.md),
@@ -184,10 +195,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 _buildCalculateButton(context, canCalculate),
-                if (controller.isLoading) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  const OngkirinShippingResultsSkeleton(count: 3),
-                ],
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: controller.isLoading
+                      ? const Padding(
+                          key: ValueKey('calc-loading-skeleton'),
+                          padding: EdgeInsets.only(top: AppSpacing.lg),
+                          child: OngkirinShippingResultsSkeleton(count: 3),
+                        )
+                      : const SizedBox.shrink(key: ValueKey('calc-idle')),
+                ),
                 if (validation != null && controller.hasApiKey) ...[
                   const SizedBox(height: AppSpacing.sm),
                   Text(
@@ -208,116 +229,49 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildIntro() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const copy = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Cek Ongkir',
-              style: TextStyle(
-                color: AppColors.navy900,
-                fontSize: 25,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            SizedBox(height: AppSpacing.sm),
-            Text(
-              'Hitung estimasi ongkos kirim paketmu dengan cepat dan mudah.',
-              style: TextStyle(
-                color: AppColors.slate500,
-                height: 1.35,
-                fontSize: 14,
-              ),
-            ),
-          ],
-        );
-        final largeText =
-            MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
-        final showArt = constraints.maxWidth >= 340 && !largeText;
-        final artSize = constraints.maxWidth < 400 ? 84.0 : 108.0;
-        final content = !showArt
-            ? copy
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const Expanded(child: copy),
-                  const SizedBox(width: AppSpacing.sm),
-                  SizedBox(
-                    width: artSize,
-                    height: artSize,
-                    child: AssetArtwork(
-                      key: const ValueKey('rin-calculator-artwork'),
-                      assetPath: 'assets/hero/rin-calculator-branded-512.webp',
-                      semanticLabel: 'Ilustrasi Rin untuk Cek Ongkir',
-                      fit: BoxFit.contain,
-                      fallbackBuilder: (_) =>
-                          const OngkirinParcelIllustration(compact: true),
-                    ),
-                  ),
-                ],
-              );
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: AppGradients.signatureMint,
-            borderRadius: BorderRadius.circular(AppRadii.card + 4),
-            border: Border.all(color: const Color(0xFFC8E7DC)),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.teal700.withAlpha(18),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadii.card + 4),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: .22,
-                      child: Image.asset(
-                        'assets/brand/motifs/brand-bg-editorial-journey-warm.png',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.bottomRight,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  ),
-                ),
-                const Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Color(0xFAD8F2E8),
-                          Color(0xE6EAF6F0),
-                          Color(0x00FFF8EC),
-                        ],
-                        stops: [0, .58, .92],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                  ),
-                  child: content,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    final origin = controller.origin;
+    final dest = controller.destination;
+    final hasRoute = origin != null && dest != null;
+    final chips = <StudioHeroMetaChip>[
+      if (hasRoute)
+        StudioHeroMetaChip(
+          icon: Icons.route_rounded,
+          label:
+              '${origin.cityName ?? origin.name} → ${dest.cityName ?? dest.name}',
+          emphasized: true,
+        )
+      else ...const [
+        StudioHeroMetaChip(
+          icon: Icons.local_shipping_outlined,
+          label: 'Banyak kurir',
+        ),
+        StudioHeroMetaChip(icon: Icons.bolt_rounded, label: 'Estimasi cepat'),
+      ],
+      if (controller.weightText.trim().isNotEmpty)
+        StudioHeroMetaChip(
+          icon: Icons.scale_outlined,
+          label: '${controller.weightText.trim()} ${controller.weightUnit}',
+        ),
+    ];
+
+    return StudioHeroBanner(
+      key: const ValueKey('home-calculator-studio-hero'),
+      eyebrow: 'Kalkulator Pengiriman',
+      eyebrowIcon: Icons.calculate_outlined,
+      title: 'Cek Ongkir',
+      subtitle: 'Bandingkan tarif dan estimasi pengiriman antar kota.',
+      smallBackgroundAsset:
+          'assets/hero_bg01_preview/bg-hero-calculator-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_bg01_preview/bg-hero-calculator-landscape-1536.webp',
+      foregroundAsset: 'assets/hero/rin-calculator-branded-512.webp',
+      foregroundSemanticLabel: 'Ilustrasi Rin untuk Cek Ongkir',
+      foregroundKey: const ValueKey('rin-calculator-artwork'),
+      metaChips: chips,
+      contentMinHeightCompact: 148,
+      contentMinHeightTablet: 172,
+      contentMinHeightDesktop: 184,
+      copyWidthFraction: 0.60,
     );
   }
 

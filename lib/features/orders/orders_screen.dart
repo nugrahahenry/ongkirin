@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 import '../../data/models/order_detail.dart';
 import '../../data/models/order_summary.dart';
 import '../../data/repositories/fulfillment_repository.dart';
@@ -203,93 +204,84 @@ class _OrdersScreenState extends State<OrdersScreen> {
           const SizedBox(height: AppSpacing.md),
           _buildFilters(),
           const SizedBox(height: AppSpacing.md),
-          if (filtered.isEmpty)
-            const EmptyState(
-              title: 'Tidak ada pesanan pada filter ini',
-              message: 'Pilih filter lain untuk melihat riwayat yang tersedia.',
-              icon: Icons.receipt_long_outlined,
-            )
-          else
-            ...filtered.map(_buildOrderCard),
+          AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            child: filtered.isEmpty
+                ? const EmptyState(
+                    key: ValueKey('orders-filter-empty'),
+                    title: 'Tidak ada pesanan pada filter ini',
+                    message:
+                        'Pilih filter lain untuk melihat riwayat yang tersedia.',
+                    icon: Icons.receipt_long_outlined,
+                  )
+                : Column(
+                    key: ValueKey('orders-filter-${_filter?.name ?? "all"}'),
+                    children: filtered.map(_buildOrderCard).toList(),
+                  ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildOrdersIntro() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: AppGradients.premiumTealSoft,
-        borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFBCE3DA)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.teal700.withAlpha(16),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-        image: const DecorationImage(
-          image: AssetImage(
-            'assets/brand/motifs/brand-bg-header-wave-mint.png',
-          ),
-          fit: BoxFit.cover,
-          alignment: Alignment.topRight,
-          opacity: .28,
+    final orders = widget.controller.orders;
+    final signedIn = widget.service.isSignedIn;
+    final enabled = SupabaseConfig.e7OrdersEnabled;
+    final chips = <StudioHeroMetaChip>[
+      if (signedIn && enabled && orders.isNotEmpty) ...[
+        StudioHeroMetaChip(
+          icon: Icons.receipt_long_outlined,
+          label: '${orders.length} pesanan',
+          emphasized: true,
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              gradient: AppGradients.premiumTeal,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.teal700.withAlpha(48),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: const Icon(
-              Icons.receipt_long_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
+        if (orders.any((o) => o.statusGroup == OrderStatusGroup.pending))
+          StudioHeroMetaChip(
+            icon: Icons.schedule_rounded,
+            label:
+                '${orders.where((o) => o.statusGroup == OrderStatusGroup.pending).length} menunggu',
           ),
-          const SizedBox(width: AppSpacing.md),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Riwayat Pesanan',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.4,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  'Pantau pembayaran dan status pesananmu.',
-                  style: TextStyle(
-                    color: AppColors.slate500,
-                    height: 1.38,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
+        if (orders.any((o) => o.statusGroup == OrderStatusGroup.processing))
+          StudioHeroMetaChip(
+            icon: Icons.local_shipping_outlined,
+            label:
+                '${orders.where((o) => o.statusGroup == OrderStatusGroup.processing).length} diproses',
           ),
-        ],
-      ),
+      ] else if (signedIn && enabled)
+        const StudioHeroMetaChip(
+          icon: Icons.verified_outlined,
+          label: 'Terhubung ke akun',
+        )
+      else if (!signedIn)
+        const StudioHeroMetaChip(
+          icon: Icons.lock_outline_rounded,
+          label: 'Masuk untuk sinkron',
+        )
+      else
+        const StudioHeroMetaChip(
+          icon: Icons.hourglass_empty_rounded,
+          label: 'Segera aktif',
+        ),
+    ];
+
+    return StudioHeroBanner(
+      key: const ValueKey('orders-studio-hero'),
+      eyebrow: 'Aktivitas Belanja',
+      eyebrowIcon: Icons.receipt_long_outlined,
+      title: 'Riwayat Pesanan',
+      subtitle: 'Pantau pembayaran dan perkembangan setiap paketmu.',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-hero-orders-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-hero-orders-landscape-1536.webp',
+      metaChips: chips,
+      contentMinHeightCompact: 138,
+      contentMinHeightTablet: 162,
+      contentMinHeightDesktop: 176,
+      copyWidthFraction: 0.62,
     );
   }
 

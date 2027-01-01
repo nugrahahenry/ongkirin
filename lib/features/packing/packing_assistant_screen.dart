@@ -352,7 +352,7 @@ class _PackingAssistantScreenState extends State<PackingAssistantScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Preferensi bantalan (preview)',
+            'Preferensi bantalan',
             style: TextStyle(
               color: AppColors.navy900,
               fontSize: 16,

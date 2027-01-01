@@ -7,8 +7,8 @@ import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/validation/content_filter.dart';
-import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 import '../info/about_ongkirin_screen.dart';
 import '../info/info_help_screen.dart';
 import '../../data/models/supabase_session.dart';
@@ -262,90 +262,35 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Widget _buildAuthIntro() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return StudioHeroBanner(
+      key: const ValueKey('auth-studio-hero'),
+      eyebrow: _registerMode ? 'Akun Baru' : 'Akun Ongkirin',
+      eyebrowIcon: _registerMode
+          ? Icons.person_add_alt_1_outlined
+          : Icons.login_rounded,
+      title: _registerMode ? 'Daftar akun Ongkirin' : 'Masuk ke Ongkirin',
+      subtitle: _registerMode
+          ? 'Buat akun untuk menyimpan keranjang, alamat, dan riwayat pesanan.'
+          : 'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
+      smallBackgroundAsset:
+          'assets/hero_bg01_preview/bg-hero-account-auth-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_bg01_preview/bg-hero-account-auth-landscape-1536.webp',
+      foregroundAsset: 'assets/hero/rin-auth-branded-512.webp',
+      foregroundSemanticLabel: 'Ilustrasi Rin menyambut akun Ongkirin',
+      foregroundKey: const ValueKey('rin-auth-artwork'),
+      metaChips: [
+        StudioHeroMetaChip(
+          icon: _registerMode
+              ? Icons.shield_outlined
+              : Icons.bookmark_border_rounded,
+          label: _registerMode ? 'Data terlindungi' : 'Akses cepat',
         ),
-        borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.teal700.withAlpha(16),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-        image: const DecorationImage(
-          image: AssetImage(
-            'assets/brand/motifs/brand-bg-header-wave-mint.png',
-          ),
-          fit: BoxFit.cover,
-          alignment: Alignment.topRight,
-          opacity: .24,
-          onError: _ignoreAuthImageError,
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          final showArt = scale < 1.6;
-          final artSize = constraints.maxWidth < 330 ? 78.0 : 104.0;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _registerMode
-                          ? 'Daftar akun Ongkirin'
-                          : 'Masuk ke Ongkirin',
-                      style: const TextStyle(
-                        color: AppColors.navy900,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.4,
-                        height: 1.15,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs + 2),
-                    Text(
-                      _registerMode
-                          ? 'Buat akun baru untuk menyimpan keranjang, alamat, dan riwayat pesanan.'
-                          : 'Simpan keranjang, alamat, dan riwayat pembelian di satu akun.',
-                      style: const TextStyle(
-                        color: AppColors.slate500,
-                        height: 1.38,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (showArt) ...[
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: artSize,
-                  height: artSize,
-                  child: AssetArtwork(
-                    key: const ValueKey('rin-auth-artwork'),
-                    assetPath: 'assets/hero/rin-auth-branded-512.webp',
-                    semanticLabel: 'Ilustrasi Rin menyambut akun Ongkirin',
-                    fit: BoxFit.contain,
-                    fallbackBuilder: (_) =>
-                        const OngkirinParcelIllustration(compact: true),
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
+      ],
+      contentMinHeightCompact: 148,
+      contentMinHeightTablet: 172,
+      contentMinHeightDesktop: 184,
+      copyWidthFraction: 0.60,
     );
   }
 
@@ -696,8 +641,6 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 }
-
-void _ignoreAuthImageError(Object error, StackTrace? stackTrace) {}
 
 /// Crisp vector Google "G" mark (red/yellow/green/blue) so the button looks
 /// authentic at any DPI without relying on a raster asset or extra package.

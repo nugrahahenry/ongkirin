@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/brand_logo.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 
 /// Public Tentang Ongkirin screen modeled on `ui-about.png` and
 /// `UI07/ACCOUNT-ORDERS-UI-SPEC.md`. Uses the official Brand Identity Kit logo,
@@ -102,59 +103,20 @@ class AboutOngkirinScreen extends StatelessWidget {
   }
 
   Widget _buildHero() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.teal700.withAlpha(16),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-        image: const DecorationImage(
-          image: AssetImage(
-            'assets/brand/motifs/brand-bg-header-wave-mint.png',
-          ),
-          fit: BoxFit.cover,
-          alignment: Alignment.topRight,
-          opacity: .24,
-        ),
-      ),
-      child: const Column(
-        children: [
-          BrandLogo(variant: BrandLogoVariant.horizontal, width: 196),
-          SizedBox(height: AppSpacing.md),
-          Text(
-            'Kemas. Kirim. Tenang.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.navy900,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              fontStyle: FontStyle.italic,
-              letterSpacing: -.3,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'Shipping & Seller Companion',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.slate500,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+    return const StudioHeroBanner(
+      key: ValueKey('about-studio-hero'),
+      headerWidget: BrandLogo(variant: BrandLogoVariant.horizontal, width: 184),
+      title: 'Kemas. Kirim. Tenang.',
+      subtitle: 'Shipping & Seller Companion',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-hero-help-about-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-hero-help-about-landscape-1536.webp',
+      centered: true,
+      typography: StudioHeroTypography.frostedPlate,
+      contentMinHeightCompact: 156,
+      contentMinHeightTablet: 180,
+      contentMinHeightDesktop: 196,
     );
   }
 
@@ -358,7 +320,7 @@ class AboutOngkirinScreen extends StatelessWidget {
               onPressed: () => showLicensePage(
                 context: context,
                 applicationName: 'Ongkirin',
-                applicationLegalese: 'Shipping & Seller Companion (Demo)',
+                applicationLegalese: 'Shipping & Seller Companion',
               ),
               icon: const Icon(Icons.description_outlined, size: 19),
               label: const Text('Lihat lisensi Flutter'),

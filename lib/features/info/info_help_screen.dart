@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 
 /// Public Info & Bantuan screen modeled on `ui-help-info.png` and
 /// `UI07/ACCOUNT-ORDERS-UI-SPEC.md`. Contains no fabricated hotline or SLA.
@@ -184,64 +185,26 @@ class InfoHelpScreen extends StatelessWidget {
   }
 
   Widget _buildHero() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD8F2E8), Color(0xFFF3FAF7), Color(0xFFFFF8EC)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.teal700.withAlpha(16),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-        image: const DecorationImage(
-          image: AssetImage(
-            'assets/brand/motifs/brand-bg-header-wave-mint.png',
-          ),
-          fit: BoxFit.cover,
-          alignment: Alignment.topRight,
-          opacity: .24,
-        ),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Info & Bantuan',
-                  style: TextStyle(
-                    color: AppColors.navy900,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -.4,
-                  ),
-                ),
-                SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Temukan panduan, jawaban pertanyaan, dan informasi penting seputar Ongkirin.',
-                  style: TextStyle(
-                    color: AppColors.slate500,
-                    height: 1.4,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(width: AppSpacing.sm),
-          OngkirinParcelIllustration(compact: true),
-        ],
-      ),
+    return const StudioHeroBanner(
+      key: ValueKey('help-studio-hero'),
+      eyebrow: 'Pusat Bantuan',
+      eyebrowIcon: Icons.help_outline_rounded,
+      title: 'Info & Bantuan',
+      subtitle:
+          'Temukan panduan pengiriman, cara belanja, dan jawaban pertanyaan umum.',
+      smallBackgroundAsset:
+          'assets/hero_studio_preview/bg-hero-help-about-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_studio_preview/bg-hero-help-about-landscape-1536.webp',
+      metaChips: [
+        StudioHeroMetaChip(icon: Icons.calculate_outlined, label: 'Cek Ongkir'),
+        StudioHeroMetaChip(icon: Icons.inventory_2_outlined, label: 'Supply'),
+        StudioHeroMetaChip(icon: Icons.payments_outlined, label: 'Pembayaran'),
+      ],
+      contentMinHeightCompact: 144,
+      contentMinHeightTablet: 170,
+      contentMinHeightDesktop: 184,
+      copyWidthFraction: 0.62,
     );
   }
 

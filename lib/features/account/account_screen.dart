@@ -7,8 +7,8 @@ import '../../core/feedback/ongkirin_feedback.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/validation/content_filter.dart';
-import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/studio_hero_banner.dart';
 import '../../data/services/supabase_rest_service.dart';
 import '../../data/repositories/seller_repository.dart';
 import '../../data/repositories/fulfillment_repository.dart';
@@ -147,77 +147,31 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Widget _buildAccountIntro() {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        gradient: AppGradients.signatureMint,
-        borderRadius: BorderRadius.circular(AppRadii.card + 4),
-        border: Border.all(color: const Color(0xFFC8E7DC)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.teal700.withAlpha(16),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-        image: const DecorationImage(
-          image: AssetImage(
-            'assets/brand/motifs/brand-bg-header-wave-mint.png',
-          ),
-          fit: BoxFit.cover,
-          alignment: Alignment.topRight,
-          opacity: .24,
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          final showArt = constraints.maxWidth >= 290 && scale < 1.5;
-          final artSize = constraints.maxWidth < 360 ? 84.0 : 108.0;
-          const copy = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Akun Saya',
-                style: TextStyle(
-                  color: AppColors.navy900,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -.4,
-                ),
-              ),
-              SizedBox(height: AppSpacing.xs),
-              Text(
-                'Kelola profil, alamat pengiriman, dan riwayat pesanan dari satu tempat.',
-                style: TextStyle(
-                  color: AppColors.slate500,
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          );
-          if (!showArt) return copy;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Expanded(child: copy),
-              const SizedBox(width: AppSpacing.sm),
-              SizedBox(
-                width: artSize,
-                height: artSize,
-                child: AssetArtwork(
-                  key: const ValueKey('rin-account-artwork'),
-                  assetPath: 'assets/hero/rin-account-branded-512.webp',
-                  semanticLabel: 'Ilustrasi Rin untuk Akun Saya',
-                  fit: BoxFit.contain,
-                  fallbackBuilder: (_) => const SizedBox.shrink(),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+    final fullName = widget.controller.profile?.fullName.trim() ?? '';
+    final firstName = fullName.isEmpty ? '' : fullName.split(' ').first;
+    final email = widget.service.session?.email?.trim() ?? '';
+    return StudioHeroBanner(
+      key: const ValueKey('account-studio-hero'),
+      eyebrow: 'Profil Pengguna',
+      eyebrowIcon: Icons.person_outline_rounded,
+      title: firstName.isNotEmpty ? 'Halo, $firstName' : 'Akun Saya',
+      subtitle:
+          'Kelola alamat pengiriman, favorit, dan riwayat pesanan dari satu tempat.',
+      smallBackgroundAsset:
+          'assets/hero_bg01_preview/bg-hero-account-auth-landscape-768.webp',
+      largeBackgroundAsset:
+          'assets/hero_bg01_preview/bg-hero-account-auth-landscape-1536.webp',
+      foregroundAsset: 'assets/hero/rin-account-branded-512.webp',
+      foregroundSemanticLabel: 'Ilustrasi Rin untuk Akun Saya',
+      foregroundKey: const ValueKey('rin-account-artwork'),
+      metaChips: [
+        if (email.isNotEmpty)
+          StudioHeroMetaChip(icon: Icons.alternate_email_rounded, label: email),
+      ],
+      contentMinHeightCompact: 148,
+      contentMinHeightTablet: 172,
+      contentMinHeightDesktop: 184,
+      copyWidthFraction: 0.60,
     );
   }
 
@@ -377,15 +331,21 @@ class _AccountScreenState extends State<AccountScreen> {
             onTap: _openAddresses,
           ),
           // Profile visibility is only a shortcut. The workspace requires ADM-CAP.
-          if (SupabaseConfig.hostedAdmin && widget.controller.profile?.isAdmin == true) ...[
+          if (SupabaseConfig.hostedAdmin &&
+              widget.controller.profile?.isAdmin == true) ...[
             const Divider(height: 1, indent: 68),
             ListTile(
               leading: _menuIcon(Icons.admin_panel_settings_outlined),
-              title: const Text('Panel Admin', style: TextStyle(fontWeight: FontWeight.w700)),
+              title: const Text(
+                'Panel Admin',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => HostedAdmin(service: widget.service),
-              )),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => HostedAdmin(service: widget.service),
+                ),
+              ),
             ),
           ],
           // Profile data may be unavailable on A5. The seller RPC checks the
