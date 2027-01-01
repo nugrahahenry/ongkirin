@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../core/widgets/product_thumbnail.dart';
 import '../../data/models/cart_item.dart';
@@ -185,10 +186,10 @@ class _CartScreenState extends State<CartScreen> {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: AnimatedRefreshButton(
+              outlined: false,
               onPressed: controller.refreshCart,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Muat ulang keranjang'),
+              label: 'Muat ulang keranjang',
             ),
           ),
         ],

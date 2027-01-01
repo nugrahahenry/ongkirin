@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'asset_artwork.dart';
+import 'ongkirin_refresh.dart';
 import 'brand_logo.dart';
 
 class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
@@ -189,11 +190,12 @@ class OngkirinHeader extends StatelessWidget implements PreferredSizeWidget {
 }
 
 /// Elevated soft-white icon pill used inside light Ongkirin gradient headers.
-class HeaderPillAction extends StatelessWidget {
+class HeaderPillAction extends StatefulWidget {
   final String tooltip;
   final IconData icon;
   final VoidCallback? onPressed;
   final int badgeCount;
+  final bool spinning;
 
   const HeaderPillAction({
     super.key,
@@ -201,18 +203,47 @@ class HeaderPillAction extends StatelessWidget {
     required this.icon,
     this.onPressed,
     this.badgeCount = 0,
+    this.spinning = false,
   });
 
   @override
+  State<HeaderPillAction> createState() => _HeaderPillActionState();
+}
+
+class _HeaderPillActionState extends State<HeaderPillAction>
+    with RefreshSpinPulse<HeaderPillAction> {
+  bool get _isRefreshIcon =>
+      widget.spinning ||
+      widget.icon == Icons.refresh_rounded ||
+      widget.icon == Icons.refresh ||
+      widget.icon == Icons.sync_rounded ||
+      widget.icon == Icons.sync;
+
+  void _handleTap() {
+    final cb = widget.onPressed;
+    if (cb == null) return;
+    if (_isRefreshIcon) triggerRefreshPulse();
+    cb();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final glyph = badgeCount > 0
+    final rawIcon = _isRefreshIcon
+        ? SpinningRefreshIcon(
+            icon: widget.icon,
+            size: 21,
+            color: AppColors.navy900,
+            spinning: widget.spinning || isSpinPulseActive,
+          )
+        : Icon(widget.icon, size: 21, color: AppColors.navy900);
+    final glyph = widget.badgeCount > 0
         ? Badge(
-            label: Text('$badgeCount'),
+            label: Text('${widget.badgeCount}'),
             backgroundColor: AppColors.teal700,
             textColor: Colors.white,
-            child: Icon(icon, size: 21, color: AppColors.navy900),
+            child: rawIcon,
           )
-        : Icon(icon, size: 21, color: AppColors.navy900);
+        : rawIcon;
     return Padding(
       padding: const EdgeInsets.only(left: 6),
       child: Center(
@@ -224,10 +255,10 @@ class HeaderPillAction extends StatelessWidget {
           ),
           elevation: 0,
           child: InkWell(
-            onTap: onPressed,
+            onTap: widget.onPressed == null ? null : _handleTap,
             borderRadius: BorderRadius.circular(13),
             child: Tooltip(
-              message: tooltip,
+              message: widget.tooltip,
               child: SizedBox(
                 width: 40,
                 height: 40,
@@ -839,7 +870,11 @@ class EmptyState extends StatelessWidget {
             ),
             if (onAction != null) ...[
               const SizedBox(height: AppSpacing.lg),
-              OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
+              if (actionLabel.toLowerCase().contains('coba') ||
+                  actionLabel.toLowerCase().contains('muat'))
+                AnimatedRefreshButton(onPressed: onAction, label: actionLabel)
+              else
+                OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
             ],
           ],
         ),

@@ -43,6 +43,8 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   StreamSubscription? _sessionSubscription;
   OrderStatusGroup? _filter;
+  final _searchController = TextEditingController();
+  String _query = '';
   AppLifecycleListener? _listener;
 
   @override
@@ -77,6 +79,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   void dispose() {
     _listener?.dispose();
+    _searchController.dispose();
     final subscription = _sessionSubscription;
     if (subscription != null) unawaited(subscription.cancel());
     super.dispose();
@@ -184,9 +187,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
         ],
       );
     }
+    final q = _query.trim().toLowerCase();
     final filtered = widget.controller.orders
         .where((order) {
-          return _filter == null || order.statusGroup == _filter;
+          final groupMatch = _filter == null || order.statusGroup == _filter;
+          if (!groupMatch) return false;
+          if (q.isEmpty) return true;
+          final courier = [
+            order.courierName,
+            order.courierService,
+          ].whereType<String>().join(' ').toLowerCase();
+          return order.invoiceNumber.toLowerCase().contains(q) ||
+              courier.contains(q) ||
+              orderStatusLabel(order.statusKind).toLowerCase().contains(q);
         })
         .toList(growable: false);
     return RefreshIndicator(
@@ -202,6 +215,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
         children: [
           _buildOrdersIntro(),
           const SizedBox(height: AppSpacing.md),
+          if (widget.controller.orders.isNotEmpty) ...[
+            _buildSearchBar(),
+            const SizedBox(height: AppSpacing.sm + 2),
+          ],
           _buildFilters(),
           const SizedBox(height: AppSpacing.md),
           AnimatedSwitcher(
@@ -210,15 +227,29 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 : const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             child: filtered.isEmpty
-                ? const EmptyState(
-                    key: ValueKey('orders-filter-empty'),
-                    title: 'Tidak ada pesanan pada filter ini',
-                    message:
-                        'Pilih filter lain untuk melihat riwayat yang tersedia.',
-                    icon: Icons.receipt_long_outlined,
+                ? EmptyState(
+                    key: const ValueKey('orders-filter-empty'),
+                    title: _query.trim().isNotEmpty
+                        ? 'Pesanan tidak ditemukan'
+                        : 'Tidak ada pesanan pada filter ini',
+                    message: _query.trim().isNotEmpty
+                        ? 'Coba kata kunci lain atau hapus pencarian.'
+                        : 'Pilih filter lain untuk melihat riwayat yang tersedia.',
+                    icon: _query.trim().isNotEmpty
+                        ? Icons.search_off_rounded
+                        : Icons.receipt_long_outlined,
+                    onAction: _query.trim().isNotEmpty
+                        ? () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          }
+                        : null,
+                    actionLabel: 'Hapus pencarian',
                   )
                 : Column(
-                    key: ValueKey('orders-filter-${_filter?.name ?? "all"}'),
+                    key: ValueKey(
+                      'orders-filter-${_filter?.name ?? "all"}-$_query',
+                    ),
                     children: filtered.map(_buildOrderCard).toList(),
                   ),
           ),
@@ -286,7 +317,52 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
+  Widget _buildSearchBar() {
+    return TextField(
+      controller: _searchController,
+      onChanged: (value) => setState(() => _query = value),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Cari nomor invoice atau kurir...',
+        prefixIcon: const Icon(
+          Icons.search_rounded,
+          size: 20,
+          color: AppColors.slate500,
+        ),
+        suffixIcon: _query.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Hapus pencarian',
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _query = '');
+                },
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          borderSide: const BorderSide(color: Color(0xFFD7EAE3)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          borderSide: const BorderSide(color: Color(0xFFD7EAE3)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadii.input),
+          borderSide: const BorderSide(color: AppColors.teal700),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilters() {
+    final orders = widget.controller.orders;
+    int countFor(OrderStatusGroup? group) => group == null
+        ? orders.length
+        : orders.where((o) => o.statusGroup == group).length;
+
     final filters = <(String, OrderStatusGroup?)>[
       ('Semua', null),
       ('Menunggu pembayaran', OrderStatusGroup.pending),
@@ -303,10 +379,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: filters.map((entry) {
+          final count = countFor(entry.$2);
+          final label = orders.isEmpty ? entry.$1 : '${entry.$1} ($count)';
           return Padding(
             padding: const EdgeInsets.only(right: AppSpacing.sm),
             child: FilterChip(
-              label: Text(entry.$1),
+              label: Text(label),
               selected: _filter == entry.$2,
               onSelected: (_) => setState(() => _filter = entry.$2),
             ),

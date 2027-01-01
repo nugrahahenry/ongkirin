@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
 import 'asset_artwork.dart';
+import 'ongkirin_refresh.dart';
 
 /// Authorization state mirroring `manifests/integration-mapping.csv` in
 /// `Ongkirin-SPR06-Consolidated-Signature-Studio-Background-Library-RC1`.
@@ -33,12 +34,14 @@ class StudioHeroMetaChip {
     this.icon,
     this.onTap,
     this.emphasized = false,
+    this.spinning = false,
   });
 
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
   final bool emphasized;
+  final bool spinning;
 }
 
 /// Complete read-only mapping record for all nine approved Signature Studio
@@ -303,6 +306,7 @@ class StudioHeroBanner extends StatelessWidget {
     this.contentMinHeightTablet = 188,
     this.contentMinHeightDesktop = 216,
     this.copyWidthFraction = 0.56,
+    this.hugCopyWidth = false,
   });
 
   final String title;
@@ -337,6 +341,10 @@ class StudioHeroBanner extends StatelessWidget {
   final double contentMinHeightTablet;
   final double contentMinHeightDesktop;
   final double copyWidthFraction;
+
+  /// When true, the text/frosted plate hugs its content up to [copyWidthFraction]
+  /// instead of stretching to the full fractional width.
+  final bool hugCopyWidth;
 
   /// Chooses `768w` or `1536w` based on rendered physical pixel width.
   static String? selectBackgroundVariant({
@@ -725,6 +733,16 @@ class StudioHeroBanner extends StatelessWidget {
                                 : Alignment.centerLeft,
                             child: copyBlock,
                           )
+                        : hugCopyWidth
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: w * widthFactor,
+                              ),
+                              child: copyBlock,
+                            ),
+                          )
                         : FractionallySizedBox(
                             widthFactor: widthFactor,
                             alignment: Alignment.centerLeft,
@@ -797,14 +815,34 @@ class StudioHeroBanner extends StatelessWidget {
   }
 }
 
-class _HeroPillChip extends StatelessWidget {
+class _HeroPillChip extends StatefulWidget {
   const _HeroPillChip({required this.chip, required this.isDarkHero});
 
   final StudioHeroMetaChip chip;
   final bool isDarkHero;
 
   @override
+  State<_HeroPillChip> createState() => _HeroPillChipState();
+}
+
+class _HeroPillChipState extends State<_HeroPillChip>
+    with RefreshSpinPulse<_HeroPillChip> {
+  bool get _isRefresh =>
+      widget.chip.spinning ||
+      widget.chip.icon == Icons.refresh_rounded ||
+      widget.chip.icon == Icons.refresh;
+
+  void _handleTap() {
+    final cb = widget.chip.onTap;
+    if (cb == null) return;
+    if (_isRefresh) triggerRefreshPulse();
+    cb();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final chip = widget.chip;
+    final isDarkHero = widget.isDarkHero;
     final bg = chip.emphasized
         ? (isDarkHero ? Colors.white : AppColors.teal700)
         : (isDarkHero ? const Color(0xAA0F172A) : const Color(0xDBFFFFFF));
@@ -826,7 +864,15 @@ class _HeroPillChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (chip.icon != null) ...[
-            Icon(chip.icon, size: 13.5, color: fg),
+            if (_isRefresh)
+              SpinningRefreshIcon(
+                icon: chip.icon!,
+                size: 13.5,
+                color: fg,
+                spinning: chip.spinning || isSpinPulseActive,
+              )
+            else
+              Icon(chip.icon, size: 13.5, color: fg),
             const SizedBox(width: 5),
           ],
           Flexible(
@@ -850,7 +896,7 @@ class _HeroPillChip extends StatelessWidget {
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
-        onTap: chip.onTap,
+        onTap: _handleTap,
         borderRadius: BorderRadius.circular(999),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 32),

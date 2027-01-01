@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../data/repositories/seller_repository.dart';
 
 class SellerScreen extends StatefulWidget {
@@ -100,9 +101,9 @@ class _SellerScreenState extends State<SellerScreen>
       appBar: AppBar(
         title: const Text('Akun seller'),
         actions: [
-          IconButton(
+          AnimatedRefreshIconButton(
             onPressed: _busy ? null : _load,
-            icon: const Icon(Icons.refresh),
+            spinning: _busy,
             tooltip: 'Perbarui status',
           ),
         ],
@@ -118,20 +119,18 @@ class _SellerScreenState extends State<SellerScreen>
                 if (_error != null) ...[
                   Text(_error!.message, style: theme.bodyLarge),
                   const SizedBox(height: 16),
-                  OutlinedButton(
-                    onPressed: _load,
-                    child: const Text('Muat ulang'),
-                  ),
+                  AnimatedRefreshButton(onPressed: _load, label: 'Muat ulang'),
                 ] else if (status == null)
                   const Center(child: CircularProgressIndicator())
                 else ...[
                   _summary(status),
                   if (status.state == SellerState.pending) ...[
                     const SizedBox(height: 16),
-                    OutlinedButton.icon(
+                    AnimatedRefreshButton(
                       onPressed: _busy ? null : _load,
-                      icon: const Icon(Icons.sync),
-                      label: const Text('Cek status'),
+                      icon: Icons.sync_rounded,
+                      spinning: _busy,
+                      label: 'Cek status',
                     ),
                   ] else if (status.state != SellerState.active) ...[
                     const SizedBox(height: 24),

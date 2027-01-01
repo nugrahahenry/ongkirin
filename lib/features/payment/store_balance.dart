@@ -5,6 +5,7 @@ import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/after_sales.dart';
 import '../../data/models/order_detail.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../data/repositories/fulfillment_repository.dart';
 import 'payment_success_screen.dart';
 
@@ -76,10 +77,9 @@ class _BalanceScreenState extends State<BalanceScreen> {
     appBar: AppBar(
       title: const Text('Saldo Ongkirin'),
       actions: [
-        IconButton(
+        AnimatedRefreshIconButton(
           tooltip: 'Perbarui saldo',
           onPressed: _refresh,
-          icon: const Icon(Icons.refresh),
         ),
       ],
     ),

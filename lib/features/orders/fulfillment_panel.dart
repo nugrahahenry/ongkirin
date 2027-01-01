@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../data/models/after_sales.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../data/models/order_detail.dart';
 import 'claim_form.dart';
 import 'after_sales_panel.dart';
@@ -453,10 +454,10 @@ class _FulfillmentPanelState extends State<FulfillmentPanel> {
                   ),
                 ),
               ),
-              IconButton(
+              AnimatedRefreshIconButton(
                 tooltip: 'Perbarui pengiriman',
+                spinning: _busy,
                 onPressed: _busy ? null : _refresh,
-                icon: const Icon(Icons.refresh_rounded),
               ),
             ],
           ),

@@ -6,6 +6,7 @@ import '../../core/idempotency_key.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/checkout_commit_result.dart';
 import '../../data/models/checkout_store.dart';
@@ -491,12 +492,21 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
   }
 
   Widget _progressSegment({required bool active}) {
-    return DecoratedBox(
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return AnimatedContainer(
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      height: 6,
       decoration: BoxDecoration(
-        color: active ? AppColors.teal700 : Colors.white.withAlpha(180),
+        gradient: active
+            ? const LinearGradient(
+                colors: [AppColors.teal700, Color(0xFF14B8A6)],
+              )
+            : null,
+        color: active ? null : Colors.white.withAlpha(190),
         borderRadius: BorderRadius.circular(999),
+        border: active ? null : Border.all(color: const Color(0xFFD7EAE3)),
       ),
-      child: const SizedBox(height: 5),
     );
   }
 
@@ -699,12 +709,12 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
                 style: const TextStyle(color: AppColors.slate500, height: 1.4),
               ),
             const SizedBox(height: AppSpacing.sm + 2),
-            OutlinedButton.icon(
+            AnimatedRefreshButton(
               onPressed: checkout.state == CheckoutV2State.quoting
                   ? null
                   : checkout.discoverServices,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Muat layanan'),
+              spinning: checkout.state == CheckoutV2State.discoveringServices,
+              label: 'Muat layanan',
             ),
           ],
         ),
@@ -737,10 +747,11 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
                         checkout.errorMessage!,
                         style: const TextStyle(color: AppColors.warning),
                       ),
-                      TextButton.icon(
+                      AnimatedRefreshButton(
+                        outlined: false,
                         onPressed: () => _selectService(item),
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Coba lagi'),
+                        spinning: loading,
+                        label: 'Coba lagi',
                       ),
                     ],
                   ),
@@ -792,77 +803,99 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
       ),
     );
     final radius = BorderRadius.circular(AppRadii.input);
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
-        color: selected ? AppColors.mint : Colors.white,
-        shape: RoundedRectangleBorder(
+      child: AnimatedContainer(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.mint : Colors.white,
           borderRadius: radius,
-          side: BorderSide(
+          border: Border.all(
             color: selected ? AppColors.teal700 : const Color(0xFFE2ECE8),
+            width: selected ? 1.4 : 1,
           ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: AppColors.teal700.withAlpha(24),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : const [],
         ),
-        child: InkWell(
+        child: Material(
+          color: Colors.transparent,
           borderRadius: radius,
-          onTap: loading || _committing || selected
-              ? null
-              : () => _selectService(item),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide =
-                    constraints.maxWidth >=
-                    MediaQuery.textScalerOf(context).scale(14) * 20;
-                return Row(
-                  children: [
-                    if (wide) ...[
-                      ExcludeSemantics(
-                        child: NeutralCourierBadge(
-                          courierName: item.name,
-                          courierCode: item.code,
-                          size: 36,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: loading || _committing || selected
+                ? null
+                : () => _selectService(item),
+            child: Padding(
+              padding: const EdgeInsets.all(11),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide =
+                      constraints.maxWidth >=
+                      MediaQuery.textScalerOf(context).scale(14) * 20;
+                  final etaText = eta == null || eta.isEmpty
+                      ? 'Estimasi belum tersedia'
+                      : 'Estimasi ${OngkirinFormatters.eta(eta)}';
+                  return Row(
+                    children: [
+                      if (wide) ...[
+                        ExcludeSemantics(
+                          child: NeutralCourierBadge(
+                            courierName: item.name,
+                            courierCode: item.code,
+                            size: 38,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm + 2),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${item.name} · ${item.service}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              etaText,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.slate500,
+                              ),
+                            ),
+                            if (!wide) price,
+                          ],
                         ),
                       ),
+                      if (wide) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Flexible(child: price),
+                      ],
                       const SizedBox(width: AppSpacing.sm),
-                    ],
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${item.name} · ${item.service}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text(
-                            eta == null || eta.isEmpty
-                                ? 'Estimasi belum tersedia'
-                                : 'Estimasi $eta',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.slate500,
-                            ),
-                          ),
-                          if (!wide) price,
-                        ],
+                      Icon(
+                        selected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                        size: 20,
+                        color: selected
+                            ? AppColors.teal700
+                            : AppColors.slate500,
                       ),
-                    ),
-                    if (wide) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Flexible(child: price),
                     ],
-                    const SizedBox(width: AppSpacing.sm),
-                    Icon(
-                      selected
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_off,
-                      size: 20,
-                      color: selected ? AppColors.teal700 : AppColors.slate500,
-                    ),
-                  ],
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -995,15 +1028,31 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadii.card),
+        borderRadius: BorderRadius.circular(AppRadii.card + 2),
         border: Border.all(color: const Color(0xFFE2ECE8)),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(8),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, color: AppColors.teal700, size: 21),
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: AppColors.mint,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Icon(icon, color: AppColors.teal700, size: 19),
+              ),
               const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Text(
@@ -1017,7 +1066,7 @@ class _CheckoutV2ScreenState extends State<CheckoutV2Screen> {
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: AppSpacing.sm + 2),
           child,
         ],
       ),

@@ -5,6 +5,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/theme/ui_palette.dart';
 import '../../core/widgets/asset_artwork.dart';
 import '../../core/widgets/ongkirin_components.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../core/widgets/ongkirin_skeleton.dart';
 import '../../data/models/catalog_query.dart';
 import '../../data/models/catalog_page.dart';
@@ -148,6 +149,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   HeaderPillAction(
                     tooltip: 'Perbarui katalog',
                     icon: Icons.refresh_rounded,
+                    spinning: catalog.isRefreshing,
                     onPressed: () {
                       if (!catalog.isLoading && !catalog.isRefreshing) {
                         catalog.load(refresh: true);
@@ -1451,10 +1453,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
           color: AppColors.warning,
         ),
         title: Text(catalog.staleErrorMessage!),
-        trailing: IconButton(
+        trailing: AnimatedRefreshIconButton(
           tooltip: 'Coba lagi',
+          spinning: catalog.isRefreshing,
           onPressed: () => catalog.load(refresh: true),
-          icon: const Icon(Icons.refresh_rounded),
         ),
       ),
     );

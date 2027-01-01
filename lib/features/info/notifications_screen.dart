@@ -209,6 +209,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             HeaderPillAction(
               icon: Icons.refresh_rounded,
               tooltip: 'Perbarui notifikasi',
+              spinning: _loading,
               onPressed: () {
                 if (!_loading) _load();
               },

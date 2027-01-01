@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/formatters.dart';
+import '../../../core/widgets/ongkirin_refresh.dart';
 import '../../../core/widgets/studio_hero_banner.dart';
 import '../../../data/models/admin_read.dart';
 import 'admin_preview_state.dart';
@@ -71,7 +72,7 @@ class AdminAnalyticsView extends StatelessWidget {
       children: [
         StudioHeroBanner(
           key: const ValueKey('admin-analytics-studio-hero'),
-          eyebrow: 'Kinerja Toko',
+          eyebrow: 'Kinerja Toko · $days Hari',
           eyebrowIcon: Icons.insights_rounded,
           title: 'Analitik',
           subtitle:
@@ -86,6 +87,7 @@ class AdminAnalyticsView extends StatelessWidget {
           contentMinHeightTablet: 176,
           contentMinHeightDesktop: 196,
           copyWidthFraction: 0.56,
+          hugCopyWidth: true,
           metaChips: [
             StudioHeroMetaChip(
               icon: Icons.calendar_today_outlined,
@@ -94,10 +96,46 @@ class AdminAnalyticsView extends StatelessWidget {
             if (sales != null)
               StudioHeroMetaChip(
                 icon: Icons.receipt_long_outlined,
-                label: '${sales.paidOrders} pesanan lunas',
+                label: '${sales.paidOrders} lunas',
                 emphasized: true,
               ),
+            if (health != null)
+              StudioHeroMetaChip(
+                icon: Icons.speed_rounded,
+                label: '${health.requests} sampel layanan',
+              ),
+            if (onRetryPreview != null)
+              StudioHeroMetaChip(
+                icon: Icons.refresh_rounded,
+                label: 'Muat ulang',
+                onTap: onRetryPreview,
+              ),
           ],
+          bottomSlot: (sales != null || health != null)
+              ? Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (sales != null)
+                      _HeroStatBadge(
+                        label: 'Checkout tercatat',
+                        value: '${sales.checkouts} sesi',
+                        icon: Icons.shopping_cart_checkout_rounded,
+                      ),
+                    if (health != null)
+                      _HeroStatBadge(
+                        label: 'Status antrean',
+                        value: health.review > 0
+                            ? '${health.review} perlu tinjau'
+                            : 'Semua terkendali',
+                        icon: health.review > 0
+                            ? Icons.flag_outlined
+                            : Icons.verified_outlined,
+                        warning: health.review > 0,
+                      ),
+                  ],
+                )
+              : null,
         ),
         const SizedBox(height: 12),
         Row(
@@ -119,10 +157,10 @@ class AdminAnalyticsView extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            IconButton.filledTonal(
+            AnimatedRefreshIconButton(
               tooltip: 'Muat ulang analitik',
+              filledTonal: true,
               onPressed: onRetryPreview,
-              icon: const Icon(Icons.refresh_rounded),
             ),
           ],
         ),
@@ -734,4 +772,80 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text('—  $text', style: AdminTokens.sectionSubtitleStyle);
+}
+
+class _HeroStatBadge extends StatelessWidget {
+  const _HeroStatBadge({
+    required this.label,
+    required this.value,
+    required this.icon,
+    this.warning = false,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = warning ? AdminTokens.warningFg : AdminTokens.tealDark;
+    final tint = warning ? AdminTokens.warningBg : AdminTokens.mintSoft;
+    final border = warning ? const Color(0xFFFCD34D) : AdminTokens.mintBorder;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(232),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: tint,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 15, color: accent),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AdminTokens.muted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: warning ? AdminTokens.warningFg : AdminTokens.ink,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

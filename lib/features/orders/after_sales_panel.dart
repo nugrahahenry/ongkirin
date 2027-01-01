@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../core/formatting/formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/models/after_sales.dart';
+import '../../core/widgets/ongkirin_refresh.dart';
 import '../../data/repositories/fulfillment_repository.dart';
 import 'claim_form.dart';
 
@@ -231,7 +232,7 @@ class _CaseQueueScreenState extends State<CaseQueueScreen> {
     appBar: AppBar(
       title: const Text('Purnajual'),
       actions: [
-        IconButton(
+        AnimatedRefreshIconButton(
           tooltip: 'Muat ulang',
           onPressed: () {
             _pages
@@ -239,7 +240,6 @@ class _CaseQueueScreenState extends State<CaseQueueScreen> {
               ..add(null);
             _load();
           },
-          icon: const Icon(Icons.refresh),
         ),
       ],
     ),

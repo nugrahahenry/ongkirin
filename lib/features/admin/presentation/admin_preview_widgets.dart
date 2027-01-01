@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/widgets/ongkirin_skeleton.dart';
+import '../../../core/widgets/ongkirin_refresh.dart';
 import 'admin_preview_state.dart';
 import 'admin_tokens.dart';
 
@@ -800,10 +801,9 @@ class AdminStatePanel extends StatelessWidget {
               constraints: const BoxConstraints(
                 minHeight: AdminTokens.minTouch,
               ),
-              child: OutlinedButton.icon(
+              child: AnimatedRefreshButton(
                 onPressed: onAction,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: Text(actionLabel!),
+                label: actionLabel!,
               ),
             ),
           ],

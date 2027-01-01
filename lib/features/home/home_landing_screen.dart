@@ -170,6 +170,7 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
                   HeaderPillAction(
                     tooltip: 'Perbarui katalog',
                     icon: Icons.refresh_rounded,
+                    spinning: catalog.isRefreshing,
                     onPressed: () {
                       if (!catalog.isLoading && !catalog.isRefreshing) {
                         catalog.load(refresh: true);
