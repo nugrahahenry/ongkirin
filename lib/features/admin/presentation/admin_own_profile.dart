@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../core/widgets/studio_hero_banner.dart';
 import '../../../data/models/admin_read.dart';
 import 'admin_preview_state.dart';
 import 'admin_preview_widgets.dart';
@@ -20,19 +22,34 @@ class AdminOwnProfile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const AdminPageHeading(
+        StudioHeroBanner(
+          key: const ValueKey('admin-profile-studio-hero'),
           eyebrow: 'Akun Operator',
+          eyebrowIcon: Icons.manage_accounts_rounded,
           title: 'Profil admin',
           subtitle:
               'Ringkasan identitas sesi milikmu sendiri beserta status verifikasi akses server.',
-          icon: Icons.manage_accounts_rounded,
-          gradient: LinearGradient(
-            colors: [Color(0xFFD9F2E8), Color(0xFFF3FAF7), Color(0xFFFFFFFF)],
-            stops: [0.0, 0.58, 1.0],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderColor: Color(0xFFC4E4D8),
+          smallBackgroundAsset:
+              'assets/hero_bg01_preview/bg-hero-account-auth-landscape-768.webp',
+          largeBackgroundAsset:
+              'assets/hero_bg01_preview/bg-hero-account-auth-landscape-1536.webp',
+          typography: StudioHeroTypography.frostedPlate,
+          contentMinHeightCompact: 142,
+          contentMinHeightTablet: 168,
+          contentMinHeightDesktop: 186,
+          copyWidthFraction: 0.54,
+          hugCopyWidth: true,
+          metaChips: [
+            StudioHeroMetaChip(
+              icon: profile == null
+                  ? Icons.hourglass_empty_rounded
+                  : Icons.verified_user_outlined,
+              label: profile == null
+                  ? 'Menunggu verifikasi'
+                  : 'Sesi terverifikasi',
+              emphasized: profile != null,
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         const AdminNoticeBanner(
@@ -111,6 +128,7 @@ class AdminOwnProfile extends StatelessWidget {
                   icon: Icons.badge_outlined,
                   label: 'ID pengguna',
                   value: profile?.id ?? '—',
+                  copyableValue: profile?.id,
                 ),
                 const SizedBox(height: 10),
                 _ProfileField(
@@ -147,11 +165,13 @@ class _ProfileField extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.copyableValue,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final String? copyableValue;
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +179,14 @@ class _ProfileField extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AdminTokens.surfaceMuted,
+        gradient: LinearGradient(
+          colors: [
+            AdminTokens.surfaceMuted,
+            Color.alphaBlend(AdminTokens.teal.withAlpha(8), Colors.white),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AdminTokens.border),
       ),
@@ -167,14 +194,15 @@ class _ProfileField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: AdminTokens.mintSoft,
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AdminTokens.mintBorder),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, size: 17, color: AdminTokens.teal),
+            child: Icon(icon, size: 17, color: AdminTokens.tealDark),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -201,6 +229,17 @@ class _ProfileField extends StatelessWidget {
               ],
             ),
           ),
+          if (copyableValue != null && copyableValue!.isNotEmpty)
+            IconButton.filledTonal(
+              tooltip: 'Salin $label',
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: copyableValue!));
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('$label disalin')));
+              },
+              icon: const Icon(Icons.copy_rounded, size: 16),
+            ),
         ],
       ),
     );

@@ -38,10 +38,12 @@ class AdminStoreList extends StatelessWidget {
           largeBackgroundAsset:
               'assets/hero_studio_preview/bg-admin-stores-landscape-1536.webp',
           backgroundAlignment: const Alignment(1.0, -0.55),
+          typography: StudioHeroTypography.frostedPlate,
           contentMinHeightCompact: 148,
-          contentMinHeightTablet: 184,
-          contentMinHeightDesktop: 236,
-          copyWidthFraction: 0.56,
+          contentMinHeightTablet: 176,
+          contentMinHeightDesktop: 204,
+          copyWidthFraction: 0.50,
+          hugCopyWidth: true,
           metaChips: [
             if (stores != null)
               StudioHeroMetaChip(
@@ -117,22 +119,53 @@ class AdminStoreList extends StatelessWidget {
           AdminReadPhase.ready when stores != null => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final store in stores!)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: AdminCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(store.name, style: AdminTokens.cardTitleStyle),
-                        const SizedBox(height: 4),
-                        Text(store.addressLine),
-                        Text(store.locationLabel),
-                        Text('Berat kemasan ${store.packingWeightGrams} g'),
-                      ],
+              AdminCard(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AdminSectionHeader(
+                      icon: Icons.hub_outlined,
+                      title: 'Titik asal terdaftar',
+                      subtitle:
+                          '${stores!.length} lokasi aktif digunakan sebagai asal pengiriman saat checkout.',
                     ),
-                  ),
+                    const SizedBox(height: 14),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final scale =
+                            MediaQuery.textScalerOf(context).scale(14) / 14;
+                        final twoCol =
+                            constraints.maxWidth >= 760 && scale < 1.45;
+                        final gap = 12.0;
+                        if (!twoCol) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var i = 0; i < stores!.length; i++) ...[
+                                if (i > 0) SizedBox(height: gap),
+                                _StoreNodeCard(store: stores![i]),
+                              ],
+                            ],
+                          );
+                        }
+                        final cardWidth = (constraints.maxWidth - gap) / 2;
+                        return Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          children: [
+                            for (final store in stores!)
+                              SizedBox(
+                                width: cardWidth,
+                                child: _StoreNodeCard(store: store),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ),
+              ),
             ],
           ),
           AdminReadPhase.loading => const AdminStatePanel(
@@ -174,6 +207,200 @@ class AdminStoreList extends StatelessWidget {
   }
 }
 
+class _StoreNodeCard extends StatefulWidget {
+  const _StoreNodeCard({required this.store});
+
+  final CheckoutStore store;
+
+  @override
+  State<_StoreNodeCard> createState() => _StoreNodeCardState();
+}
+
+class _StoreNodeCardState extends State<_StoreNodeCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = widget.store;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        transform: (!reduced && _hovered)
+            ? Matrix4.translationValues(0, -1.5, 0)
+            : Matrix4.identity(),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              Colors.white,
+              Color.alphaBlend(
+                AdminTokens.teal.withAlpha(_hovered ? 20 : 10),
+                Colors.white,
+              ),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: _hovered ? AdminTokens.mintBorder : AdminTokens.border,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AdminTokens.teal.withAlpha(_hovered ? 24 : 8),
+              blurRadius: _hovered ? 14 : 8,
+              offset: Offset(0, _hovered ? 5 : 2),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                height: 3.5,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [AdminTokens.teal, AdminTokens.teal.withAlpha(110)],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AdminTokens.mintSoft,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: AdminTokens.mintBorder),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.storefront_rounded,
+                            size: 20,
+                            color: AdminTokens.tealDark,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                store.name,
+                                style: const TextStyle(
+                                  color: AdminTokens.ink,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              const AdminStatusPill(
+                                label: 'Aktif',
+                                tone: AdminPillTone.success,
+                                compact: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 16,
+                          color: AdminTokens.muted,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            store.addressLine,
+                            style: const TextStyle(
+                              color: AdminTokens.inkSecondary,
+                              fontSize: 13,
+                              height: 1.38,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _StoreMetaPill(
+                          icon: Icons.map_outlined,
+                          label: store.locationLabel,
+                        ),
+                        _StoreMetaPill(
+                          icon: Icons.scale_outlined,
+                          label: 'Kemasan ${store.packingWeightGrams} g',
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StoreMetaPill extends StatelessWidget {
+  const _StoreMetaPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: AdminTokens.surfaceMuted,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AdminTokens.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.5, color: AdminTokens.tealDark),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AdminTokens.inkSecondary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _StoreCapabilityCard extends StatelessWidget {
   const _StoreCapabilityCard({required this.item});
 
@@ -181,40 +408,72 @@ class _StoreCapabilityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AdminHoverCard(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: item.$2,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            alignment: Alignment.center,
-            child: Icon(item.$1, size: 19, color: item.$3),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.$4, style: AdminTokens.cardTitleStyle),
-                const SizedBox(height: 3),
-                Text(
-                  item.$5,
-                  style: const TextStyle(
-                    color: AdminTokens.muted,
-                    fontSize: 12.5,
-                    height: 1.4,
-                  ),
+    final accent = item.$3;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            Colors.white,
+            Color.alphaBlend(accent.withAlpha(12), Colors.white),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AdminTokens.cardRadius),
+        border: Border.all(color: AdminTokens.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AdminTokens.cardRadius),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 3,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [accent, accent.withAlpha(90)],
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: item.$2,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: accent.withAlpha(36)),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(item.$1, size: 19, color: accent),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item.$4, style: AdminTokens.cardTitleStyle),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.$5,
+                          style: const TextStyle(
+                            color: AdminTokens.muted,
+                            fontSize: 12.5,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/formatting/formatters.dart';
 import '../../../core/widgets/studio_hero_banner.dart';
 import 'admin_catalog_filter_bar.dart';
 import 'admin_preview_state.dart';
@@ -146,10 +147,12 @@ class _AdminProductListState extends State<AdminProductList> {
           'assets/hero_studio_preview/bg-admin-products-landscape-768.webp',
       largeBackgroundAsset:
           'assets/hero_studio_preview/bg-admin-products-landscape-1536.webp',
+      typography: StudioHeroTypography.frostedPlate,
       contentMinHeightCompact: 148,
       contentMinHeightTablet: 174,
       contentMinHeightDesktop: 192,
-      copyWidthFraction: 0.60,
+      copyWidthFraction: 0.54,
+      hugCopyWidth: true,
       metaChips: [
         if (total != null)
           StudioHeroMetaChip(
@@ -257,7 +260,9 @@ class _AdminProductListState extends State<AdminProductList> {
                   subtitle:
                       'Cari cepat berdasarkan nama, SKU, kategori, tipe, maupun status tayang.',
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                _buildStatusQuickCards(allItems),
+                const SizedBox(height: 14),
                 AdminCatalogFilterBar(
                   searchController: _searchController,
                   selectedCategory: _selectedCategory,
@@ -435,10 +440,12 @@ class _AdminProductListState extends State<AdminProductList> {
                   child: Text(
                     pageItems[i].price == null
                         ? '—'
-                        : 'Rp ${pageItems[i].price}',
+                        : OngkirinFormatters.idr(pageItems[i].price!),
                     style: const TextStyle(
                       color: AdminTokens.ink,
                       fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -540,7 +547,10 @@ class _AdminProductListState extends State<AdminProductList> {
             runSpacing: 8,
             children: [
               _kv('Kategori', item.category),
-              _kv('Harga', item.price == null ? '—' : 'Rp ${item.price}'),
+              _kv(
+                'Harga',
+                item.price == null ? '—' : OngkirinFormatters.idr(item.price!),
+              ),
               _kv(
                 'Berat',
                 item.weightGrams == null ? '—' : '${item.weightGrams} g',
@@ -771,5 +781,231 @@ class _AdminProductListState extends State<AdminProductList> {
     final r = item.reservedStock?.toString() ?? '—';
     final a = item.availableQuantity?.toString() ?? '—';
     return '$s / $r / $a';
+  }
+
+  Widget _buildStatusQuickCards(List<AdminReferenceProduct> allItems) {
+    final activeCount = allItems.where((p) => p.isActive == true).length;
+    final inactiveCount = allItems.where((p) => p.isActive == false).length;
+    final bundleCount = allItems.where((p) => p.isBundle == true).length;
+    final cards = <(String, int, IconData, Color, bool, VoidCallback)>[
+      (
+        'Semua',
+        allItems.length,
+        Icons.apps_rounded,
+        AdminTokens.teal,
+        _statusFilter == AdminProductStatusFilter.all &&
+            _typeFilter == AdminProductTypeFilter.all,
+        () => _resetCursor(() {
+          _statusFilter = AdminProductStatusFilter.all;
+          _typeFilter = AdminProductTypeFilter.all;
+        }),
+      ),
+      (
+        'Aktif',
+        activeCount,
+        Icons.check_circle_outline_rounded,
+        AdminTokens.successDot,
+        _statusFilter == AdminProductStatusFilter.active,
+        () => _resetCursor(() {
+          _statusFilter = AdminProductStatusFilter.active;
+          _typeFilter = AdminProductTypeFilter.all;
+        }),
+      ),
+      (
+        widget.local ? 'Nonaktif' : 'Arsip',
+        inactiveCount,
+        Icons.inventory_2_outlined,
+        AdminTokens.neutralDot,
+        _statusFilter == AdminProductStatusFilter.archived,
+        () => _resetCursor(() {
+          _statusFilter = AdminProductStatusFilter.archived;
+          _typeFilter = AdminProductTypeFilter.all;
+        }),
+      ),
+      (
+        'Bundling',
+        bundleCount,
+        Icons.all_inbox_outlined,
+        AdminTokens.infoDot,
+        _typeFilter == AdminProductTypeFilter.bundle,
+        () => _resetCursor(() {
+          _typeFilter = AdminProductTypeFilter.bundle;
+          _statusFilter = AdminProductStatusFilter.all;
+        }),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final w = constraints.maxWidth;
+        final cols = w >= 660 && scale < 1.45 ? 4 : (w >= 280 ? 2 : 1);
+        const gap = 10.0;
+        final cardWidth = (w - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final c in cards)
+              SizedBox(
+                width: cardWidth,
+                child: _ProductQuickCard(
+                  label: c.$1,
+                  count: c.$2,
+                  icon: c.$3,
+                  accent: c.$4,
+                  selected: c.$5,
+                  onTap: c.$6,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ProductQuickCard extends StatefulWidget {
+  const _ProductQuickCard({
+    required this.label,
+    required this.count,
+    required this.icon,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final IconData icon;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_ProductQuickCard> createState() => _ProductQuickCardState();
+}
+
+class _ProductQuickCardState extends State<_ProductQuickCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final selected = widget.selected;
+    final accent = widget.accent;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: AnimatedContainer(
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          transform: (!reduced && _hovered && !selected)
+              ? Matrix4.translationValues(0, -1.5, 0)
+              : Matrix4.identity(),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? LinearGradient(
+                    colors: [
+                      Color.alphaBlend(accent.withAlpha(30), Colors.white),
+                      Colors.white,
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  )
+                : null,
+            color: selected
+                ? null
+                : (_hovered ? AdminTokens.surfaceMuted : Colors.white),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: selected
+                  ? accent
+                  : (_hovered ? accent.withAlpha(110) : AdminTokens.border),
+              width: selected ? 1.5 : 1,
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: accent.withAlpha(28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : const [],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(13),
+            child: InkWell(
+              onTap: widget.onTap,
+              borderRadius: BorderRadius.circular(13),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: selected ? accent : accent.withAlpha(24),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        widget.icon,
+                        size: 16,
+                        color: selected ? Colors.white : accent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${widget.count}',
+                            style: const TextStyle(
+                              color: AdminTokens.ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              height: 1.05,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                          Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: selected
+                                  ? AdminTokens.ink
+                                  : AdminTokens.inkSecondary,
+                              fontSize: 11.5,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selected)
+                      Icon(Icons.check_circle_rounded, size: 16, color: accent),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
