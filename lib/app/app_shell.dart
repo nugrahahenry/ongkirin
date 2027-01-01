@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_tokens.dart';
@@ -357,22 +358,31 @@ class _AppShellState extends State<AppShell> {
   Widget _buildNavigationBar() {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: const Border(top: BorderSide(color: Color(0xFFE2ECE8))),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFFFFFF), Color(0xFFF6FBF9)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+        border: const Border(top: BorderSide(color: Color(0xFFD5E8E1))),
         boxShadow: [
           BoxShadow(
-            color: AppColors.navy900.withAlpha(16),
-            blurRadius: 18,
-            offset: const Offset(0, -4),
+            color: AppColors.teal700.withAlpha(18),
+            blurRadius: 20,
+            offset: const Offset(0, -6),
+          ),
+          BoxShadow(
+            color: AppColors.navy900.withAlpha(10),
+            blurRadius: 8,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 68,
+          height: 70,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Row(
               children: [
                 _buildNavButton(
@@ -387,7 +397,7 @@ class _AppShellState extends State<AppShell> {
                   Icons.storefront_rounded,
                   'Toko',
                 ),
-                const SizedBox(width: _centerActionSize + 8),
+                const SizedBox(width: _centerActionSize + 14),
                 _buildNavButton(
                   2,
                   Icons.receipt_long_outlined,
@@ -396,8 +406,8 @@ class _AppShellState extends State<AppShell> {
                 ),
                 _buildNavButton(
                   3,
-                  Icons.account_circle_outlined,
-                  Icons.account_circle_rounded,
+                  Icons.person_outline_rounded,
+                  Icons.person_rounded,
                   'Akun',
                 ),
               ],
@@ -415,56 +425,89 @@ class _AppShellState extends State<AppShell> {
     String label,
   ) {
     final selected = _selectedIndex == index;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     final color = selected ? AppColors.teal700 : AppColors.slate500;
+    final animDuration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 210);
     return Expanded(
       child: Semantics(
         button: true,
         selected: selected,
         label: label,
-        child: InkWell(
-          onTap: () => _selectRoot(index),
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox(
-            height: 60,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedScale(
-                  scale: selected ? 1.08 : 1.0,
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutBack,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              if (_selectedIndex != index) {
+                HapticFeedback.selectionClick();
+              }
+              _selectRoot(index);
+            },
+            splashColor: AppColors.mint,
+            highlightColor: AppColors.mint.withAlpha(110),
+            borderRadius: BorderRadius.circular(16),
+            child: SizedBox(
+              height: 62,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: animDuration,
                     curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 3,
-                    ),
+                    width: selected ? 18 : 0,
+                    height: 3,
+                    margin: const EdgeInsets.only(bottom: 4),
                     decoration: BoxDecoration(
-                      color: selected ? AppColors.mint : Colors.transparent,
+                      color: AppColors.teal700,
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Icon(selected ? selectedIcon : icon, color: color),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11.5,
+                  AnimatedContainer(
+                    duration: animDuration,
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: selected ? 14 : 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: selected ? AppGradients.activeNavPill : null,
+                      borderRadius: BorderRadius.circular(999),
+                      border: selected
+                          ? Border.all(color: const Color(0xFFA7DAC9))
+                          : Border.all(color: Colors.transparent),
+                    ),
+                    child: AnimatedScale(
+                      scale: selected ? 1.1 : 1.0,
+                      duration: animDuration,
+                      curve: Curves.easeOutBack,
+                      child: Icon(
+                        selected ? selectedIcon : icon,
                         color: color,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                        size: 22,
                       ),
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 2),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: animDuration,
+                        style: TextStyle(
+                          fontSize: 11.2,
+                          color: color,
+                          fontWeight: selected
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                          letterSpacing: selected ? -0.1 : 0,
+                        ),
+                        child: Text(label, maxLines: 1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
