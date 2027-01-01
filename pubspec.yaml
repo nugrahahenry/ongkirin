@@ -32,6 +32,7 @@ flutter:
     - assets/feature_icons/
     - assets/hero/
     - assets/hero_bg01_preview/
+    - assets/hero_studio_preview/
     - assets/category_icons/
     - assets/states/
     - assets/packing/

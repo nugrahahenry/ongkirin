@@ -98,7 +98,8 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         '3254e6d8db324c53773ade7ff60c98eb441e273ca83f14bf0e34f468047152ee',
     recommendedScrimOpacity: 0.78,
     gate: StudioBgGate.mappedNotImplemented,
-    notes: 'E04 quiet-zone provisional; unstaged pending pilot review.',
+    notes:
+        'E04 quiet-zone provisional; staged in isolated preview; scrim 0.78 -> secondary >=5.19:1.',
   ),
   StudioBackgroundMapping(
     id: 'A03',
@@ -132,10 +133,10 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     largeBytes: 87600,
     largeSha256:
         '68a0aeca6ed08c5126fc25b5f6e429690c092befc6482fbc3467839b827cb954',
-    recommendedScrimOpacity: 0.82,
+    recommendedScrimOpacity: 0.85,
     gate: StudioBgGate.mappedNotImplemented,
     notes:
-        'E03 open; Notifications reuse remains separate (PENDING_PLACEMENT_APPROVAL).',
+        'E03 open; staged in isolated preview; scrim 0.85 -> secondary >=5.32:1. Notifications reuse remains separate (PENDING_PLACEMENT_APPROVAL).',
   ),
   StudioBackgroundMapping(
     id: 'A04',
@@ -167,11 +168,11 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     largeBytes: 98404,
     largeSha256:
         'decfc664a927d3e216fcc04d309b08c12add4854c4953f6b710ff3a5f0283fc8',
-    recommendedScrimOpacity: 0.72,
+    recommendedScrimOpacity: 0.78,
     isDarkHero: true,
     gate: StudioBgGate.mappedNotImplemented,
     notes:
-        'E01 owner budget exception (+8,404 B; Q85 optimized 98,404 B). Local dark hero only. E03/E14 open.',
+        'E01 owner budget exception (+8,404 B; Q85 optimized 98,404 B). Local dark hero only; scrim 0.78 -> title 8.47:1 / sec 5.97:1. E03/E14 open.',
   ),
   StudioBackgroundMapping(
     id: 'B02',
@@ -188,7 +189,8 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
         'f43969cbdf00aa886f398413c24e9e439535362684f002b2f8350112a3e9553c',
     recommendedScrimOpacity: 0.78,
     gate: StudioBgGate.mappedNotImplemented,
-    notes: 'E04 quiet-zone provisional; unstaged pending pilot review.',
+    notes:
+        'E04 quiet-zone provisional; staged in isolated preview; scrim 0.78 -> secondary >=5.23:1.',
   ),
   StudioBackgroundMapping(
     id: 'B03',
@@ -203,9 +205,10 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     largeBytes: 84242,
     largeSha256:
         '65b137a5d471cd5cfd3cc85abda45a5fde2e67a452a015a45ef2d0981eaa4a4d',
-    recommendedScrimOpacity: 0.80,
+    recommendedScrimOpacity: 0.82,
     gate: StudioBgGate.mappedNotImplemented,
-    notes: 'E03 quiet-zone open; unstaged pending pilot review.',
+    notes:
+        'E03 quiet-zone open; staged in isolated preview; scrim 0.82 -> secondary >=5.12:1.',
   ),
   StudioBackgroundMapping(
     id: 'B04',
@@ -220,9 +223,10 @@ const List<StudioBackgroundMapping> kSignatureStudioMappings = [
     largeBytes: 83060,
     largeSha256:
         '3885feaebc083174d7e4ce1b81fb828b471612779ce6ef0fa041af088c4e7876',
-    recommendedScrimOpacity: 0.80,
+    recommendedScrimOpacity: 0.85,
     gate: StudioBgGate.mappedNotImplemented,
-    notes: 'E03/E08 open (pin & truck crop; 340dp study optional).',
+    notes:
+        'E03/E08 open (pin & truck crop; 340dp center vs centerRight study included). Scrim 0.85 -> secondary >=5.34:1.',
   ),
   StudioBackgroundMapping(
     id: 'B05',
@@ -264,6 +268,7 @@ class StudioHeroBanner extends StatelessWidget {
     this.onCtaPressed,
     this.smallBackgroundAsset,
     this.largeBackgroundAsset,
+    this.backgroundAlignment = Alignment.center,
     this.foregroundAsset,
     this.foregroundSemanticLabel,
     this.scrimOpacity = 0.78,
@@ -281,6 +286,7 @@ class StudioHeroBanner extends StatelessWidget {
   final VoidCallback? onCtaPressed;
   final String? smallBackgroundAsset;
   final String? largeBackgroundAsset;
+  final AlignmentGeometry backgroundAlignment;
   final String? foregroundAsset;
   final String? foregroundSemanticLabel;
   final double scrimOpacity;
@@ -391,7 +397,9 @@ class StudioHeroBanner extends StatelessWidget {
                 title,
                 style: TextStyle(
                   color: titleColor,
-                  fontSize: isDesktop ? 28 : (isTablet ? 24 : 21),
+                  fontSize: isDesktop
+                      ? 28
+                      : (isTablet ? 24 : (w <= 380 ? 18.5 : 21)),
                   fontWeight: FontWeight.w800,
                   height: 1.14,
                   letterSpacing: -0.4,
@@ -464,7 +472,7 @@ class StudioHeroBanner extends StatelessWidget {
                         selectedBg,
                         key: ValueKey('studio-bg-$selectedBg'),
                         fit: BoxFit.cover,
-                        alignment: Alignment.center,
+                        alignment: backgroundAlignment,
                         gaplessPlayback: true,
                         excludeFromSemantics: true,
                         errorBuilder: (_, _, _) => DecoratedBox(
@@ -474,7 +482,7 @@ class StudioHeroBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                // Layer 2: Adaptive localized scrim (0–55% constant, fade to 0 by 75%)
+                // Layer 2: Adaptive localized scrim (constant over copy zone, fade out smoothly)
                 if (!hideDecorations && effectiveScrimAlpha > 0)
                   Positioned.fill(
                     child: IgnorePointer(
@@ -487,7 +495,9 @@ class StudioHeroBanner extends StatelessWidget {
                               scrimColor.withAlpha(effectiveScrimAlpha),
                               scrimColor.withAlpha(0),
                             ],
-                            stops: const [0.0, 0.55, 0.75],
+                            stops: w <= 380
+                                ? const [0.0, 0.62, 0.84]
+                                : const [0.0, 0.55, 0.75],
                             begin: Alignment.centerLeft,
                             end: Alignment.centerRight,
                           ),
@@ -495,7 +505,7 @@ class StudioHeroBanner extends StatelessWidget {
                       ),
                     ),
                   ),
-                // Layer 3 & 4: Foreground (bottom-right, contain) + Live copy (left 55%)
+                // Layer 3 & 4: Foreground (bottom-right, contain) + Live copy inside scrim zone
                 if (!hasForeground)
                   Padding(
                     padding: EdgeInsets.all(
@@ -504,7 +514,7 @@ class StudioHeroBanner extends StatelessWidget {
                     child: hideDecorations
                         ? copyBlock
                         : FractionallySizedBox(
-                            widthFactor: 0.58,
+                            widthFactor: w <= 380 ? 0.62 : 0.55,
                             alignment: Alignment.centerLeft,
                             child: copyBlock,
                           ),
