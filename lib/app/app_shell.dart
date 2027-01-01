@@ -455,30 +455,28 @@ class _AppShellState extends State<AppShell> {
                   AnimatedContainer(
                     duration: animDuration,
                     curve: Curves.easeOutCubic,
-                    width: selected ? 18 : 0,
-                    height: 3,
-                    margin: const EdgeInsets.only(bottom: 4),
-                    decoration: BoxDecoration(
-                      color: AppColors.teal700,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: animDuration,
-                    curve: Curves.easeOutCubic,
                     padding: EdgeInsets.symmetric(
-                      horizontal: selected ? 14 : 10,
-                      vertical: 4,
+                      horizontal: selected ? 16 : 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       gradient: selected ? AppGradients.activeNavPill : null,
                       borderRadius: BorderRadius.circular(999),
                       border: selected
-                          ? Border.all(color: const Color(0xFFA7DAC9))
+                          ? Border.all(color: const Color(0xFF9DD5C3))
                           : Border.all(color: Colors.transparent),
+                      boxShadow: selected
+                          ? [
+                              BoxShadow(
+                                color: AppColors.teal700.withAlpha(32),
+                                blurRadius: 10,
+                                offset: const Offset(0, 3),
+                              ),
+                            ]
+                          : const [],
                     ),
                     child: AnimatedScale(
-                      scale: selected ? 1.1 : 1.0,
+                      scale: selected ? 1.12 : 1.0,
                       duration: animDuration,
                       curve: Curves.easeOutBack,
                       child: Icon(
@@ -488,7 +486,7 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Flexible(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -504,6 +502,17 @@ class _AppShellState extends State<AppShell> {
                         ),
                         child: Text(label, maxLines: 1),
                       ),
+                    ),
+                  ),
+                  AnimatedContainer(
+                    duration: animDuration,
+                    curve: Curves.easeOutCubic,
+                    width: selected ? 4 : 0,
+                    height: selected ? 4 : 0,
+                    margin: const EdgeInsets.only(top: 2),
+                    decoration: const BoxDecoration(
+                      color: AppColors.teal700,
+                      shape: BoxShape.circle,
                     ),
                   ),
                 ],
@@ -705,25 +714,67 @@ class _AnimatedRootSwitcher extends StatefulWidget {
 
 class _AnimatedRootSwitcherState extends State<_AnimatedRootSwitcher>
     with SingleTickerProviderStateMixin {
+  late int _displayedIndex = widget.index;
+  bool _isForward = true;
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 240),
+    duration: const Duration(milliseconds: 340),
     value: 1,
   );
-  late final Animation<double> _opacity = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutCubic,
-  );
-  late final Animation<Offset> _offset = Tween<Offset>(
-    begin: const Offset(0, 0.018),
-    end: Offset.zero,
-  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  late final Animation<double> _opacity = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 0.0,
+      ).chain(CurveTween(curve: Curves.easeInCubic)),
+      weight: 38,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.0,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutQuart)),
+      weight: 62,
+    ),
+  ]).animate(_controller);
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 1.0,
+        end: 0.978,
+      ).chain(CurveTween(curve: Curves.easeInCubic)),
+      weight: 38,
+    ),
+    TweenSequenceItem(
+      tween: Tween(
+        begin: 0.982,
+        end: 1.0,
+      ).chain(CurveTween(curve: Curves.easeOutQuart)),
+      weight: 62,
+    ),
+  ]).animate(_controller);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_swapAtMidpoint);
+  }
+
+  void _swapAtMidpoint() {
+    if (_controller.value >= 0.38 && _displayedIndex != widget.index) {
+      setState(() => _displayedIndex = widget.index);
+    }
+  }
 
   @override
   void didUpdateWidget(covariant _AnimatedRootSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.index != widget.index) {
+      _isForward = widget.index > oldWidget.index;
       if (MediaQuery.disableAnimationsOf(context)) {
+        _displayedIndex = widget.index;
         _controller.value = 1;
       } else {
         _controller.forward(from: 0);
@@ -733,29 +784,53 @@ class _AnimatedRootSwitcherState extends State<_AnimatedRootSwitcher>
 
   @override
   void dispose() {
+    _controller.removeListener(_swapAtMidpoint);
     _controller.dispose();
     super.dispose();
   }
 
+  double _currentOffsetY(double t) {
+    if (t >= 1.0) return 0.0;
+    if (t < 0.38) {
+      final outT = Curves.easeInCubic.transform(t / 0.38);
+      return (_isForward ? -0.048 : 0.048) * outT;
+    }
+    final inT = Curves.easeOutQuart.transform((t - 0.38) / 0.62);
+    return (_isForward ? -0.042 : 0.042) * (1 - inT);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final activeIdx = MediaQuery.disableAnimationsOf(context)
+        ? widget.index
+        : _displayedIndex;
     final stack = IndexedStack(
-      index: widget.index,
+      index: activeIdx,
       children: [
         for (var i = 0; i < widget.children.length; i++)
           TickerMode(
-            enabled: i == widget.index,
+            enabled: i == activeIdx,
             child: ExcludeFocus(
-              excluding: i != widget.index,
+              excluding: i != activeIdx,
               child: widget.children[i],
             ),
           ),
       ],
     );
     if (MediaQuery.disableAnimationsOf(context)) return stack;
-    return FadeTransition(
-      opacity: _opacity,
-      child: SlideTransition(position: _offset, child: stack),
+    return AnimatedBuilder(
+      animation: _controller,
+      child: stack,
+      builder: (context, child) {
+        final offsetY = _currentOffsetY(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, offsetY * MediaQuery.sizeOf(context).height),
+          child: Transform.scale(
+            scale: _scale.value,
+            child: Opacity(opacity: _opacity.value, child: child),
+          ),
+        );
+      },
     );
   }
 }

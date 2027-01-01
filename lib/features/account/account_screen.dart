@@ -164,6 +164,7 @@ class _AccountScreenState extends State<AccountScreen> {
       foregroundAsset: 'assets/hero/rin-account-branded-512.webp',
       foregroundSemanticLabel: 'Ilustrasi Rin untuk Akun Saya',
       foregroundKey: const ValueKey('rin-account-artwork'),
+      typography: StudioHeroTypography.frostedPlate,
       metaChips: [
         if (email.isNotEmpty)
           StudioHeroMetaChip(icon: Icons.alternate_email_rounded, label: email),

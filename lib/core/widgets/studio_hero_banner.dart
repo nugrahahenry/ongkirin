@@ -612,22 +612,31 @@ class StudioHeroBanner extends StatelessWidget {
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(18),
                 child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                   child: Container(
                     padding: EdgeInsets.symmetric(
-                      horizontal: isDesktop ? 18 : 14,
+                      horizontal: isDesktop ? 20 : 14,
                       vertical: isDesktop ? 16 : 12,
                     ),
                     decoration: BoxDecoration(
                       color: isDarkHero
-                          ? const Color(0x880B1A26)
-                          : const Color(0xBAFFFFFF),
+                          ? const Color(0x94081924)
+                          : const Color(0xCCFFFFFF),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
                         color: isDarkHero
-                            ? Colors.white.withAlpha(48)
-                            : Colors.white.withAlpha(210),
+                            ? Colors.white.withAlpha(56)
+                            : Colors.white.withAlpha(235),
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: isDarkHero
+                              ? const Color(0x33041018)
+                              : const Color(0x140F766E),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: rawCopyBlock,
                   ),

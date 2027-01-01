@@ -63,6 +63,21 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   bool _searchFocused = false;
+  bool _retryingCatalog = false;
+
+  Future<void> _retryHomeCatalog() async {
+    if (_retryingCatalog) return;
+    setState(() => _retryingCatalog = true);
+    try {
+      await Future.wait([
+        catalog.load(refresh: true),
+        catalog.loadCategories(),
+        Future<void>.delayed(const Duration(milliseconds: 520)),
+      ]);
+    } finally {
+      if (mounted) setState(() => _retryingCatalog = false);
+    }
+  }
 
   CatalogController get catalog => widget.catalogController;
   CommerceController get commerce => widget.commerceController;
@@ -1023,9 +1038,59 @@ class _HomeLandingScreenState extends State<HomeLandingScreen> {
         return const OngkirinProductGridSkeleton(count: 4);
       }
       if (catalog.errorMessage != null) {
-        return FeatureUnavailablePanel(
-          title: 'Produk belum tersedia',
-          message: catalog.errorMessage!,
+        return AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
+          child: _retryingCatalog || catalog.isLoading
+              ? Column(
+                  key: const ValueKey('home-catalog-retrying'),
+                  children: [
+                    Container(
+                      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.mint,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: const Color(0xFFA7DAC9)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: AppColors.teal700,
+                            ),
+                          ),
+                          SizedBox(width: 9),
+                          Text(
+                            'Memuat katalog produk...',
+                            style: TextStyle(
+                              color: AppColors.teal700,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const OngkirinProductGridSkeleton(count: 4),
+                  ],
+                )
+              : EmptyState(
+                  key: const ValueKey('home-catalog-unavailable'),
+                  title: 'Produk belum tersedia',
+                  message: catalog.errorMessage!,
+                  icon: Icons.cloud_sync_outlined,
+                  onAction: _retryHomeCatalog,
+                  actionLabel: 'Coba lagi',
+                ),
         );
       }
       return const SizedBox.shrink();

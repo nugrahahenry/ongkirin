@@ -277,6 +277,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
           'assets/hero_studio_preview/bg-hero-orders-landscape-768.webp',
       largeBackgroundAsset:
           'assets/hero_studio_preview/bg-hero-orders-landscape-1536.webp',
+      typography: StudioHeroTypography.frostedPlate,
       metaChips: chips,
       contentMinHeightCompact: 138,
       contentMinHeightTablet: 162,

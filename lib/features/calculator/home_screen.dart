@@ -267,6 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
       foregroundAsset: 'assets/hero/rin-calculator-branded-512.webp',
       foregroundSemanticLabel: 'Ilustrasi Rin untuk Cek Ongkir',
       foregroundKey: const ValueKey('rin-calculator-artwork'),
+      typography: StudioHeroTypography.frostedPlate,
       metaChips: chips,
       contentMinHeightCompact: 148,
       contentMinHeightTablet: 172,

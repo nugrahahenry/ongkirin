@@ -279,6 +279,7 @@ class _AuthScreenState extends State<AuthScreen> {
       foregroundAsset: 'assets/hero/rin-auth-branded-512.webp',
       foregroundSemanticLabel: 'Ilustrasi Rin menyambut akun Ongkirin',
       foregroundKey: const ValueKey('rin-auth-artwork'),
+      typography: StudioHeroTypography.frostedPlate,
       metaChips: [
         StudioHeroMetaChip(
           icon: _registerMode

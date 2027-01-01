@@ -1483,15 +1483,77 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
+  bool _retrying = false;
+
+  Future<void> _retryCatalog() async {
+    if (_retrying) return;
+    setState(() => _retrying = true);
+    try {
+      await Future.wait([
+        catalog.load(refresh: true),
+        Future<void>.delayed(const Duration(milliseconds: 520)),
+      ]);
+    } finally {
+      if (mounted) setState(() => _retrying = false);
+    }
+  }
+
   Widget _buildErrorState() {
-    return EmptyState(
-      title: 'Katalog belum dapat dimuat',
-      message: catalog.errorMessage!,
-      icon: Icons.error_outline_rounded,
-      artworkAsset: 'assets/states/state-general-error-512.webp',
-      artworkLabel: 'Ilustrasi kendala saat memuat katalog',
-      onAction: () => catalog.load(refresh: true),
-      actionLabel: 'Coba lagi',
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 260),
+      child: _retrying
+          ? Column(
+              key: const ValueKey('catalog-retrying-state'),
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.mint,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFFA7DAC9)),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: AppColors.teal700,
+                        ),
+                      ),
+                      SizedBox(width: 9),
+                      Text(
+                        'Menghubungkan ulang ke katalog...',
+                        style: TextStyle(
+                          color: AppColors.teal700,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const OngkirinProductGridSkeleton(count: 4),
+              ],
+            )
+          : EmptyState(
+              key: const ValueKey('catalog-error-state'),
+              title: 'Katalog belum dapat dimuat',
+              message: catalog.errorMessage!,
+              icon: Icons.error_outline_rounded,
+              artworkAsset: 'assets/states/state-general-error-512.webp',
+              artworkLabel: 'Ilustrasi kendala saat memuat katalog',
+              onAction: _retryCatalog,
+              actionLabel: 'Coba lagi',
+            ),
     );
   }
 

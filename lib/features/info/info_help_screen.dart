@@ -196,6 +196,7 @@ class InfoHelpScreen extends StatelessWidget {
           'assets/hero_studio_preview/bg-hero-help-about-landscape-768.webp',
       largeBackgroundAsset:
           'assets/hero_studio_preview/bg-hero-help-about-landscape-1536.webp',
+      typography: StudioHeroTypography.frostedPlate,
       metaChips: [
         StudioHeroMetaChip(icon: Icons.calculate_outlined, label: 'Cek Ongkir'),
         StudioHeroMetaChip(icon: Icons.inventory_2_outlined, label: 'Supply'),
