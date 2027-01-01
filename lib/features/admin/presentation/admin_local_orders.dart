@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/formatters.dart';
-import '../../../core/widgets/ongkirin_refresh.dart';
 import '../../../core/widgets/ongkirin_skeleton.dart';
 import '../../../data/models/admin_read.dart';
 import '../../../data/models/order_detail.dart';
@@ -432,20 +431,14 @@ class _AdminLocalOrdersState extends State<AdminLocalOrders> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AnimatedRefreshIconButton(
-                      tooltip: 'Muat ulang daftar',
-                      onPressed: _refresh,
-                    ),
-                    if (_pages.length > 1) ...[
-                      const SizedBox(width: 6),
+                    if (_pages.length > 1)
                       OutlinedButton.icon(
                         onPressed: () => _navigate(null),
                         icon: const Icon(Icons.chevron_left_rounded, size: 18),
                         label: const Text('Sebelumnya'),
                       ),
-                    ],
                     if (page.nextCursor != null) ...[
-                      const SizedBox(width: 6),
+                      if (_pages.length > 1) const SizedBox(width: 6),
                       OutlinedButton.icon(
                         onPressed: () => _navigate(page.nextCursor),
                         icon: const Icon(Icons.chevron_right_rounded, size: 18),

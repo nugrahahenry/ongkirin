@@ -348,6 +348,7 @@ class _AdminLocalWorkspaceState extends State<AdminLocalWorkspace> {
       page: _page,
       onPageChanged: _navigate,
       onSignOut: widget.onSignOut,
+      onRefresh: _page == AdminPreviewPage.about ? null : _reload,
       body: FutureBuilder<Widget>(
         future: _content,
         builder: (context, snapshot) {

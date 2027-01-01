@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/brand_logo.dart';
+import '../../../core/widgets/ongkirin_refresh.dart';
 import 'admin_preview_state.dart';
 import 'admin_tokens.dart';
 
@@ -91,6 +92,7 @@ class AdminPreviewShell extends StatefulWidget {
     required this.body,
     this.mode = AdminPreviewMode.reference,
     this.onSignOut,
+    this.onRefresh,
   });
 
   final AdminPreviewPage page;
@@ -98,6 +100,7 @@ class AdminPreviewShell extends StatefulWidget {
   final Widget body;
   final AdminPreviewMode mode;
   final VoidCallback? onSignOut;
+  final VoidCallback? onRefresh;
 
   @override
   State<AdminPreviewShell> createState() => _AdminPreviewShellState();
@@ -599,28 +602,52 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white.withAlpha(225),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFC8E7DC)),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BrandLogo(variant: BrandLogoVariant.mark, width: 18),
-                SizedBox(width: 6),
-                Text(
-                  'Ongkirin Admin',
-                  style: TextStyle(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.onRefresh != null) ...[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(235),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFC8E7DC)),
+                  ),
+                  child: AnimatedRefreshIconButton(
+                    tooltip: 'Segarkan data halaman',
+                    size: 19,
                     color: AdminTokens.tealDark,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    onPressed: widget.onRefresh,
                   ),
                 ),
+                const SizedBox(width: 8),
               ],
-            ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(225),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: const Color(0xFFC8E7DC)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    BrandLogo(variant: BrandLogoVariant.mark, width: 18),
+                    SizedBox(width: 6),
+                    Text(
+                      'Ongkirin Admin',
+                      style: TextStyle(
+                        color: AdminTokens.tealDark,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -839,6 +866,22 @@ class _AdminPreviewShellState extends State<AdminPreviewShell>
                 ),
               ),
               const SizedBox(width: 6),
+              if (widget.onRefresh != null) ...[
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(235),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFC8E7DC)),
+                  ),
+                  child: AnimatedRefreshIconButton(
+                    tooltip: 'Segarkan data halaman',
+                    size: 19,
+                    color: AdminTokens.tealDark,
+                    onPressed: widget.onRefresh,
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
               PopupMenuButton<String>(
                 tooltip: 'Menu profil',
                 shape: RoundedRectangleBorder(

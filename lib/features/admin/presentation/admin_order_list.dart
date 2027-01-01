@@ -39,7 +39,6 @@ class AdminOrderList extends StatefulWidget {
 }
 
 class _AdminOrderListState extends State<AdminOrderList> {
-  int _refresh = 0;
   bool get local => widget.repository != null;
   OrderStatusGroup? _selectedTab; // null = Semua
   Map<OrderStatusGroup?, int>? _fullCounts;
@@ -134,24 +133,11 @@ class _AdminOrderListState extends State<AdminOrderList> {
       contentMinHeightTablet: 174,
       contentMinHeightDesktop: 192,
       copyWidthFraction: 0.60,
-      metaChips: [
-        const StudioHeroMetaChip(
+      metaChips: const [
+        StudioHeroMetaChip(
           icon: Icons.privacy_tip_outlined,
           label: 'Privasi penerima terjaga',
         ),
-        if (local)
-          StudioHeroMetaChip(
-            icon: Icons.refresh_rounded,
-            label: 'Muat ulang',
-            emphasized: true,
-            onTap: () => setState(() => _refresh++),
-          )
-        else
-          StudioHeroMetaChip(
-            icon: Icons.refresh_rounded,
-            label: 'Muat ulang',
-            onTap: widget.onRetryPreview,
-          ),
       ],
     );
   }
@@ -227,7 +213,7 @@ class _AdminOrderListState extends State<AdminOrderList> {
                   ? Duration.zero
                   : const Duration(milliseconds: 220),
               child: AdminLocalOrders(
-                key: ValueKey((_selectedTab, _refresh)),
+                key: ValueKey(_selectedTab),
                 repository: widget.repository!,
                 group: _selectedTab,
                 canReadDetail: widget.canReadDetail,

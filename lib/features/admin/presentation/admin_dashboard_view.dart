@@ -100,11 +100,6 @@ class AdminDashboardView extends StatelessWidget {
           label: 'Lihat toko',
           onTap: onShop,
         ),
-      StudioHeroMetaChip(
-        icon: Icons.refresh_rounded,
-        label: 'Muat ulang',
-        onTap: onRefreshPreview,
-      ),
     ],
   );
 
@@ -132,11 +127,6 @@ class AdminDashboardView extends StatelessWidget {
           label: 'Buka katalog',
           emphasized: true,
           onTap: () => onNavigate(AdminPreviewPage.products),
-        ),
-        StudioHeroMetaChip(
-          icon: Icons.refresh_rounded,
-          label: 'Muat ulang',
-          onTap: onRefreshPreview,
         ),
       ],
     );

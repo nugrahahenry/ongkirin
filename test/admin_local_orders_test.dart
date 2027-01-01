@@ -182,7 +182,7 @@ void main() {
     await tap(tester, find.text('Sebelumnya'));
     expect(api.calls.last.containsKey('cursor'), isFalse);
     api.listStatus = 403;
-    await tap(tester, find.text('Muat ulang'));
+    await tap(tester, find.byTooltip('Segarkan data halaman'));
     expect(find.text(_invoice), findsNothing);
     expect(find.text('Akses pesanan ditolak'), findsOneWidget);
     expect(find.textContaining('Private fixture'), findsNothing);
@@ -198,7 +198,7 @@ void main() {
       expect(find.text('Ongkos kirim'), findsNothing);
       await tap(tester, find.byTooltip('Tutup panel (Esc)'));
       api.scope = 'demo';
-      await tap(tester, find.text('Muat ulang'));
+      await tap(tester, find.byTooltip('Segarkan data halaman'));
       expect(find.text(_invoice), findsNothing);
       expect(find.text('Pesanan belum dapat dimuat'), findsOneWidget);
     },

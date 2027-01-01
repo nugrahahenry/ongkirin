@@ -87,15 +87,6 @@ class AdminAnalyticsView extends StatelessWidget {
           contentMinHeightDesktop: 184,
           copyWidthFraction: 0.46,
           hugCopyWidth: true,
-          metaChips: [
-            if (onRetryPreview != null)
-              StudioHeroMetaChip(
-                icon: Icons.refresh_rounded,
-                label: 'Muat ulang',
-                emphasized: true,
-                onTap: onRetryPreview,
-              ),
-          ],
         ),
         const SizedBox(height: 14),
         _AnalyticsToolbar(

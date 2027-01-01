@@ -115,6 +115,7 @@ class _AdminPreviewWorkspaceState extends State<AdminPreviewWorkspace> {
       page: _page,
       mode: _mode,
       onPageChanged: (next) => setState(() => _page = next),
+      onRefresh: _page == AdminPreviewPage.about ? null : _refreshPreview,
       body: body,
     );
   }
